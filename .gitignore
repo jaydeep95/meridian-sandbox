@@ -1,0 +1,14 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Redundant archive of data/ (the directory itself is tracked)
+data.zip
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local app database (regenerate with pnpm db:seed)
+app/*.db
