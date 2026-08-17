@@ -1,0 +1,1534 @@
+[
+  {
+    "id": "DEF-001",
+    "title": "Business rule bypassed: collateral registration and exposure netting",
+    "description": "Collateral registration and exposure netting does not behave as specified by PBI-023-AC2. Observed while exercising M2 M2 Exposure.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M2 Exposure",
+      "Navigate to /facilities",
+      "Establish precondition: Facility exists in Approved or Active state",
+      "Exercise the criterion described by PBI-023-AC2 via [data-t=facility-state-filter]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Net exposure can never be negative; eligible collateral is capped at the facility's drawn balance. (PBI-023-AC2)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "High",
+    "priority": "Medium",
+    "environment": "Staging",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-023"
+    ],
+    "test_case_relationship": [
+      "TC-054",
+      "TC-052"
+    ],
+    "automation_relationship": [],
+    "component": "M2/ExposureCalcService",
+    "root_cause": "Currency conversion used the render-time rate instead of the stored daily rate",
+    "dev": "F. Haddad",
+    "team": "Team-Falcon",
+    "reporter": "O. Adeyemi",
+    "status": "Open",
+    "category": "Data",
+    "created_date": "2024-03-16",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-002",
+    "title": "Business rule bypassed: document versioning and version history",
+    "description": "Document versioning and version history does not behave as specified by PBI-030-AC2. Observed while exercising M3 M3 Documents.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M3 Documents",
+      "Navigate to /facilities/:id/memo",
+      "Establish precondition: A document of the target type already exists on the record",
+      "Exercise the criterion described by PBI-030-AC2 via [data-t=memo-publish]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "The latest version is the one used for stage-completeness checks; superseded versions never satisfy a document requirement. (PBI-030-AC2)",
+    "actual": "The operation is rejected even though the criterion is satisfied.",
+    "severity": "Medium",
+    "priority": "High",
+    "environment": "UAT",
+    "browser": "Chrome 121",
+    "pbi_relationship": [
+      "PBI-030"
+    ],
+    "test_case_relationship": [
+      "TC-077",
+      "TC-075"
+    ],
+    "automation_relationship": [],
+    "component": "M3/StageDocumentRule",
+    "root_cause": "Checklist matched any document version rather than the latest unexpired one",
+    "dev": "K. Sundaram",
+    "team": "Team-Harrier",
+    "reporter": "P. Yamamoto",
+    "status": "Closed",
+    "category": "Environment",
+    "created_date": "2024-02-28",
+    "resolved_date": "2024-03-03",
+    "resolution": "Restricted matching to latest, unexpired versions",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-003",
+    "title": "Audit entry missing: facility activation after approval",
+    "description": "Facility activation after approval does not behave as specified by PBI-050-AC4. Observed while exercising M4 M4 Workflow.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M4 Workflow",
+      "Navigate to /onboarding/:applicationId",
+      "Establish precondition: Facility has all required approvals recorded",
+      "Exercise the criterion described by PBI-050-AC4 via [data-t=wizard-submit]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Activation writes an audit entry linking the approvals that authorised it. (PBI-050-AC4)",
+    "actual": "The condition is not enforced; the action completes as though the rule did not exist.",
+    "severity": "High",
+    "priority": "High",
+    "environment": "UAT",
+    "browser": "Chrome 121",
+    "pbi_relationship": [
+      "PBI-050"
+    ],
+    "test_case_relationship": [
+      "TC-131",
+      "TC-133"
+    ],
+    "automation_relationship": [
+      "PW-047"
+    ],
+    "component": "M4/ApprovalService",
+    "root_cause": "Authority limit was read from the session rather than the current matrix",
+    "dev": "K. Sundaram",
+    "team": "Team-Osprey",
+    "reporter": "V. Reyes",
+    "status": "Closed",
+    "category": "Application",
+    "created_date": "2024-04-10",
+    "resolved_date": "2024-04-14",
+    "resolution": "Resolved authority from PermissionService per request",
+    "version": 4,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-004",
+    "title": "Incorrect behaviour: breach notification to credit and relationship teams",
+    "description": "Breach notification to credit and relationship teams does not behave as specified by PBI-066-AC1. Observed while exercising M5 M5 Covenants.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M5 Covenants",
+      "Navigate to /facilities/:id/covenants",
+      "Establish precondition: A covenant breach is raised",
+      "Exercise the criterion described by PBI-066-AC1 via [data-t=covenant-grid]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Given a severe breach, the relationship manager, credit analyst, and risk officer each receive a breach notification. (PBI-066-AC1)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "Medium",
+    "priority": "Medium",
+    "environment": "QA",
+    "browser": "Firefox 118",
+    "pbi_relationship": [
+      "PBI-066"
+    ],
+    "test_case_relationship": [
+      "TC-175",
+      "TC-173"
+    ],
+    "automation_relationship": [
+      "PW-067"
+    ],
+    "component": "M5/CovenantThresholdRule",
+    "root_cause": "Threshold resolution used the current covenant version for historical tests",
+    "dev": "P. Yamamoto",
+    "team": "Team-Kestrel",
+    "reporter": "R. Chen",
+    "status": "Fixed",
+    "category": "Application",
+    "created_date": "2024-05-24",
+    "resolved_date": "2024-05-26",
+    "resolution": "Resolved the threshold in force at the test date",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-005",
+    "title": "Business rule bypassed: multi-step onboarding wizard across screens",
+    "description": "Multi-step onboarding wizard across screens does not behave as specified by PBI-043-AC2. Observed while exercising M4 M4 Workflow.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M4 Workflow",
+      "Navigate to /approvals",
+      "Establish precondition: User has RelationshipManager role",
+      "Exercise the criterion described by PBI-043-AC2 via [data-t=approval-row]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "A step cannot be marked complete while its module-level gate (KYC completeness, mandatory documents) is unsatisfied. (PBI-043-AC2)",
+    "actual": "The condition is not enforced; the action completes as though the rule did not exist.",
+    "severity": "Low",
+    "priority": "High",
+    "environment": "UAT",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-043"
+    ],
+    "test_case_relationship": [
+      "TC-112"
+    ],
+    "automation_relationship": [
+      "PW-037"
+    ],
+    "component": "M4/ApprovalService",
+    "root_cause": "Authority limit was read from the session rather than the current matrix",
+    "dev": "D. Okafor",
+    "team": "Team-Osprey",
+    "reporter": "F. Haddad",
+    "status": "Closed",
+    "category": "Regression",
+    "created_date": "2024-03-13",
+    "resolved_date": "2024-03-17",
+    "resolution": "Resolved authority from PermissionService per request",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-006",
+    "title": "Incorrect behaviour: portfolio exposure report with parameters",
+    "description": "Portfolio exposure report with parameters does not behave as specified by PBI-072-AC1. Observed while exercising M6 M6 Reporting.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M6 Reporting",
+      "Navigate to /dashboard",
+      "Establish precondition: Facilities exist with exposure data",
+      "Exercise the criterion described by PBI-072-AC1 via [data-t=exposure-by-team-chart]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Given an as-of date and team parameter, the report returns drawn, undrawn, and net exposure for that team as at that date. (PBI-072-AC1)",
+    "actual": "The value shown differs from the expected result and no error is surfaced.",
+    "severity": "High",
+    "priority": "High",
+    "environment": "UAT",
+    "browser": "Firefox 118",
+    "pbi_relationship": [
+      "PBI-072"
+    ],
+    "test_case_relationship": [
+      "TC-190"
+    ],
+    "automation_relationship": [
+      "PW-072"
+    ],
+    "component": "M6/ReportScopeRule",
+    "root_cause": "Report scope applied parameters after scoping, allowing scope widening",
+    "dev": "B. Kowalski",
+    "team": "Team-Merlin",
+    "reporter": "F. Haddad",
+    "status": "Fixed",
+    "category": "Data",
+    "created_date": "2024-05-12",
+    "resolved_date": "2024-05-12",
+    "resolution": "Applied team scoping after parameter validation",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-007",
+    "title": "Incorrect behaviour: temporary limit excess approval",
+    "description": "Temporary limit excess approval does not behave as specified by PBI-025-AC1. Observed while exercising M2 M2 Exposure.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M2 Exposure",
+      "Navigate to /facilities/:id",
+      "Establish precondition: Group has an approved limit",
+      "Exercise the criterion described by PBI-025-AC1 via [data-t=drawdown-suspended]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Given an approved temporary excess of 500K expiring in 60 days, a drawdown within the standing limit plus excess is permitted. (PBI-025-AC1)",
+    "actual": "The condition is not enforced; the action completes as though the rule did not exist.",
+    "severity": "High",
+    "priority": "Medium",
+    "environment": "UAT",
+    "browser": "Chrome 124",
+    "pbi_relationship": [
+      "PBI-025"
+    ],
+    "test_case_relationship": [
+      "TC-060"
+    ],
+    "automation_relationship": [],
+    "component": "M2/ExposureCalcService",
+    "root_cause": "Currency conversion used the render-time rate instead of the stored daily rate",
+    "dev": "J. Whitfield",
+    "team": "Team-Falcon",
+    "reporter": "T. Doyle",
+    "status": "Closed",
+    "category": "Data",
+    "created_date": "2024-03-17",
+    "resolved_date": "2024-03-17",
+    "resolution": "Switched to the stored rate for the aggregation date",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-008",
+    "title": "Audit entry missing: withdraw an in-flight application",
+    "description": "Withdraw an in-flight application does not behave as specified by PBI-056-AC3. Observed while exercising M4 M4 Workflow.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M4 Workflow",
+      "Navigate to /approvals",
+      "Establish precondition: An application is in flight without a final decision",
+      "Exercise the criterion described by PBI-056-AC3 via [data-t=sla-indicator]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Withdrawal writes an audit entry with reason and acting user. (PBI-056-AC3)",
+    "actual": "The result is computed from stale state and does not reflect the current record.",
+    "severity": "Medium",
+    "priority": "Low",
+    "environment": "Staging",
+    "browser": "Chrome 124",
+    "pbi_relationship": [
+      "PBI-056"
+    ],
+    "test_case_relationship": [
+      "TC-150",
+      "TC-149"
+    ],
+    "automation_relationship": [],
+    "component": "M4/DualApprovalRule",
+    "root_cause": "Dual-approval check compared approver ids as strings of differing case",
+    "dev": "J. Whitfield",
+    "team": "Team-Osprey",
+    "reporter": "O. Adeyemi",
+    "status": "Deferred",
+    "category": "Regression",
+    "created_date": "2024-05-11",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-009",
+    "title": "Business rule bypassed: approval pipeline report",
+    "description": "Approval pipeline report does not behave as specified by PBI-076-AC3. Observed while exercising M6 M6 Reporting.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M6 Reporting",
+      "Navigate to /dashboard",
+      "Establish precondition: Applications exist across multiple workflow stages",
+      "Exercise the criterion described by PBI-076-AC3 via [data-t=chart-segment]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Withdrawn and rejected applications are excluded from in-flight pipeline counts but available as a separate section. (PBI-076-AC3)",
+    "actual": "The operation is rejected even though the criterion is satisfied.",
+    "severity": "Low",
+    "priority": "Medium",
+    "environment": "QA",
+    "browser": "Chrome 121",
+    "pbi_relationship": [
+      "PBI-076"
+    ],
+    "test_case_relationship": [
+      "TC-199"
+    ],
+    "automation_relationship": [
+      "PW-076"
+    ],
+    "component": "M6/ReportingService",
+    "root_cause": "As-of report filtered current state instead of reconstructing historical state",
+    "dev": "P. Yamamoto",
+    "team": "Team-Merlin",
+    "reporter": "T. Doyle",
+    "status": "Deferred",
+    "category": "Environment",
+    "created_date": "2024-05-23",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-010",
+    "title": "Incorrect behaviour: collateral registration and exposure netting",
+    "description": "Collateral registration and exposure netting does not behave as specified by PBI-023-AC1. Observed while exercising M2 M2 Exposure.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M2 Exposure",
+      "Navigate to /facilities",
+      "Establish precondition: Facility exists in Approved or Active state",
+      "Exercise the criterion described by PBI-023-AC1 via [data-t=facility-state-filter]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Given collateral with an appraised value of 2M and a 20% haircut, the eligible collateral value is 1.6M and net exposure is reduced accordingly. (PBI-023-AC1)",
+    "actual": "The condition is not enforced; the action completes as though the rule did not exist.",
+    "severity": "High",
+    "priority": "Medium",
+    "environment": "UAT",
+    "browser": "Chrome 124",
+    "pbi_relationship": [
+      "PBI-023"
+    ],
+    "test_case_relationship": [
+      "TC-053"
+    ],
+    "automation_relationship": [],
+    "component": "M2/ExposureCalcService",
+    "root_cause": "Currency conversion used the render-time rate instead of the stored daily rate",
+    "dev": "W. Tanaka",
+    "team": "Team-Falcon",
+    "reporter": "D. Okafor",
+    "status": "Closed",
+    "category": "Configuration",
+    "created_date": "2024-03-15",
+    "resolved_date": "2024-03-17",
+    "resolution": "Switched to the stored rate for the aggregation date",
+    "version": 4,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-011",
+    "title": "Boundary not enforced: document library filtering and type views",
+    "description": "Document library filtering and type views does not behave as specified by PBI-034-AC3. Observed while exercising M3 M3 Documents.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M3 Documents",
+      "Navigate to /customers/:id/documents",
+      "Establish precondition: Borrower has multiple documents of different types",
+      "Exercise the criterion described by PBI-034-AC3 via [data-t=version-history]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "An upload-date filter with no matching documents shows an empty-state message rather than a blank table. (PBI-034-AC3)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "High",
+    "priority": "Medium",
+    "environment": "Prod-Mirror",
+    "browser": "Chrome 124",
+    "pbi_relationship": [
+      "PBI-034"
+    ],
+    "test_case_relationship": [
+      "TC-088"
+    ],
+    "automation_relationship": [
+      "PW-029"
+    ],
+    "component": "M3/StageDocumentRule",
+    "root_cause": "Checklist matched any document version rather than the latest unexpired one",
+    "dev": "P. Yamamoto",
+    "team": "Team-Harrier",
+    "reporter": "L. Bergstrom",
+    "status": "Fixed",
+    "category": "Automation",
+    "created_date": "2024-03-17",
+    "resolved_date": "2024-03-17",
+    "resolution": "Restricted matching to latest, unexpired versions",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-012",
+    "title": "Incorrect behaviour: credit memo publish and immutability",
+    "description": "Credit memo publish and immutability does not behave as specified by PBI-033-AC1. Observed while exercising M3 M3 Documents.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M3 Documents",
+      "Navigate to /customers/:id/documents",
+      "Establish precondition: A credit memo exists in Draft state with content",
+      "Exercise the criterion described by PBI-033-AC1 via [data-t=document-type-filter]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Given a draft memo, when the analyst publishes it, the memo becomes read-only and shows a published timestamp and publisher. (PBI-033-AC1)",
+    "actual": "The value shown differs from the expected result and no error is surfaced.",
+    "severity": "Low",
+    "priority": "High",
+    "environment": "Prod-Mirror",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-033"
+    ],
+    "test_case_relationship": [
+      "TC-083"
+    ],
+    "automation_relationship": [
+      "PW-026"
+    ],
+    "component": "M3/CreditMemoService",
+    "root_cause": "Publish handler wrote through to the draft row, leaving published memos mutable",
+    "dev": "T. Doyle",
+    "team": "Team-Harrier",
+    "reporter": "V. Reyes",
+    "status": "Deferred",
+    "category": "Performance",
+    "created_date": "2024-03-14",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-013",
+    "title": "Audit entry missing: document download with access control",
+    "description": "Document download with access control does not behave as specified by PBI-037-AC4. Observed while exercising M3 M3 Documents.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M3 Documents",
+      "Navigate to /customers/:id/documents",
+      "Establish precondition: Documents of varying sensitivity exist on a borrower",
+      "Exercise the criterion described by PBI-037-AC4 via [data-t=expiry-indicator]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Every download attempt, permitted or denied, writes an audit entry. (PBI-037-AC4)",
+    "actual": "The condition is not enforced; the action completes as though the rule did not exist.",
+    "severity": "High",
+    "priority": "High",
+    "environment": "Prod-Mirror",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-037"
+    ],
+    "test_case_relationship": [
+      "TC-096"
+    ],
+    "automation_relationship": [
+      "PW-030"
+    ],
+    "component": "M3/CreditMemoService",
+    "root_cause": "Publish handler wrote through to the draft row, leaving published memos mutable",
+    "dev": "R. Chen",
+    "team": "Team-Harrier",
+    "reporter": "D. Okafor",
+    "status": "Deferred",
+    "category": "Automation",
+    "created_date": "2024-03-29",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-014",
+    "title": "Incorrect behaviour: covenant status report",
+    "description": "Covenant status report does not behave as specified by PBI-073-AC3. Observed while exercising M6 M6 Reporting.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M6 Reporting",
+      "Navigate to /reports/:reportKey",
+      "Establish precondition: Covenant tests exist with mixed outcomes",
+      "Exercise the criterion described by PBI-073-AC3 via [data-t=report-run]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Filtering by risk segment restricts the report to borrowers in that segment. (PBI-073-AC3)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "Medium",
+    "priority": "High",
+    "environment": "Staging",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-073"
+    ],
+    "test_case_relationship": [
+      "TC-191"
+    ],
+    "automation_relationship": [],
+    "component": "M6/ReportScopeRule",
+    "root_cause": "Report scope applied parameters after scoping, allowing scope widening",
+    "dev": "K. Sundaram",
+    "team": "Team-Merlin",
+    "reporter": "W. Tanaka",
+    "status": "Closed",
+    "category": "Data",
+    "created_date": "2024-05-08",
+    "resolved_date": "2024-05-12",
+    "resolution": "Applied team scoping after parameter validation",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-015",
+    "title": "Business rule bypassed: borrower industry classification and risk segment tagging",
+    "description": "Borrower industry classification and risk segment tagging does not behave as specified by PBI-011-AC2. Observed while exercising M1 M1 Customer.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M1 Customer",
+      "Navigate to /customers",
+      "Establish precondition: Borrower record exists in Draft or Active state",
+      "Exercise the criterion described by PBI-011-AC2 via [data-t=customer-pagination]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "A borrower cannot be activated without an industry classification set. (PBI-011-AC2)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "Medium",
+    "priority": "Medium",
+    "environment": "UAT",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-011"
+    ],
+    "test_case_relationship": [
+      "TC-021"
+    ],
+    "automation_relationship": [],
+    "component": "M1/CustomerRepository",
+    "root_cause": "Registration-number uniqueness check omitted the jurisdiction in the key",
+    "dev": "A. Kapoor",
+    "team": "Team-Falcon",
+    "reporter": "P. Yamamoto",
+    "status": "Deferred",
+    "category": "Application",
+    "created_date": "2024-02-29",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-016",
+    "title": "Business rule bypassed: covenant amendment and threshold reset",
+    "description": "Covenant amendment and threshold reset does not behave as specified by PBI-065-AC2. Observed while exercising M5 M5 Covenants.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M5 Covenants",
+      "Navigate to /facilities/:id/covenants",
+      "Establish precondition: A covenant exists with at least one historical test result",
+      "Exercise the criterion described by PBI-065-AC2 via [data-t=covenant-save]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Amendment requires an effective date; a retroactive effective date requires Risk Officer approval. (PBI-065-AC2)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "High",
+    "priority": "Medium",
+    "environment": "Staging",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-065"
+    ],
+    "test_case_relationship": [
+      "TC-171",
+      "TC-170"
+    ],
+    "automation_relationship": [
+      "PW-065"
+    ],
+    "component": "M5/CovenantThresholdRule",
+    "root_cause": "Threshold resolution used the current covenant version for historical tests",
+    "dev": "G. Lindqvist",
+    "team": "Team-Kestrel",
+    "reporter": "F. Haddad",
+    "status": "Fixed",
+    "category": "Automation",
+    "created_date": "2024-05-08",
+    "resolved_date": "2024-05-12",
+    "resolution": "Resolved the threshold in force at the test date",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-017",
+    "title": "Incorrect behaviour: borrower status lifecycle (Draft, Active, Suspended, Closed)",
+    "description": "Borrower status lifecycle (Draft, Active, Suspended, Closed) does not behave as specified by PBI-009-AC1. Observed while exercising M1 M1 Customer.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M1 Customer",
+      "Navigate to /customers/:id",
+      "Establish precondition: Borrower record exists",
+      "Exercise the criterion described by PBI-009-AC1 via [data-t=entity-type]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Given a Draft borrower with complete KYC and an activated facility, the status transitions to 'Active'. (PBI-009-AC1)",
+    "actual": "The value shown differs from the expected result and no error is surfaced.",
+    "severity": "High",
+    "priority": "High",
+    "environment": "QA",
+    "browser": "Chrome 124",
+    "pbi_relationship": [
+      "PBI-009"
+    ],
+    "test_case_relationship": [
+      "TC-016"
+    ],
+    "automation_relationship": [],
+    "component": "M1/CustomerRepository",
+    "root_cause": "Registration-number uniqueness check omitted the jurisdiction in the key",
+    "dev": "L. Bergstrom",
+    "team": "Team-Falcon",
+    "reporter": "A. Kapoor",
+    "status": "Closed",
+    "category": "Application",
+    "created_date": "2024-02-14",
+    "resolved_date": "2024-02-18",
+    "resolution": "Added jurisdiction to the uniqueness index",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-018",
+    "title": "Undrawn committed excluded from group exposure",
+    "description": "Group exposure aggregation sums only drawn balances, so a group shows headroom it does not have and a drawdown that should breach the group limit is permitted.",
+    "steps_to_reproduce": [
+      "Log in as Credit Analyst",
+      "Open a group holding one drawn facility and one undrawn committed facility",
+      "Navigate to /facilities/:id and read [data-t=group-utilisation]",
+      "Compare the displayed utilisation against drawn plus undrawn committed"
+    ],
+    "expected": "Exposure aggregation includes undrawn committed facilities. (PBI-014-AC3)",
+    "actual": "Only drawn amounts summed; group shows headroom it doesn't have",
+    "severity": "High",
+    "priority": "High",
+    "environment": "Prod-Mirror",
+    "browser": "Chrome 121",
+    "pbi_relationship": [
+      "PBI-014"
+    ],
+    "test_case_relationship": [
+      "TC-026",
+      "TC-027"
+    ],
+    "automation_relationship": [
+      "PW-007"
+    ],
+    "component": "M2/ExposureCalcService",
+    "root_cause": "Aggregation query filtered on status='DRAWN'",
+    "dev": "W. Tanaka",
+    "team": "Team-Harrier",
+    "reporter": "W. Tanaka",
+    "status": "Closed",
+    "category": "Application",
+    "created_date": "2024-03-02",
+    "resolved_date": "2024-03-03",
+    "resolution": "Fixed aggregation predicate",
+    "version": 4,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-019",
+    "title": "Boundary not enforced: capture borrower legal entity and registration details",
+    "description": "Capture borrower legal entity and registration details does not behave as specified by PBI-001-AC2. Observed while exercising M1 M1 Customer.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M1 Customer",
+      "Navigate to /customers/:id",
+      "Establish precondition: User has RelationshipManager role",
+      "Exercise the criterion described by PBI-001-AC2 via [data-t=entity-type]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Registration numbers shorter than the jurisdiction's minimum length are rejected with a field-level validation error. (PBI-001-AC2)",
+    "actual": "The condition is not enforced; the action completes as though the rule did not exist.",
+    "severity": "Critical",
+    "priority": "High",
+    "environment": "QA",
+    "browser": "Chrome 121",
+    "pbi_relationship": [
+      "PBI-001"
+    ],
+    "test_case_relationship": [
+      "TC-001",
+      "TC-002"
+    ],
+    "automation_relationship": [],
+    "component": "M1/KycService",
+    "root_cause": "Screening result cache returned the prior result after a legal-name change",
+    "dev": "C. Larsen",
+    "team": "Team-Falcon",
+    "reporter": "P. Yamamoto",
+    "status": "Closed",
+    "category": "Application",
+    "created_date": "2024-01-19",
+    "resolved_date": "2024-01-21",
+    "resolution": "Keyed the screening cache on name version",
+    "version": 4,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-020",
+    "title": "Boundary not enforced: temporary limit excess approval",
+    "description": "Temporary limit excess approval does not behave as specified by PBI-025-AC3. Observed while exercising M2 M2 Exposure.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M2 Exposure",
+      "Navigate to /facilities/:id",
+      "Establish precondition: Group has an approved limit",
+      "Exercise the criterion described by PBI-025-AC3 via [data-t=committed-amount]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "A drawdown on the expiry date itself is evaluated against the standing limit only. (PBI-025-AC3)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "Low",
+    "priority": "Medium",
+    "environment": "QA",
+    "browser": "Firefox 118",
+    "pbi_relationship": [
+      "PBI-025"
+    ],
+    "test_case_relationship": [
+      "TC-061"
+    ],
+    "automation_relationship": [
+      "PW-018"
+    ],
+    "component": "M2/LimitService",
+    "root_cause": "Limit check compared against the proposed rather than the approved limit",
+    "dev": "B. Kowalski",
+    "team": "Team-Falcon",
+    "reporter": "J. Whitfield",
+    "status": "Closed",
+    "category": "Data",
+    "created_date": "2024-03-13",
+    "resolved_date": "2024-03-17",
+    "resolution": "Resolved the effective limit from approved records only",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-021",
+    "title": "Incorrect behaviour: suspend drawdown capability on covenant breach",
+    "description": "Suspend drawdown capability on covenant breach does not behave as specified by PBI-020-AC3. Observed while exercising M2 M2 Exposure.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M2 Exposure",
+      "Navigate to /facilities",
+      "Establish precondition: Borrower has an active facility",
+      "Exercise the criterion described by PBI-020-AC3 via [data-t=facility-pagination]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "When the breach is waived by a Risk Officer, the suspension is lifted and drawdowns are permitted again. (PBI-020-AC3)",
+    "actual": "The result is computed from stale state and does not reflect the current record.",
+    "severity": "High",
+    "priority": "High",
+    "environment": "UAT",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-020"
+    ],
+    "test_case_relationship": [
+      "TC-044"
+    ],
+    "automation_relationship": [],
+    "component": "M2/ExposureCalcService",
+    "root_cause": "Currency conversion used the render-time rate instead of the stored daily rate",
+    "dev": "W. Tanaka",
+    "team": "Team-Falcon",
+    "reporter": "T. Doyle",
+    "status": "Closed",
+    "category": "Application",
+    "created_date": "2024-02-28",
+    "resolved_date": "2024-03-03",
+    "resolution": "Switched to the stored rate for the aggregation date",
+    "version": 4,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-022",
+    "title": "Incorrect behaviour: document expiry tracking and renewal prompts",
+    "description": "Document expiry tracking and renewal prompts does not behave as specified by PBI-039-AC3. Observed while exercising M3 M3 Documents.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M3 Documents",
+      "Navigate to /customers/:id/documents",
+      "Establish precondition: A document of an expiring type exists with an expiry date",
+      "Exercise the criterion described by PBI-039-AC3 via [data-t=upload-button]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Uploading a replacement with a future expiry date clears the expiry flag. (PBI-039-AC3)",
+    "actual": "The value shown differs from the expected result and no error is surfaced.",
+    "severity": "Medium",
+    "priority": "Medium",
+    "environment": "QA",
+    "browser": "Chrome 121",
+    "pbi_relationship": [
+      "PBI-039"
+    ],
+    "test_case_relationship": [
+      "TC-101"
+    ],
+    "automation_relationship": [
+      "PW-032"
+    ],
+    "component": "M3/StageDocumentRule",
+    "root_cause": "Checklist matched any document version rather than the latest unexpired one",
+    "dev": "A. Kapoor",
+    "team": "Team-Harrier",
+    "reporter": "V. Reyes",
+    "status": "Open",
+    "category": "Regression",
+    "created_date": "2024-04-13",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-023",
+    "title": "Incorrect behaviour: permission matrix configuration per role",
+    "description": "Permission matrix configuration per role does not behave as specified by PBI-088-AC1. Observed while exercising M7 M7 Administration.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M7 Administration",
+      "Navigate to /login",
+      "Establish precondition: User has Administrator role",
+      "Exercise the criterion described by PBI-088-AC1 via [data-t=username]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Given the permission matrix, granting the CreditAnalyst role the export permission makes export available to analysts on their next request. (PBI-088-AC1)",
+    "actual": "The value shown differs from the expected result and no error is surfaced.",
+    "severity": "High",
+    "priority": "Medium",
+    "environment": "UAT",
+    "browser": "Firefox 118",
+    "pbi_relationship": [
+      "PBI-088"
+    ],
+    "test_case_relationship": [
+      "TC-233"
+    ],
+    "automation_relationship": [],
+    "component": "M7/NotificationService",
+    "root_cause": "Notification dispatch retried without an idempotency key, duplicating delivery",
+    "dev": "M. Alvarez",
+    "team": "Team-Harrier",
+    "reporter": "K. Sundaram",
+    "status": "Open",
+    "category": "Configuration",
+    "created_date": "2024-03-01",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-024",
+    "title": "Incorrect behaviour: dual approval for high-exposure facilities",
+    "description": "Dual approval for high-exposure facilities does not behave as specified by PBI-044-AC3. Observed while exercising M4 M4 Workflow.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M4 Workflow",
+      "Navigate to /approvals",
+      "Establish precondition: Facility is submitted for approval",
+      "Exercise the criterion described by PBI-044-AC3 via [data-t=sla-indicator]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "When the second distinct approver approves, the facility transitions to Approved and becomes activatable. (PBI-044-AC3)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "Medium",
+    "priority": "High",
+    "environment": "QA",
+    "browser": "Chrome 124",
+    "pbi_relationship": [
+      "PBI-044"
+    ],
+    "test_case_relationship": [
+      "TC-116",
+      "TC-117"
+    ],
+    "automation_relationship": [
+      "PW-039",
+      "PW-040"
+    ],
+    "component": "M4/DualApprovalRule",
+    "root_cause": "Dual-approval check compared approver ids as strings of differing case",
+    "dev": "B. Kowalski",
+    "team": "Team-Osprey",
+    "reporter": "J. Whitfield",
+    "status": "Closed",
+    "category": "Regression",
+    "created_date": "2024-03-13",
+    "resolved_date": "2024-03-17",
+    "resolution": "Normalised approver identity comparison",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-025",
+    "title": "Invalid input accepted: permission matrix configuration per role",
+    "description": "Permission matrix configuration per role does not behave as specified by PBI-088-AC4. Observed while exercising M7 M7 Administration.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M7 Administration",
+      "Navigate to /admin/users",
+      "Establish precondition: User has Administrator role",
+      "Exercise the criterion described by PBI-088-AC4 via [data-t=permission-matrix]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Removing a permission required for a role's core function surfaces a warning before it is applied. (PBI-088-AC4)",
+    "actual": "The result is computed from stale state and does not reflect the current record.",
+    "severity": "High",
+    "priority": "Medium",
+    "environment": "QA",
+    "browser": "Chrome 124",
+    "pbi_relationship": [
+      "PBI-088"
+    ],
+    "test_case_relationship": [
+      "TC-232"
+    ],
+    "automation_relationship": [],
+    "component": "M7/NotificationService",
+    "root_cause": "Notification dispatch retried without an idempotency key, duplicating delivery",
+    "dev": "O. Adeyemi",
+    "team": "Team-Harrier",
+    "reporter": "T. Doyle",
+    "status": "Closed",
+    "category": "Automation",
+    "created_date": "2024-02-28",
+    "resolved_date": "2024-03-03",
+    "resolution": "Added an idempotency key to dispatch",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-026",
+    "title": "Incorrect behaviour: facility activation after approval",
+    "description": "Facility activation after approval does not behave as specified by PBI-050-AC1. Observed while exercising M4 M4 Workflow.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M4 Workflow",
+      "Navigate to /onboarding/:applicationId",
+      "Establish precondition: Facility has all required approvals recorded",
+      "Exercise the criterion described by PBI-050-AC1 via [data-t=wizard-submit]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Given a fully approved facility, when Operations activates it, the facility state becomes Active and drawdowns are permitted. (PBI-050-AC1)",
+    "actual": "The operation is rejected even though the criterion is satisfied.",
+    "severity": "Medium",
+    "priority": "High",
+    "environment": "QA",
+    "browser": "Firefox 118",
+    "pbi_relationship": [
+      "PBI-050"
+    ],
+    "test_case_relationship": [
+      "TC-131",
+      "TC-132"
+    ],
+    "automation_relationship": [
+      "PW-047",
+      "PW-048"
+    ],
+    "component": "M4/DualApprovalRule",
+    "root_cause": "Dual-approval check compared approver ids as strings of differing case",
+    "dev": "C. Larsen",
+    "team": "Team-Osprey",
+    "reporter": "M. Alvarez",
+    "status": "Closed",
+    "category": "Configuration",
+    "created_date": "2024-04-11",
+    "resolved_date": "2024-04-14",
+    "resolution": "Normalised approver identity comparison",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-027",
+    "title": "Business rule bypassed: portfolio exposure dashboard with charts",
+    "description": "Portfolio exposure dashboard with charts does not behave as specified by PBI-071-AC2. Observed while exercising M6 M6 Reporting.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M6 Reporting",
+      "Navigate to /dashboard",
+      "Establish precondition: Active facilities exist across multiple teams",
+      "Exercise the criterion described by PBI-071-AC2 via [data-t=exposure-by-team-chart]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "The dashboard reflects approved state only; facilities in Proposed state are excluded from exposure figures. (PBI-071-AC2)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "High",
+    "priority": "High",
+    "environment": "QA",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-071"
+    ],
+    "test_case_relationship": [
+      "TC-186"
+    ],
+    "automation_relationship": [
+      "PW-069"
+    ],
+    "component": "M6/ReportScopeRule",
+    "root_cause": "Report scope applied parameters after scoping, allowing scope widening",
+    "dev": "H. Nassar",
+    "team": "Team-Merlin",
+    "reporter": "J. Whitfield",
+    "status": "Closed",
+    "category": "Application",
+    "created_date": "2024-05-08",
+    "resolved_date": "2024-05-12",
+    "resolution": "Applied team scoping after parameter validation",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-028",
+    "title": "Audit entry missing: document versioning and version history",
+    "description": "Document versioning and version history does not behave as specified by PBI-030-AC3. Observed while exercising M3 M3 Documents.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M3 Documents",
+      "Navigate to /customers/:id/documents",
+      "Establish precondition: A document of the target type already exists on the record",
+      "Exercise the criterion described by PBI-030-AC3 via [data-t=document-row]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Each new version writes an audit entry with the uploading user and version number. (PBI-030-AC3)",
+    "actual": "The condition is not enforced; the action completes as though the rule did not exist.",
+    "severity": "High",
+    "priority": "High",
+    "environment": "Prod-Mirror",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-030"
+    ],
+    "test_case_relationship": [
+      "TC-076"
+    ],
+    "automation_relationship": [],
+    "component": "M3/CreditMemoService",
+    "root_cause": "Publish handler wrote through to the draft row, leaving published memos mutable",
+    "dev": "H. Nassar",
+    "team": "Team-Harrier",
+    "reporter": "S. Njoroge",
+    "status": "Deferred",
+    "category": "Automation",
+    "created_date": "2024-02-28",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-029",
+    "title": "Business rule bypassed: capture borrower legal entity and registration details",
+    "description": "Capture borrower legal entity and registration details does not behave as specified by PBI-001-AC3. Observed while exercising M1 M1 Customer.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M1 Customer",
+      "Navigate to /customers/:id",
+      "Establish precondition: User has RelationshipManager role",
+      "Exercise the criterion described by PBI-001-AC3 via [data-t=legal-entity-name]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "A borrower cannot be created with a registration number that already exists for another active borrower. (PBI-001-AC3)",
+    "actual": "The result is computed from stale state and does not reflect the current record.",
+    "severity": "Low",
+    "priority": "High",
+    "environment": "UAT",
+    "browser": "Chrome 124",
+    "pbi_relationship": [
+      "PBI-001"
+    ],
+    "test_case_relationship": [
+      "TC-001"
+    ],
+    "automation_relationship": [],
+    "component": "M1/CustomerService",
+    "root_cause": "KYC completeness summed all parties rather than controlling parties only",
+    "dev": "T. Doyle",
+    "team": "Team-Falcon",
+    "reporter": "L. Bergstrom",
+    "status": "Fixed",
+    "category": "Application",
+    "created_date": "2024-01-17",
+    "resolved_date": "2024-01-21",
+    "resolution": "Restricted the completeness aggregate to controlling relationships",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-030",
+    "title": "Invalid input accepted: link documents to specific facilities and covenants",
+    "description": "Link documents to specific facilities and covenants does not behave as specified by PBI-042-AC3. Observed while exercising M3 M3 Documents.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M3 Documents",
+      "Navigate to /customers/:id/documents",
+      "Establish precondition: Borrower has at least one facility",
+      "Exercise the criterion described by PBI-042-AC3 via [data-t=document-row]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Linking a document to a facility belonging to a different borrower is rejected. (PBI-042-AC3)",
+    "actual": "The result is computed from stale state and does not reflect the current record.",
+    "severity": "High",
+    "priority": "Medium",
+    "environment": "UAT",
+    "browser": "Firefox 118",
+    "pbi_relationship": [
+      "PBI-042"
+    ],
+    "test_case_relationship": [
+      "TC-110"
+    ],
+    "automation_relationship": [],
+    "component": "M3/CreditMemoService",
+    "root_cause": "Publish handler wrote through to the draft row, leaving published memos mutable",
+    "dev": "N. Petrov",
+    "team": "Team-Harrier",
+    "reporter": "J. Whitfield",
+    "status": "Closed",
+    "category": "Application",
+    "created_date": "2024-04-24",
+    "resolved_date": "2024-04-28",
+    "resolution": "Made publication copy-on-write and enforced immutability",
+    "version": 4,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-031",
+    "title": "Audit entry missing: multi-role user with active role switching",
+    "description": "Multi-role user with active role switching does not behave as specified by PBI-097-AC3. Observed while exercising M7 M7 Administration.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M7 Administration",
+      "Navigate to /login",
+      "Establish precondition: A user holds more than one role",
+      "Exercise the criterion described by PBI-097-AC3 via [data-t=username]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Each audit entry records the role active at the time of the action. (PBI-097-AC3)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "High",
+    "priority": "Medium",
+    "environment": "QA",
+    "browser": "Chrome 121",
+    "pbi_relationship": [
+      "PBI-097"
+    ],
+    "test_case_relationship": [
+      "TC-256",
+      "TC-257"
+    ],
+    "automation_relationship": [],
+    "component": "M7/NotificationService",
+    "root_cause": "Notification dispatch retried without an idempotency key, duplicating delivery",
+    "dev": "C. Larsen",
+    "team": "Team-Harrier",
+    "reporter": "F. Haddad",
+    "status": "Closed",
+    "category": "Data",
+    "created_date": "2024-04-13",
+    "resolved_date": "2024-04-14",
+    "resolution": "Added an idempotency key to dispatch",
+    "version": 4,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-032",
+    "title": "Invalid input accepted: upload borrower documents with type classification",
+    "description": "Upload borrower documents with type classification does not behave as specified by PBI-029-AC4. Observed while exercising M3 M3 Documents.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M3 Documents",
+      "Navigate to /facilities/:id/memo",
+      "Establish precondition: Borrower record exists",
+      "Exercise the criterion described by PBI-029-AC4 via [data-t=memo-export-pdf]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "An unsupported file extension is rejected with the list of accepted formats. (PBI-029-AC4)",
+    "actual": "The value shown differs from the expected result and no error is surfaced.",
+    "severity": "Medium",
+    "priority": "High",
+    "environment": "QA",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-029"
+    ],
+    "test_case_relationship": [
+      "TC-072"
+    ],
+    "automation_relationship": [
+      "PW-020"
+    ],
+    "component": "M3/DocRenderClient",
+    "root_cause": "Render timeout returned a truncated buffer as a successful response",
+    "dev": "S. Njoroge",
+    "team": "Team-Harrier",
+    "reporter": "V. Reyes",
+    "status": "Closed",
+    "category": "API_Integration",
+    "created_date": "2024-03-03",
+    "resolved_date": "2024-03-03",
+    "resolution": "Propagated the timeout as an explicit render failure",
+    "version": 4,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-033",
+    "title": "Incorrect behaviour: reject an application with mandatory reason",
+    "description": "Reject an application with mandatory reason does not behave as specified by PBI-046-AC4. Observed while exercising M4 M4 Workflow.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M4 Workflow",
+      "Navigate to /approvals",
+      "Establish precondition: An item awaits the user's approval decision",
+      "Exercise the criterion described by PBI-046-AC4 via [data-t=reject-action]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "A rejected application can be amended and resubmitted, creating a new approval round. (PBI-046-AC4)",
+    "actual": "The check passes intermittently, depending on the order of prior actions.",
+    "severity": "Medium",
+    "priority": "Medium",
+    "environment": "Prod-Mirror",
+    "browser": "Chrome 121",
+    "pbi_relationship": [
+      "PBI-046"
+    ],
+    "test_case_relationship": [
+      "TC-120",
+      "TC-122"
+    ],
+    "automation_relationship": [
+      "PW-041"
+    ],
+    "component": "M4/StageGateRule",
+    "root_cause": "Stage gate evaluated only the owning module's gates, skipping upstream ones",
+    "dev": "M. Alvarez",
+    "team": "Team-Osprey",
+    "reporter": "B. Kowalski",
+    "status": "Fixed",
+    "category": "API_Integration",
+    "created_date": "2024-03-29",
+    "resolved_date": "2024-03-31",
+    "resolution": "Evaluated the full gate set for the target stage",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-034",
+    "title": "Business rule bypassed: record drawdowns and repayments against a facility",
+    "description": "Record drawdowns and repayments against a facility does not behave as specified by PBI-019-AC3. Observed while exercising M2 M2 Exposure.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M2 Exposure",
+      "Navigate to /facilities",
+      "Establish precondition: Facility is in Active state",
+      "Exercise the criterion described by PBI-019-AC3 via [data-t=facility-row]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "A drawdown cannot be recorded against a facility whose drawdown period has ended. (PBI-019-AC3)",
+    "actual": "The result is computed from stale state and does not reflect the current record.",
+    "severity": "High",
+    "priority": "High",
+    "environment": "QA",
+    "browser": "Firefox 118",
+    "pbi_relationship": [
+      "PBI-019"
+    ],
+    "test_case_relationship": [
+      "TC-040"
+    ],
+    "automation_relationship": [],
+    "component": "M2/CollateralNettingRule",
+    "root_cause": "Collateral netting double-counted collateral pledged to two facilities",
+    "dev": "G. Lindqvist",
+    "team": "Team-Falcon",
+    "reporter": "V. Reyes",
+    "status": "Closed",
+    "category": "Application",
+    "created_date": "2024-02-18",
+    "resolved_date": "2024-02-18",
+    "resolution": "Deduplicated pledges before applying haircuts",
+    "version": 4,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-035",
+    "title": "Audit entry missing: enter covenant test results in a data-entry grid",
+    "description": "Enter covenant test results in a data-entry grid does not behave as specified by PBI-058-AC4. Observed while exercising M5 M5 Covenants.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M5 Covenants",
+      "Navigate to /monitoring/watchlist",
+      "Establish precondition: Facility has defined covenants with a test period due",
+      "Exercise the criterion described by PBI-058-AC4 via [data-t=monitoring-flag]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Each covenant test result entry records the entering user, test date, and input figures. (PBI-058-AC4)",
+    "actual": "The result is computed from stale state and does not reflect the current record.",
+    "severity": "Medium",
+    "priority": "High",
+    "environment": "UAT",
+    "browser": "Chrome 124",
+    "pbi_relationship": [
+      "PBI-058"
+    ],
+    "test_case_relationship": [
+      "TC-154"
+    ],
+    "automation_relationship": [],
+    "component": "M5/BreachSeverityRule",
+    "root_cause": "Severity classification used absolute shortfall rather than the tolerance band",
+    "dev": "P. Yamamoto",
+    "team": "Team-Kestrel",
+    "reporter": "M. Alvarez",
+    "status": "Open",
+    "category": "Application",
+    "created_date": "2024-04-10",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-036",
+    "title": "Invalid input accepted: background notification dispatch and retry",
+    "description": "Background notification dispatch and retry does not behave as specified by PBI-098-AC4. Observed while exercising M7 M7 Administration.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M7 Administration",
+      "Navigate to /login",
+      "Establish precondition: A notification is raised by a workflow or breach event",
+      "Exercise the criterion described by PBI-098-AC4 via [data-t=active-role-switch]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "A dead-lettered notification must not be silently dropped from the in-application list. (PBI-098-AC4)",
+    "actual": "The condition is not enforced; the action completes as though the rule did not exist.",
+    "severity": "Critical",
+    "priority": "Low",
+    "environment": "Prod-Mirror",
+    "browser": "Firefox 118",
+    "pbi_relationship": [
+      "PBI-098"
+    ],
+    "test_case_relationship": [
+      "TC-260"
+    ],
+    "automation_relationship": [
+      "PW-099"
+    ],
+    "component": "M7/PermissionService",
+    "root_cause": "Permission cache was not invalidated on role revocation",
+    "dev": "B. Kowalski",
+    "team": "Team-Harrier",
+    "reporter": "R. Chen",
+    "status": "Closed",
+    "category": "Application",
+    "created_date": "2024-04-13",
+    "resolved_date": "2024-04-14",
+    "resolution": "Invalidated the permission cache on matrix and role changes",
+    "version": 4,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-037",
+    "title": "Business rule bypassed: set and approve group and single-obligor limits",
+    "description": "Set and approve group and single-obligor limits does not behave as specified by PBI-017-AC2. Observed while exercising M2 M2 Exposure.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M2 Exposure",
+      "Navigate to /facilities/:id",
+      "Establish precondition: Borrowing group exists",
+      "Exercise the criterion described by PBI-017-AC2 via [data-t=drawn-balance]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "A proposed but unapproved limit is never used for limit checking; the previously approved limit remains in force. (PBI-017-AC2)",
+    "actual": "The value shown differs from the expected result and no error is surfaced.",
+    "severity": "Medium",
+    "priority": "High",
+    "environment": "UAT",
+    "browser": "Firefox 118",
+    "pbi_relationship": [
+      "PBI-017"
+    ],
+    "test_case_relationship": [
+      "TC-037"
+    ],
+    "automation_relationship": [
+      "PW-012"
+    ],
+    "component": "M2/LimitService",
+    "root_cause": "Limit check compared against the proposed rather than the approved limit",
+    "dev": "O. Adeyemi",
+    "team": "Team-Falcon",
+    "reporter": "K. Sundaram",
+    "status": "Closed",
+    "category": "Automation",
+    "created_date": "2024-02-15",
+    "resolved_date": "2024-02-18",
+    "resolution": "Resolved the effective limit from approved records only",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-038",
+    "title": "Boundary not enforced: covenant test schedule and due-date tracking",
+    "description": "Covenant test schedule and due-date tracking does not behave as specified by PBI-061-AC3. Observed while exercising M5 M5 Covenants.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M5 Covenants",
+      "Navigate to /facilities/:id/covenants",
+      "Establish precondition: Covenants exist with defined test frequencies",
+      "Exercise the criterion described by PBI-061-AC3 via [data-t=covenant-grid]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "A covenant defined mid-period schedules its first test at the next full period boundary. (PBI-061-AC3)",
+    "actual": "The result is computed from stale state and does not reflect the current record.",
+    "severity": "Medium",
+    "priority": "Medium",
+    "environment": "UAT",
+    "browser": "Chrome 121",
+    "pbi_relationship": [
+      "PBI-061"
+    ],
+    "test_case_relationship": [
+      "TC-162"
+    ],
+    "automation_relationship": [],
+    "component": "M5/CovenantThresholdRule",
+    "root_cause": "Threshold resolution used the current covenant version for historical tests",
+    "dev": "K. Sundaram",
+    "team": "Team-Kestrel",
+    "reporter": "A. Kapoor",
+    "status": "Closed",
+    "category": "Data",
+    "created_date": "2024-04-25",
+    "resolved_date": "2024-04-28",
+    "resolution": "Resolved the threshold in force at the test date",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-039",
+    "title": "Audit entry missing: generate credit memo PDF via document render service",
+    "description": "Generate credit memo PDF via document render service does not behave as specified by PBI-035-AC4. Observed while exercising M3 M3 Documents.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M3 Documents",
+      "Navigate to /customers/:id/documents",
+      "Establish precondition: A published credit memo exists",
+      "Exercise the criterion described by PBI-035-AC4 via [data-t=version-history]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "Each render request is logged with the requesting user and memo version. (PBI-035-AC4)",
+    "actual": "The value shown differs from the expected result and no error is surfaced.",
+    "severity": "High",
+    "priority": "Medium",
+    "environment": "Staging",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-035"
+    ],
+    "test_case_relationship": [
+      "TC-091"
+    ],
+    "automation_relationship": [],
+    "component": "M3/DocRenderClient",
+    "root_cause": "Render timeout returned a truncated buffer as a successful response",
+    "dev": "E. Marchetti",
+    "team": "Team-Harrier",
+    "reporter": "C. Larsen",
+    "status": "Closed",
+    "category": "Application",
+    "created_date": "2024-03-30",
+    "resolved_date": "2024-03-31",
+    "resolution": "Propagated the timeout as an explicit render failure",
+    "version": 2,
+    "quality_flags": []
+  },
+  {
+    "id": "DEF-040",
+    "title": "Business rule bypassed: exposure headroom alerts at utilisation thresholds",
+    "description": "Exposure headroom alerts at utilisation thresholds does not behave as specified by PBI-024-AC2. Observed while exercising M2 M2 Exposure.",
+    "steps_to_reproduce": [
+      "Log in with a role permitted to access M2 Exposure",
+      "Navigate to /facilities",
+      "Establish precondition: Group has an approved limit and at least one active facility",
+      "Exercise the criterion described by PBI-024-AC2 via [data-t=facility-type-filter]",
+      "Observe the result against the expected behaviour below"
+    ],
+    "expected": "An alert fires once per threshold crossing, not on every subsequent transaction above that threshold. (PBI-024-AC2)",
+    "actual": "The value shown differs from the expected result and no error is surfaced.",
+    "severity": "Medium",
+    "priority": "Medium",
+    "environment": "Prod-Mirror",
+    "browser": "Edge 122",
+    "pbi_relationship": [
+      "PBI-024"
+    ],
+    "test_case_relationship": [
+      "TC-055",
+      "TC-057"
+    ],
+    "automation_relationship": [],
+    "component": "M2/LimitService",
+    "root_cause": "Limit check compared against the proposed rather than the approved limit",
+    "dev": "W. Tanaka",
+    "team": "Team-Falcon",
+    "reporter": "C. Larsen",
+    "status": "Deferred",
+    "category": "Application",
+    "created_date": "2024-03-16",
+    "resolved_date": null,
+    "resolution": null,
+    "version": 1,
+    "quality_flags": []
+  }
+]

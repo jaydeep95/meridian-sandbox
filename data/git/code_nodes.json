@@ -1,0 +1,1179 @@
+[
+  {
+    "id": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+    "type": "shared_service",
+    "module": "shared",
+    "path": "src/shared/ExposureCalcService.ts",
+    "symbol": "ExposureCalcService",
+    "exports": [
+      "calculateGroupExposure",
+      "calculateUtilisation",
+      "calculateNetExposure"
+    ],
+    "summary": "Aggregates drawn and undrawn committed exposure across a borrowing group, applies currency conversion and collateral netting, and returns utilisation against the effective limit. Consumed by limit checks, approval thresholds, covenant headroom and portfolio reporting."
+  },
+  {
+    "id": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "type": "shared_service",
+    "module": "shared",
+    "path": "src/shared/AuditService.ts",
+    "symbol": "AuditService",
+    "exports": [
+      "writeAuditEntry",
+      "queryAuditTrail"
+    ],
+    "summary": "Writes immutable audit entries as part of the originating transaction and serves audit trail queries. Every state-changing service depends on it."
+  },
+  {
+    "id": "code:meridian/src/shared/NotificationService.ts#NotificationService",
+    "type": "shared_service",
+    "module": "shared",
+    "path": "src/shared/NotificationService.ts",
+    "symbol": "NotificationService",
+    "exports": [
+      "raiseNotification",
+      "dispatchPending",
+      "resolveRecipients"
+    ],
+    "summary": "Raises notifications, resolves recipients against current permissions, and dispatches asynchronously with bounded retry and a dead-letter state."
+  },
+  {
+    "id": "code:meridian/src/external/CreditBureauClient.ts#CreditBureauClient",
+    "type": "external_client",
+    "module": "shared",
+    "path": "src/external/CreditBureauClient.ts",
+    "symbol": "CreditBureauClient",
+    "exports": [
+      "lookupEntity",
+      "screenSanctions"
+    ],
+    "summary": "Simulated credit bureau integration providing entity credit lookups and sanctions screening for borrowers and related parties."
+  },
+  {
+    "id": "code:meridian/src/external/DocRenderClient.ts#DocRenderClient",
+    "type": "external_client",
+    "module": "shared",
+    "path": "src/external/DocRenderClient.ts",
+    "symbol": "DocRenderClient",
+    "exports": [
+      "renderPdf",
+      "renderExcel",
+      "renderPowerpoint"
+    ],
+    "summary": "Simulated document rendering integration producing PDF, Excel and PowerPoint output for credit memos and report exports."
+  },
+  {
+    "id": "code:meridian/src/util/money.ts#money",
+    "type": "util",
+    "module": "shared",
+    "path": "src/util/money.ts",
+    "symbol": "money",
+    "exports": [
+      "toMinorUnits",
+      "convertCurrency",
+      "formatAmount"
+    ],
+    "summary": "Currency-safe amount arithmetic and conversion using stored daily rates."
+  },
+  {
+    "id": "code:meridian/src/util/dateWindow.ts#dateWindow",
+    "type": "util",
+    "module": "shared",
+    "path": "src/util/dateWindow.ts",
+    "symbol": "dateWindow",
+    "exports": [
+      "periodBoundaries",
+      "isWithinWindow",
+      "agingBucket"
+    ],
+    "summary": "Period boundary maths for covenant schedules, SLA clocks and ageing buckets."
+  },
+  {
+    "id": "code:meridian/src/util/permissionScope.ts#permissionScope",
+    "type": "util",
+    "module": "shared",
+    "path": "src/util/permissionScope.ts",
+    "symbol": "permissionScope",
+    "exports": [
+      "scopeToTeams",
+      "assertPermission"
+    ],
+    "summary": "Team-scoping predicate applied in the repository layer and the permission assertion helper used by every controller."
+  },
+  {
+    "id": "code:meridian/src/pages/customer/CustomerListPage.tsx#CustomerListPage",
+    "type": "page",
+    "module": "M1",
+    "path": "src/pages/customer/CustomerListPage.tsx",
+    "symbol": "CustomerListPage",
+    "exports": [
+      "CustomerListPage"
+    ],
+    "summary": "M1 Customer screen at route /customers. Test selectors: [data-t=customer-search], [data-t=customer-status-filter], [data-t=customer-row], [data-t=customer-pagination]."
+  },
+  {
+    "id": "code:meridian/src/pages/customer/CustomerDetailPage.tsx#CustomerDetailPage",
+    "type": "page",
+    "module": "M1",
+    "path": "src/pages/customer/CustomerDetailPage.tsx",
+    "symbol": "CustomerDetailPage",
+    "exports": [
+      "CustomerDetailPage"
+    ],
+    "summary": "M1 Customer screen at route /customers/:id. Test selectors: [data-t=legal-entity-name], [data-t=registration-number], [data-t=entity-type], [data-t=kyc-completeness], [data-t=save-status]."
+  },
+  {
+    "id": "code:meridian/src/components/customer/RelatedPartyGraph.tsx#RelatedPartyGraph",
+    "type": "ui_component",
+    "module": "M1",
+    "path": "src/components/customer/RelatedPartyGraph.tsx",
+    "symbol": "RelatedPartyGraph",
+    "exports": [
+      "RelatedPartyGraph"
+    ],
+    "summary": "M1 Customer component. Test selectors: [data-t=party-node], [data-t=party-edge-label], [data-t=graph-empty-state]."
+  },
+  {
+    "id": "code:meridian/src/controllers/CustomerController.ts#CustomerController",
+    "type": "controller",
+    "module": "M1",
+    "path": "src/controllers/CustomerController.ts",
+    "symbol": "CustomerController",
+    "exports": [
+      "list",
+      "upsert",
+      "addParty"
+    ],
+    "summary": "M1 Customer controller. Asserts permissions then delegates to services."
+  },
+  {
+    "id": "code:meridian/src/api/customerRoutes.ts#listCustomers",
+    "type": "api_endpoint",
+    "module": "M1",
+    "path": "src/api/customerRoutes.ts",
+    "symbol": "listCustomers",
+    "exports": [
+      "listCustomers"
+    ],
+    "summary": "GET /api/customers -- M1 Customer endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/customerRoutes.ts#upsertCustomer",
+    "type": "api_endpoint",
+    "module": "M1",
+    "path": "src/api/customerRoutes.ts",
+    "symbol": "upsertCustomer",
+    "exports": [
+      "upsertCustomer"
+    ],
+    "summary": "POST /api/customers -- M1 Customer endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/customerRoutes.ts#addRelatedParty",
+    "type": "api_endpoint",
+    "module": "M1",
+    "path": "src/api/customerRoutes.ts",
+    "symbol": "addRelatedParty",
+    "exports": [
+      "addRelatedParty"
+    ],
+    "summary": "POST /api/customers/:id/parties -- M1 Customer endpoint."
+  },
+  {
+    "id": "code:meridian/src/services/CustomerService.ts#CustomerService",
+    "type": "service",
+    "module": "M1",
+    "path": "src/services/CustomerService.ts",
+    "symbol": "CustomerService",
+    "exports": [
+      "createBorrower",
+      "updateBorrower",
+      "mergeBorrowers"
+    ],
+    "summary": "Borrower and related-party lifecycle, merge handling and status transitions."
+  },
+  {
+    "id": "code:meridian/src/services/KycService.ts#KycService",
+    "type": "service",
+    "module": "M1",
+    "path": "src/services/KycService.ts",
+    "symbol": "KycService",
+    "exports": [
+      "evaluateCompleteness",
+      "recordScreeningResult",
+      "flagReviewDue"
+    ],
+    "summary": "KYC checklist completeness per controlling party, sanctions screening results and periodic re-verification flags."
+  },
+  {
+    "id": "code:meridian/src/rules/KycCompletenessRule.ts#KycCompletenessRule",
+    "type": "business_rule",
+    "module": "M1",
+    "path": "src/rules/KycCompletenessRule.ts",
+    "symbol": "KycCompletenessRule",
+    "exports": [
+      "isKycComplete",
+      "outstandingItems"
+    ],
+    "summary": "Borrower KYC is complete only when every controlling party is 100% complete."
+  },
+  {
+    "id": "code:meridian/src/repositories/CustomerRepository.ts#CustomerRepository",
+    "type": "repository",
+    "module": "M1",
+    "path": "src/repositories/CustomerRepository.ts",
+    "symbol": "CustomerRepository",
+    "exports": [
+      "findScoped",
+      "save",
+      "findRelatedParties"
+    ],
+    "summary": "M1 Customer persistence. Applies team scoping via permissionScope."
+  },
+  {
+    "id": "code:meridian/src/entities/Borrower.ts#Borrower",
+    "type": "db_entity",
+    "module": "M1",
+    "path": "src/entities/Borrower.ts",
+    "symbol": "Borrower",
+    "exports": [
+      "Borrower"
+    ],
+    "summary": "M1 Customer persisted entity."
+  },
+  {
+    "id": "code:meridian/src/entities/RelatedParty.ts#RelatedParty",
+    "type": "db_entity",
+    "module": "M1",
+    "path": "src/entities/RelatedParty.ts",
+    "symbol": "RelatedParty",
+    "exports": [
+      "RelatedParty"
+    ],
+    "summary": "M1 Customer persisted entity."
+  },
+  {
+    "id": "code:meridian/src/pages/facility/FacilityListPage.tsx#FacilityListPage",
+    "type": "page",
+    "module": "M2",
+    "path": "src/pages/facility/FacilityListPage.tsx",
+    "symbol": "FacilityListPage",
+    "exports": [
+      "FacilityListPage"
+    ],
+    "summary": "M2 Exposure screen at route /facilities. Test selectors: [data-t=facility-type-filter], [data-t=facility-state-filter], [data-t=facility-row], [data-t=facility-pagination]."
+  },
+  {
+    "id": "code:meridian/src/pages/facility/FacilityDetailPage.tsx#FacilityDetailPage",
+    "type": "page",
+    "module": "M2",
+    "path": "src/pages/facility/FacilityDetailPage.tsx",
+    "symbol": "FacilityDetailPage",
+    "exports": [
+      "FacilityDetailPage"
+    ],
+    "summary": "M2 Exposure screen at route /facilities/:id. Test selectors: [data-t=committed-amount], [data-t=drawn-balance], [data-t=group-utilisation], [data-t=drawdown-suspended], [data-t=accrued-commitment-fee]."
+  },
+  {
+    "id": "code:meridian/src/components/facility/DrawdownDialog.tsx#DrawdownDialog",
+    "type": "ui_component",
+    "module": "M2",
+    "path": "src/components/facility/DrawdownDialog.tsx",
+    "symbol": "DrawdownDialog",
+    "exports": [
+      "DrawdownDialog"
+    ],
+    "summary": "M2 Exposure component. Test selectors: [data-t=drawdown-amount], [data-t=projected-utilisation], [data-t=drawdown-confirm], [data-t=breach-message]."
+  },
+  {
+    "id": "code:meridian/src/controllers/FacilityController.ts#FacilityController",
+    "type": "controller",
+    "module": "M2",
+    "path": "src/controllers/FacilityController.ts",
+    "symbol": "FacilityController",
+    "exports": [
+      "list",
+      "create",
+      "drawdown"
+    ],
+    "summary": "M2 Exposure controller. Asserts permissions then delegates to services."
+  },
+  {
+    "id": "code:meridian/src/api/facilityRoutes.ts#listFacilities",
+    "type": "api_endpoint",
+    "module": "M2",
+    "path": "src/api/facilityRoutes.ts",
+    "symbol": "listFacilities",
+    "exports": [
+      "listFacilities"
+    ],
+    "summary": "GET /api/facilities -- M2 Exposure endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/facilityRoutes.ts#createFacility",
+    "type": "api_endpoint",
+    "module": "M2",
+    "path": "src/api/facilityRoutes.ts",
+    "symbol": "createFacility",
+    "exports": [
+      "createFacility"
+    ],
+    "summary": "POST /api/facilities -- M2 Exposure endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/facilityRoutes.ts#requestDrawdown",
+    "type": "api_endpoint",
+    "module": "M2",
+    "path": "src/api/facilityRoutes.ts",
+    "symbol": "requestDrawdown",
+    "exports": [
+      "requestDrawdown"
+    ],
+    "summary": "POST /api/facilities/:id/drawdown -- M2 Exposure endpoint."
+  },
+  {
+    "id": "code:meridian/src/services/FacilityService.ts#FacilityService",
+    "type": "service",
+    "module": "M2",
+    "path": "src/services/FacilityService.ts",
+    "symbol": "FacilityService",
+    "exports": [
+      "createFacility",
+      "recordDrawdown",
+      "recordRepayment",
+      "transitionState"
+    ],
+    "summary": "Facility lifecycle, drawdown and repayment recording, and drawdown suspension in response to covenant breaches."
+  },
+  {
+    "id": "code:meridian/src/services/LimitService.ts#LimitService",
+    "type": "service",
+    "module": "M2",
+    "path": "src/services/LimitService.ts",
+    "symbol": "LimitService",
+    "exports": [
+      "proposeLimit",
+      "approveLimit",
+      "effectiveLimit",
+      "grantTemporaryExcess"
+    ],
+    "summary": "Group and single-obligor limit proposal, approval, and temporary excess handling; resolves the effective limit used by limit checks."
+  },
+  {
+    "id": "code:meridian/src/rules/GroupLimitRule.ts#GroupLimitRule",
+    "type": "business_rule",
+    "module": "M2",
+    "path": "src/rules/GroupLimitRule.ts",
+    "symbol": "GroupLimitRule",
+    "exports": [
+      "checkDrawdownAgainstLimit",
+      "projectedUtilisation"
+    ],
+    "summary": "Blocks a drawdown whose projected group exposure exceeds the effective limit; aggregation is inclusive of undrawn committed and the requested amount."
+  },
+  {
+    "id": "code:meridian/src/rules/CollateralNettingRule.ts#CollateralNettingRule",
+    "type": "business_rule",
+    "module": "M2",
+    "path": "src/rules/CollateralNettingRule.ts",
+    "symbol": "CollateralNettingRule",
+    "exports": [
+      "eligibleCollateral",
+      "netExposure"
+    ],
+    "summary": "Applies haircuts and staleness exclusion to collateral, capped at drawn balance."
+  },
+  {
+    "id": "code:meridian/src/repositories/FacilityRepository.ts#FacilityRepository",
+    "type": "repository",
+    "module": "M2",
+    "path": "src/repositories/FacilityRepository.ts",
+    "symbol": "FacilityRepository",
+    "exports": [
+      "findScoped",
+      "save",
+      "findByGroup",
+      "saveTransaction"
+    ],
+    "summary": "M2 Exposure persistence. Applies team scoping via permissionScope."
+  },
+  {
+    "id": "code:meridian/src/entities/Facility.ts#Facility",
+    "type": "db_entity",
+    "module": "M2",
+    "path": "src/entities/Facility.ts",
+    "symbol": "Facility",
+    "exports": [
+      "Facility"
+    ],
+    "summary": "M2 Exposure persisted entity."
+  },
+  {
+    "id": "code:meridian/src/entities/FacilityTransaction.ts#FacilityTransaction",
+    "type": "db_entity",
+    "module": "M2",
+    "path": "src/entities/FacilityTransaction.ts",
+    "symbol": "FacilityTransaction",
+    "exports": [
+      "FacilityTransaction"
+    ],
+    "summary": "M2 Exposure persisted entity."
+  },
+  {
+    "id": "code:meridian/src/pages/document/DocumentLibraryPage.tsx#DocumentLibraryPage",
+    "type": "page",
+    "module": "M3",
+    "path": "src/pages/document/DocumentLibraryPage.tsx",
+    "symbol": "DocumentLibraryPage",
+    "exports": [
+      "DocumentLibraryPage"
+    ],
+    "summary": "M3 Documents screen at route /customers/:id/documents. Test selectors: [data-t=document-type-filter], [data-t=document-row], [data-t=upload-button], [data-t=version-history], [data-t=expiry-indicator]."
+  },
+  {
+    "id": "code:meridian/src/pages/document/CreditMemoPage.tsx#CreditMemoPage",
+    "type": "page",
+    "module": "M3",
+    "path": "src/pages/document/CreditMemoPage.tsx",
+    "symbol": "CreditMemoPage",
+    "exports": [
+      "CreditMemoPage"
+    ],
+    "summary": "M3 Documents screen at route /facilities/:id/memo. Test selectors: [data-t=memo-publish], [data-t=memo-status], [data-t=memo-export-pdf]."
+  },
+  {
+    "id": "code:meridian/src/components/document/RichTextEditor.tsx#RichTextEditor",
+    "type": "ui_component",
+    "module": "M3",
+    "path": "src/components/document/RichTextEditor.tsx",
+    "symbol": "RichTextEditor",
+    "exports": [
+      "RichTextEditor"
+    ],
+    "summary": "M3 Documents component. Test selectors: [data-t=memo-editor], [data-t=editor-heading], [data-t=editor-table], [data-t=editor-save-status]."
+  },
+  {
+    "id": "code:meridian/src/controllers/DocumentController.ts#DocumentController",
+    "type": "controller",
+    "module": "M3",
+    "path": "src/controllers/DocumentController.ts",
+    "symbol": "DocumentController",
+    "exports": [
+      "list",
+      "upload",
+      "publish"
+    ],
+    "summary": "M3 Documents controller. Asserts permissions then delegates to services."
+  },
+  {
+    "id": "code:meridian/src/api/documentRoutes.ts#listDocuments",
+    "type": "api_endpoint",
+    "module": "M3",
+    "path": "src/api/documentRoutes.ts",
+    "symbol": "listDocuments",
+    "exports": [
+      "listDocuments"
+    ],
+    "summary": "GET /api/customers/:id/documents -- M3 Documents endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/documentRoutes.ts#uploadDocument",
+    "type": "api_endpoint",
+    "module": "M3",
+    "path": "src/api/documentRoutes.ts",
+    "symbol": "uploadDocument",
+    "exports": [
+      "uploadDocument"
+    ],
+    "summary": "POST /api/customers/:id/documents -- M3 Documents endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/documentRoutes.ts#publishMemo",
+    "type": "api_endpoint",
+    "module": "M3",
+    "path": "src/api/documentRoutes.ts",
+    "symbol": "publishMemo",
+    "exports": [
+      "publishMemo"
+    ],
+    "summary": "POST /api/facilities/:id/memo/publish -- M3 Documents endpoint."
+  },
+  {
+    "id": "code:meridian/src/services/DocumentService.ts#DocumentService",
+    "type": "service",
+    "module": "M3",
+    "path": "src/services/DocumentService.ts",
+    "symbol": "DocumentService",
+    "exports": [
+      "upload",
+      "newVersion",
+      "checkExpiry",
+      "extractFinancials"
+    ],
+    "summary": "Document upload, versioning, expiry tracking and structured extraction from standard-template financial statements."
+  },
+  {
+    "id": "code:meridian/src/services/CreditMemoService.ts#CreditMemoService",
+    "type": "service",
+    "module": "M3",
+    "path": "src/services/CreditMemoService.ts",
+    "symbol": "CreditMemoService",
+    "exports": [
+      "saveDraft",
+      "publish",
+      "renderToPdf"
+    ],
+    "summary": "Credit memo draft authoring, publication with immutability, and rendering."
+  },
+  {
+    "id": "code:meridian/src/rules/StageDocumentRule.ts#StageDocumentRule",
+    "type": "business_rule",
+    "module": "M3",
+    "path": "src/rules/StageDocumentRule.ts",
+    "symbol": "StageDocumentRule",
+    "exports": [
+      "mandatoryTypesForStage",
+      "checklistCompleteness"
+    ],
+    "summary": "Mandatory document types per loan stage; only latest unexpired versions count."
+  },
+  {
+    "id": "code:meridian/src/repositories/DocumentRepository.ts#DocumentRepository",
+    "type": "repository",
+    "module": "M3",
+    "path": "src/repositories/DocumentRepository.ts",
+    "symbol": "DocumentRepository",
+    "exports": [
+      "findScoped",
+      "save",
+      "findVersions"
+    ],
+    "summary": "M3 Documents persistence. Applies team scoping via permissionScope."
+  },
+  {
+    "id": "code:meridian/src/entities/Document.ts#Document",
+    "type": "db_entity",
+    "module": "M3",
+    "path": "src/entities/Document.ts",
+    "symbol": "Document",
+    "exports": [
+      "Document"
+    ],
+    "summary": "M3 Documents persisted entity."
+  },
+  {
+    "id": "code:meridian/src/pages/workflow/OnboardingWizardPage.tsx#OnboardingWizardPage",
+    "type": "page",
+    "module": "M4",
+    "path": "src/pages/workflow/OnboardingWizardPage.tsx",
+    "symbol": "OnboardingWizardPage",
+    "exports": [
+      "OnboardingWizardPage"
+    ],
+    "summary": "M4 Workflow screen at route /onboarding/:applicationId. Test selectors: [data-t=wizard-step], [data-t=wizard-next], [data-t=wizard-submit], [data-t=wizard-outstanding-items]."
+  },
+  {
+    "id": "code:meridian/src/pages/workflow/ApprovalQueuePage.tsx#ApprovalQueuePage",
+    "type": "page",
+    "module": "M4",
+    "path": "src/pages/workflow/ApprovalQueuePage.tsx",
+    "symbol": "ApprovalQueuePage",
+    "exports": [
+      "ApprovalQueuePage"
+    ],
+    "summary": "M4 Workflow screen at route /approvals. Test selectors: [data-t=approval-row], [data-t=approve-action], [data-t=reject-action], [data-t=sla-indicator], [data-t=authority-blocked-reason]."
+  },
+  {
+    "id": "code:meridian/src/components/workflow/RejectReasonDialog.tsx#RejectReasonDialog",
+    "type": "ui_component",
+    "module": "M4",
+    "path": "src/components/workflow/RejectReasonDialog.tsx",
+    "symbol": "RejectReasonDialog",
+    "exports": [
+      "RejectReasonDialog"
+    ],
+    "summary": "M4 Workflow component. Test selectors: [data-t=reject-reason-code], [data-t=reject-comment], [data-t=reject-confirm]."
+  },
+  {
+    "id": "code:meridian/src/controllers/WorkflowController.ts#WorkflowController",
+    "type": "controller",
+    "module": "M4",
+    "path": "src/controllers/WorkflowController.ts",
+    "symbol": "WorkflowController",
+    "exports": [
+      "submit",
+      "decide",
+      "activate"
+    ],
+    "summary": "M4 Workflow controller. Asserts permissions then delegates to services."
+  },
+  {
+    "id": "code:meridian/src/api/workflowRoutes.ts#submitApplication",
+    "type": "api_endpoint",
+    "module": "M4",
+    "path": "src/api/workflowRoutes.ts",
+    "symbol": "submitApplication",
+    "exports": [
+      "submitApplication"
+    ],
+    "summary": "POST /api/applications/:id/submit -- M4 Workflow endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/workflowRoutes.ts#decideApproval",
+    "type": "api_endpoint",
+    "module": "M4",
+    "path": "src/api/workflowRoutes.ts",
+    "symbol": "decideApproval",
+    "exports": [
+      "decideApproval"
+    ],
+    "summary": "POST /api/approvals/:id/decision -- M4 Workflow endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/workflowRoutes.ts#activateFacility",
+    "type": "api_endpoint",
+    "module": "M4",
+    "path": "src/api/workflowRoutes.ts",
+    "symbol": "activateFacility",
+    "exports": [
+      "activateFacility"
+    ],
+    "summary": "POST /api/facilities/:id/activate -- M4 Workflow endpoint."
+  },
+  {
+    "id": "code:meridian/src/services/WorkflowService.ts#WorkflowService",
+    "type": "service",
+    "module": "M4",
+    "path": "src/services/WorkflowService.ts",
+    "symbol": "WorkflowService",
+    "exports": [
+      "advanceStage",
+      "submitForApproval",
+      "withdraw"
+    ],
+    "summary": "Workflow stage transitions with module gate validation, submission and withdrawal."
+  },
+  {
+    "id": "code:meridian/src/services/ApprovalService.ts#ApprovalService",
+    "type": "service",
+    "module": "M4",
+    "path": "src/services/ApprovalService.ts",
+    "symbol": "ApprovalService",
+    "exports": [
+      "recordDecision",
+      "routeByAuthority",
+      "applyConditions",
+      "delegate"
+    ],
+    "summary": "Approval decision recording, authority-based routing, dual approval, conditional approvals and delegation."
+  },
+  {
+    "id": "code:meridian/src/rules/DualApprovalRule.ts#DualApprovalRule",
+    "type": "business_rule",
+    "module": "M4",
+    "path": "src/rules/DualApprovalRule.ts",
+    "symbol": "DualApprovalRule",
+    "exports": [
+      "requiresDualApproval",
+      "assertDistinctApprovers"
+    ],
+    "summary": "Facilities above the dual-approval threshold require two distinct approvers; the threshold is evaluated against committed amount via ExposureCalcService."
+  },
+  {
+    "id": "code:meridian/src/rules/StageGateRule.ts#StageGateRule",
+    "type": "business_rule",
+    "module": "M4",
+    "path": "src/rules/StageGateRule.ts",
+    "symbol": "StageGateRule",
+    "exports": [
+      "evaluateGates",
+      "outstandingGateItems"
+    ],
+    "summary": "Evaluates every module-owned gate guarding a stage transition."
+  },
+  {
+    "id": "code:meridian/src/repositories/ApprovalRepository.ts#ApprovalRepository",
+    "type": "repository",
+    "module": "M4",
+    "path": "src/repositories/ApprovalRepository.ts",
+    "symbol": "ApprovalRepository",
+    "exports": [
+      "findQueueFor",
+      "save",
+      "findHistory"
+    ],
+    "summary": "M4 Workflow persistence. Applies team scoping via permissionScope."
+  },
+  {
+    "id": "code:meridian/src/entities/Application.ts#Application",
+    "type": "db_entity",
+    "module": "M4",
+    "path": "src/entities/Application.ts",
+    "symbol": "Application",
+    "exports": [
+      "Application"
+    ],
+    "summary": "M4 Workflow persisted entity."
+  },
+  {
+    "id": "code:meridian/src/pages/covenant/CovenantTestPage.tsx#CovenantTestPage",
+    "type": "page",
+    "module": "M5",
+    "path": "src/pages/covenant/CovenantTestPage.tsx",
+    "symbol": "CovenantTestPage",
+    "exports": [
+      "CovenantTestPage"
+    ],
+    "summary": "M5 Covenants screen at route /facilities/:id/covenants. Test selectors: [data-t=covenant-grid], [data-t=covenant-result-input], [data-t=breach-highlight], [data-t=covenant-headroom], [data-t=covenant-save]."
+  },
+  {
+    "id": "code:meridian/src/pages/covenant/WatchlistPage.tsx#WatchlistPage",
+    "type": "page",
+    "module": "M5",
+    "path": "src/pages/covenant/WatchlistPage.tsx",
+    "symbol": "WatchlistPage",
+    "exports": [
+      "WatchlistPage"
+    ],
+    "summary": "M5 Covenants screen at route /monitoring/watchlist. Test selectors: [data-t=watchlist-row], [data-t=monitoring-flag], [data-t=waive-breach]."
+  },
+  {
+    "id": "code:meridian/src/components/covenant/CovenantGrid.tsx#CovenantGrid",
+    "type": "ui_component",
+    "module": "M5",
+    "path": "src/components/covenant/CovenantGrid.tsx",
+    "symbol": "CovenantGrid",
+    "exports": [
+      "CovenantGrid"
+    ],
+    "summary": "M5 Covenants component. Test selectors: [data-t=covenant-row], [data-t=covenant-threshold], [data-t=covenant-status-cell]."
+  },
+  {
+    "id": "code:meridian/src/controllers/CovenantController.ts#CovenantController",
+    "type": "controller",
+    "module": "M5",
+    "path": "src/controllers/CovenantController.ts",
+    "symbol": "CovenantController",
+    "exports": [
+      "list",
+      "recordTest",
+      "waive"
+    ],
+    "summary": "M5 Covenants controller. Asserts permissions then delegates to services."
+  },
+  {
+    "id": "code:meridian/src/api/covenantRoutes.ts#listCovenants",
+    "type": "api_endpoint",
+    "module": "M5",
+    "path": "src/api/covenantRoutes.ts",
+    "symbol": "listCovenants",
+    "exports": [
+      "listCovenants"
+    ],
+    "summary": "GET /api/facilities/:id/covenants -- M5 Covenants endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/covenantRoutes.ts#recordCovenantTest",
+    "type": "api_endpoint",
+    "module": "M5",
+    "path": "src/api/covenantRoutes.ts",
+    "symbol": "recordCovenantTest",
+    "exports": [
+      "recordCovenantTest"
+    ],
+    "summary": "POST /api/covenants/:id/tests -- M5 Covenants endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/covenantRoutes.ts#waiveBreach",
+    "type": "api_endpoint",
+    "module": "M5",
+    "path": "src/api/covenantRoutes.ts",
+    "symbol": "waiveBreach",
+    "exports": [
+      "waiveBreach"
+    ],
+    "summary": "POST /api/breaches/:id/waive -- M5 Covenants endpoint."
+  },
+  {
+    "id": "code:meridian/src/services/CovenantService.ts#CovenantService",
+    "type": "service",
+    "module": "M5",
+    "path": "src/services/CovenantService.ts",
+    "symbol": "CovenantService",
+    "exports": [
+      "defineCovenant",
+      "recordTestResult",
+      "reviseResult",
+      "amendCovenant"
+    ],
+    "summary": "Covenant definition, versioned amendment with effective dates, and test result entry and revision."
+  },
+  {
+    "id": "code:meridian/src/services/MonitoringService.ts#MonitoringService",
+    "type": "service",
+    "module": "M5",
+    "path": "src/services/MonitoringService.ts",
+    "symbol": "MonitoringService",
+    "exports": [
+      "raiseBreach",
+      "classifySeverity",
+      "waiveBreach",
+      "watchlist"
+    ],
+    "summary": "Breach raising and severity classification, waiver lifecycle, monitoring flags and the portfolio watchlist."
+  },
+  {
+    "id": "code:meridian/src/rules/BreachSeverityRule.ts#BreachSeverityRule",
+    "type": "business_rule",
+    "module": "M5",
+    "path": "src/rules/BreachSeverityRule.ts",
+    "symbol": "BreachSeverityRule",
+    "exports": [
+      "classify",
+      "suspendsDrawdown"
+    ],
+    "summary": "Derives breach severity from shortfall magnitude against tolerance bands; severe breaches suspend drawdown."
+  },
+  {
+    "id": "code:meridian/src/rules/CovenantThresholdRule.ts#CovenantThresholdRule",
+    "type": "business_rule",
+    "module": "M5",
+    "path": "src/rules/CovenantThresholdRule.ts",
+    "symbol": "CovenantThresholdRule",
+    "exports": [
+      "evaluate",
+      "thresholdInForceAt"
+    ],
+    "summary": "Inclusive comparison for minimum covenants, exclusive for maximum; resolves the threshold version in force at the test date."
+  },
+  {
+    "id": "code:meridian/src/repositories/CovenantRepository.ts#CovenantRepository",
+    "type": "repository",
+    "module": "M5",
+    "path": "src/repositories/CovenantRepository.ts",
+    "symbol": "CovenantRepository",
+    "exports": [
+      "findScoped",
+      "save",
+      "findTestHistory"
+    ],
+    "summary": "M5 Covenants persistence. Applies team scoping via permissionScope."
+  },
+  {
+    "id": "code:meridian/src/entities/Covenant.ts#Covenant",
+    "type": "db_entity",
+    "module": "M5",
+    "path": "src/entities/Covenant.ts",
+    "symbol": "Covenant",
+    "exports": [
+      "Covenant"
+    ],
+    "summary": "M5 Covenants persisted entity."
+  },
+  {
+    "id": "code:meridian/src/entities/Breach.ts#Breach",
+    "type": "db_entity",
+    "module": "M5",
+    "path": "src/entities/Breach.ts",
+    "symbol": "Breach",
+    "exports": [
+      "Breach"
+    ],
+    "summary": "M5 Covenants persisted entity."
+  },
+  {
+    "id": "code:meridian/src/pages/report/PortfolioDashboardPage.tsx#PortfolioDashboardPage",
+    "type": "page",
+    "module": "M6",
+    "path": "src/pages/report/PortfolioDashboardPage.tsx",
+    "symbol": "PortfolioDashboardPage",
+    "exports": [
+      "PortfolioDashboardPage"
+    ],
+    "summary": "M6 Reporting screen at route /dashboard. Test selectors: [data-t=exposure-by-team-chart], [data-t=chart-segment], [data-t=freshness-indicator], [data-t=dashboard-filter]."
+  },
+  {
+    "id": "code:meridian/src/pages/report/ReportRunnerPage.tsx#ReportRunnerPage",
+    "type": "page",
+    "module": "M6",
+    "path": "src/pages/report/ReportRunnerPage.tsx",
+    "symbol": "ReportRunnerPage",
+    "exports": [
+      "ReportRunnerPage"
+    ],
+    "summary": "M6 Reporting screen at route /reports/:reportKey. Test selectors: [data-t=report-param-asof], [data-t=report-param-team], [data-t=report-run], [data-t=report-total-row], [data-t=export-excel]."
+  },
+  {
+    "id": "code:meridian/src/components/report/ExportMenu.tsx#ExportMenu",
+    "type": "ui_component",
+    "module": "M6",
+    "path": "src/components/report/ExportMenu.tsx",
+    "symbol": "ExportMenu",
+    "exports": [
+      "ExportMenu"
+    ],
+    "summary": "M6 Reporting component. Test selectors: [data-t=export-pdf], [data-t=export-excel], [data-t=export-powerpoint], [data-t=export-error]."
+  },
+  {
+    "id": "code:meridian/src/controllers/ReportController.ts#ReportController",
+    "type": "controller",
+    "module": "M6",
+    "path": "src/controllers/ReportController.ts",
+    "symbol": "ReportController",
+    "exports": [
+      "dashboard",
+      "run",
+      "export"
+    ],
+    "summary": "M6 Reporting controller. Asserts permissions then delegates to services."
+  },
+  {
+    "id": "code:meridian/src/api/reportRoutes.ts#getDashboard",
+    "type": "api_endpoint",
+    "module": "M6",
+    "path": "src/api/reportRoutes.ts",
+    "symbol": "getDashboard",
+    "exports": [
+      "getDashboard"
+    ],
+    "summary": "GET /api/dashboard -- M6 Reporting endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/reportRoutes.ts#runReport",
+    "type": "api_endpoint",
+    "module": "M6",
+    "path": "src/api/reportRoutes.ts",
+    "symbol": "runReport",
+    "exports": [
+      "runReport"
+    ],
+    "summary": "POST /api/reports/:reportKey/run -- M6 Reporting endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/reportRoutes.ts#exportReport",
+    "type": "api_endpoint",
+    "module": "M6",
+    "path": "src/api/reportRoutes.ts",
+    "symbol": "exportReport",
+    "exports": [
+      "exportReport"
+    ],
+    "summary": "POST /api/reports/:reportKey/export -- M6 Reporting endpoint."
+  },
+  {
+    "id": "code:meridian/src/services/ReportingService.ts#ReportingService",
+    "type": "service",
+    "module": "M6",
+    "path": "src/services/ReportingService.ts",
+    "symbol": "ReportingService",
+    "exports": [
+      "runReport",
+      "asOfExposure",
+      "concentration",
+      "pipeline",
+      "trend"
+    ],
+    "summary": "Parameterized report execution including as-of historical reconstruction, concentration ranking, pipeline ageing and exposure trend series."
+  },
+  {
+    "id": "code:meridian/src/services/ExportService.ts#ExportService",
+    "type": "service",
+    "module": "M6",
+    "path": "src/services/ExportService.ts",
+    "symbol": "ExportService",
+    "exports": [
+      "exportPdf",
+      "exportExcel",
+      "exportPowerpoint"
+    ],
+    "summary": "Report export in three formats with self-describing parameter headers."
+  },
+  {
+    "id": "code:meridian/src/rules/ReportScopeRule.ts#ReportScopeRule",
+    "type": "business_rule",
+    "module": "M6",
+    "path": "src/rules/ReportScopeRule.ts",
+    "symbol": "ReportScopeRule",
+    "exports": [
+      "narrowToPermitted"
+    ],
+    "summary": "Report parameters may narrow scope but never widen it beyond the user's teams."
+  },
+  {
+    "id": "code:meridian/src/repositories/ReportRepository.ts#ReportRepository",
+    "type": "repository",
+    "module": "M6",
+    "path": "src/repositories/ReportRepository.ts",
+    "symbol": "ReportRepository",
+    "exports": [
+      "queryScoped",
+      "queryAsOf",
+      "saveSchedule"
+    ],
+    "summary": "M6 Reporting persistence. Applies team scoping via permissionScope."
+  },
+  {
+    "id": "code:meridian/src/entities/ReportDefinition.ts#ReportDefinition",
+    "type": "db_entity",
+    "module": "M6",
+    "path": "src/entities/ReportDefinition.ts",
+    "symbol": "ReportDefinition",
+    "exports": [
+      "ReportDefinition"
+    ],
+    "summary": "M6 Reporting persisted entity."
+  },
+  {
+    "id": "code:meridian/src/pages/admin/LoginPage.tsx#LoginPage",
+    "type": "page",
+    "module": "M7",
+    "path": "src/pages/admin/LoginPage.tsx",
+    "symbol": "LoginPage",
+    "exports": [
+      "LoginPage"
+    ],
+    "summary": "M7 Administration screen at route /login. Test selectors: [data-t=username], [data-t=password], [data-t=login-submit], [data-t=auth-error], [data-t=active-role-switch]."
+  },
+  {
+    "id": "code:meridian/src/pages/admin/UserAdminPage.tsx#UserAdminPage",
+    "type": "page",
+    "module": "M7",
+    "path": "src/pages/admin/UserAdminPage.tsx",
+    "symbol": "UserAdminPage",
+    "exports": [
+      "UserAdminPage"
+    ],
+    "summary": "M7 Administration screen at route /admin/users. Test selectors: [data-t=user-row], [data-t=role-assign], [data-t=team-assign], [data-t=deactivate-user], [data-t=permission-matrix]."
+  },
+  {
+    "id": "code:meridian/src/components/admin/NotificationList.tsx#NotificationList",
+    "type": "ui_component",
+    "module": "M7",
+    "path": "src/components/admin/NotificationList.tsx",
+    "symbol": "NotificationList",
+    "exports": [
+      "NotificationList"
+    ],
+    "summary": "M7 Administration component. Test selectors: [data-t=notification-item], [data-t=notification-unread], [data-t=notification-empty-state]."
+  },
+  {
+    "id": "code:meridian/src/controllers/AdminController.ts#AdminController",
+    "type": "controller",
+    "module": "M7",
+    "path": "src/controllers/AdminController.ts",
+    "symbol": "AdminController",
+    "exports": [
+      "login",
+      "listUsers",
+      "assignRole"
+    ],
+    "summary": "M7 Administration controller. Asserts permissions then delegates to services."
+  },
+  {
+    "id": "code:meridian/src/api/adminRoutes.ts#authenticate",
+    "type": "api_endpoint",
+    "module": "M7",
+    "path": "src/api/adminRoutes.ts",
+    "symbol": "authenticate",
+    "exports": [
+      "authenticate"
+    ],
+    "summary": "POST /api/auth/login -- M7 Administration endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/adminRoutes.ts#listUsers",
+    "type": "api_endpoint",
+    "module": "M7",
+    "path": "src/api/adminRoutes.ts",
+    "symbol": "listUsers",
+    "exports": [
+      "listUsers"
+    ],
+    "summary": "GET /api/admin/users -- M7 Administration endpoint."
+  },
+  {
+    "id": "code:meridian/src/api/adminRoutes.ts#assignRole",
+    "type": "api_endpoint",
+    "module": "M7",
+    "path": "src/api/adminRoutes.ts",
+    "symbol": "assignRole",
+    "exports": [
+      "assignRole"
+    ],
+    "summary": "POST /api/admin/users/:id/roles -- M7 Administration endpoint."
+  },
+  {
+    "id": "code:meridian/src/services/UserService.ts#UserService",
+    "type": "service",
+    "module": "M7",
+    "path": "src/services/UserService.ts",
+    "symbol": "UserService",
+    "exports": [
+      "authenticate",
+      "assignRole",
+      "deactivate",
+      "switchActiveRole"
+    ],
+    "summary": "Authentication, session lifecycle, user and role administration, and multi-role active-role switching."
+  },
+  {
+    "id": "code:meridian/src/services/PermissionService.ts#PermissionService",
+    "type": "service",
+    "module": "M7",
+    "path": "src/services/PermissionService.ts",
+    "symbol": "PermissionService",
+    "exports": [
+      "evaluate",
+      "updateMatrix",
+      "permittedTeams"
+    ],
+    "summary": "Permission matrix evaluation and administration; resolves the permitted team set consumed by every repository."
+  },
+  {
+    "id": "code:meridian/src/rules/TeamScopeRule.ts#TeamScopeRule",
+    "type": "business_rule",
+    "module": "M7",
+    "path": "src/rules/TeamScopeRule.ts",
+    "symbol": "TeamScopeRule",
+    "exports": [
+      "scopedTeams",
+      "assertVisible"
+    ],
+    "summary": "Team scoping enforced in the repository layer so every query path inherits it."
+  },
+  {
+    "id": "code:meridian/src/repositories/UserRepository.ts#UserRepository",
+    "type": "repository",
+    "module": "M7",
+    "path": "src/repositories/UserRepository.ts",
+    "symbol": "UserRepository",
+    "exports": [
+      "findByUsername",
+      "save",
+      "findPermissions"
+    ],
+    "summary": "M7 Administration persistence. Applies team scoping via permissionScope."
+  },
+  {
+    "id": "code:meridian/src/entities/User.ts#User",
+    "type": "db_entity",
+    "module": "M7",
+    "path": "src/entities/User.ts",
+    "symbol": "User",
+    "exports": [
+      "User"
+    ],
+    "summary": "M7 Administration persisted entity."
+  },
+  {
+    "id": "code:meridian/src/entities/AuditEntry.ts#AuditEntry",
+    "type": "db_entity",
+    "module": "M7",
+    "path": "src/entities/AuditEntry.ts",
+    "symbol": "AuditEntry",
+    "exports": [
+      "AuditEntry"
+    ],
+    "summary": "M7 Administration persisted entity."
+  }
+]

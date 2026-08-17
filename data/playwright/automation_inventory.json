@@ -1,0 +1,3288 @@
+[
+  {
+    "id": "PW-001",
+    "title": "add related parties and guarantors to a borrower",
+    "spec_path": "tests/customer/add-related-parties-guarantors-borrower.spec.ts",
+    "page_objects": [
+      "CustomerListPage",
+      "RelatedPartyGraph"
+    ],
+    "tc_mapping": [
+      "TC-003"
+    ],
+    "surface": {
+      "routes": [
+        "/customers"
+      ],
+      "apis": [
+        "POST /api/customers"
+      ],
+      "selectors": [
+        "[data-t=customer-row]",
+        "[data-t=customer-search]",
+        "[data-t=party-edge-label]",
+        "[data-t=party-node]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-01-16",
+    "modified_date": "2024-01-16",
+    "version": 1
+  },
+  {
+    "id": "PW-002",
+    "title": "track KYC completeness per controlling party",
+    "spec_path": "tests/customer/track-kyc-completeness-controlling-party.spec.ts",
+    "page_objects": [
+      "CustomerListPage",
+      "RelatedPartyGraph",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-005"
+    ],
+    "surface": {
+      "routes": [
+        "/customers"
+      ],
+      "apis": [
+        "GET /api/customers"
+      ],
+      "selectors": [
+        "[data-t=customer-pagination]",
+        "[data-t=customer-row]",
+        "[data-t=customer-search]",
+        "[data-t=customer-status-filter]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "flaky_wait",
+      "brittle_selector"
+    ],
+    "created_date": "2024-01-20",
+    "modified_date": "2024-01-20",
+    "version": 2
+  },
+  {
+    "id": "PW-003",
+    "title": "track KYC completeness per controlling party",
+    "spec_path": "tests/customer/track-kyc-completeness-controlling-party.spec.ts",
+    "page_objects": [
+      "CustomerListPage",
+      "RelatedPartyGraph"
+    ],
+    "tc_mapping": [
+      "TC-007"
+    ],
+    "surface": {
+      "routes": [
+        "/customers"
+      ],
+      "apis": [
+        "POST /api/customers"
+      ],
+      "selectors": [
+        "[data-t=customer-pagination]",
+        "[data-t=customer-row]",
+        "[data-t=customer-search]",
+        "[data-t=customer-status-filter]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-01-17",
+    "modified_date": "2024-01-17",
+    "version": 2
+  },
+  {
+    "id": "PW-004",
+    "title": "run sanctions screening on borrower and related parties",
+    "spec_path": "tests/customer/run-sanctions-screening-borrower-related-parties.spec.ts",
+    "page_objects": [
+      "CustomerListPage",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-008"
+    ],
+    "surface": {
+      "routes": [
+        "/customers"
+      ],
+      "apis": [
+        "POST /api/customers",
+        "POST /api/customers/:id/parties"
+      ],
+      "selectors": [
+        "[data-t=customer-search]",
+        "[data-t=graph-empty-state]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-02",
+    "modified_date": "2024-02-02",
+    "version": 1
+  },
+  {
+    "id": "PW-005",
+    "title": "customer list search, filter, and pagination",
+    "spec_path": "tests/customer/customer-list-search-filter-pagination.spec.ts",
+    "page_objects": [
+      "CustomerDetailPage",
+      "RelatedPartyGraph"
+    ],
+    "tc_mapping": [
+      "TC-011"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id"
+      ],
+      "apis": [
+        "GET /api/customers"
+      ],
+      "selectors": [
+        "[data-t=entity-type]",
+        "[data-t=legal-entity-name]",
+        "[data-t=registration-number]",
+        "[data-t=save-status]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-02",
+    "modified_date": "2024-02-02",
+    "version": 1
+  },
+  {
+    "id": "PW-006",
+    "title": "borrower status lifecycle (Draft, Active, Suspended, Closed)",
+    "spec_path": "tests/customer/rule-borrower-status-lifecycle-draft-active.spec.ts",
+    "page_objects": [
+      "CustomerListPage"
+    ],
+    "tc_mapping": [
+      "TC-017"
+    ],
+    "surface": {
+      "routes": [
+        "/customers"
+      ],
+      "apis": [
+        "POST /api/customers/:id/parties",
+        "POST /api/customers"
+      ],
+      "selectors": [
+        "[data-t=customer-search]",
+        "[data-t=customer-status-filter]"
+      ]
+    },
+    "health": "flaky",
+    "problems": [
+      "brittle_selector"
+    ],
+    "created_date": "2024-02-14",
+    "modified_date": "2024-02-14",
+    "version": 1
+  },
+  {
+    "id": "PW-007",
+    "title": "enforce group exposure limit at drawdown",
+    "spec_path": "tests/exposure/enforce-group-exposure-limit-at-drawdown.spec.ts",
+    "page_objects": [
+      "FacilityListPage",
+      "DrawdownDialog"
+    ],
+    "tc_mapping": [
+      "TC-070"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/drawdown"
+      ],
+      "selectors": [
+        "[data-t=drawdown-confirm]",
+        "[data-t=facility-type-filter]",
+        "[data-t=projected-utilisation]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-11",
+    "modified_date": "2024-04-11",
+    "version": 1
+  },
+  {
+    "id": "PW-008",
+    "title": "create and configure a credit facility",
+    "spec_path": "tests/exposure/boundary-create-configure-credit-facility.spec.ts",
+    "page_objects": [
+      "FacilityListPage",
+      "DrawdownDialog",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-030"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities"
+      ],
+      "apis": [
+        "GET /api/facilities",
+        "POST /api/facilities/:id/drawdown"
+      ],
+      "selectors": [
+        "[data-t=breach-message]",
+        "[data-t=drawdown-confirm]"
+      ]
+    },
+    "health": "flaky",
+    "problems": [
+      "brittle_selector"
+    ],
+    "created_date": "2024-02-02",
+    "modified_date": "2024-02-02",
+    "version": 1
+  },
+  {
+    "id": "PW-009",
+    "title": "create and configure a credit facility",
+    "spec_path": "tests/exposure/negative-create-configure-credit-facility.spec.ts",
+    "page_objects": [
+      "FacilityListPage"
+    ],
+    "tc_mapping": [
+      "TC-031"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities"
+      ],
+      "apis": [
+        "POST /api/facilities",
+        "POST /api/facilities/:id/drawdown"
+      ],
+      "selectors": [
+        "[data-t=facility-pagination]",
+        "[data-t=facility-row]",
+        "[data-t=facility-type-filter]",
+        "[data-t=removed-in-r13-panel]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "broken_selector",
+      "wrong_assertion"
+    ],
+    "created_date": "2024-01-30",
+    "modified_date": "2024-01-30",
+    "version": 1
+  },
+  {
+    "id": "PW-010",
+    "title": "aggregate exposure across a borrowing group",
+    "spec_path": "tests/exposure/aggregate-exposure-across-borrowing-group.spec.ts",
+    "page_objects": [
+      "FacilityDetailPage"
+    ],
+    "tc_mapping": [
+      "TC-032"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id"
+      ],
+      "apis": [
+        "GET /api/facilities",
+        "POST /api/facilities/:id/drawdown"
+      ],
+      "selectors": [
+        "[data-t=committed-amount]",
+        "[data-t=drawdown-suspended]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-01-30",
+    "modified_date": "2024-01-30",
+    "version": 1
+  },
+  {
+    "id": "PW-011",
+    "title": "set and approve group and single-obligor limits",
+    "spec_path": "tests/exposure/set-approve-group-single-obligor-limits.spec.ts",
+    "page_objects": [
+      "FacilityDetailPage",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-035"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/drawdown",
+        "POST /api/facilities"
+      ],
+      "selectors": [
+        "[data-t=drawdown-confirm]",
+        "[data-t=drawdown-suspended]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-15",
+    "modified_date": "2024-02-15",
+    "version": 1
+  },
+  {
+    "id": "PW-012",
+    "title": "set and approve group and single-obligor limits",
+    "spec_path": "tests/exposure/set-approve-group-single-obligor-limits.spec.ts",
+    "page_objects": [
+      "FacilityDetailPage",
+      "DrawdownDialog",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-037"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id"
+      ],
+      "apis": [
+        "GET /api/facilities",
+        "POST /api/facilities"
+      ],
+      "selectors": [
+        "[data-t=breach-message]",
+        "[data-t=committed-amount]",
+        "[data-t=drawn-balance]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-13",
+    "modified_date": "2024-02-13",
+    "version": 1
+  },
+  {
+    "id": "PW-013",
+    "title": "live limit validation on the facility setup screen",
+    "spec_path": "tests/exposure/live-limit-validation-facility-setup-screen.spec.ts",
+    "page_objects": [
+      "FacilityDetailPage",
+      "DrawdownDialog"
+    ],
+    "tc_mapping": [
+      "TC-038"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id"
+      ],
+      "apis": [
+        "GET /api/facilities",
+        "POST /api/facilities/:id/drawdown"
+      ],
+      "selectors": [
+        "[data-t=drawdown-amount]",
+        "[data-t=drawn-balance]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-16",
+    "modified_date": "2024-02-16",
+    "version": 1
+  },
+  {
+    "id": "PW-014",
+    "title": "suspend drawdown capability on covenant breach",
+    "spec_path": "tests/exposure/suspend-drawdown-capability-covenant-breach.spec.ts",
+    "page_objects": [
+      "FacilityDetailPage"
+    ],
+    "tc_mapping": [
+      "TC-042"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id"
+      ],
+      "apis": [
+        "GET /api/facilities"
+      ],
+      "selectors": [
+        "[data-t=accrued-commitment-fee]",
+        "[data-t=drawn-balance]"
+      ]
+    },
+    "health": "flaky",
+    "problems": [
+      "flaky_wait",
+      "hardcoded_data"
+    ],
+    "created_date": "2024-03-01",
+    "modified_date": "2024-03-01",
+    "version": 2
+  },
+  {
+    "id": "PW-015",
+    "title": "suspend drawdown capability on covenant breach",
+    "spec_path": "tests/exposure/rule-suspend-drawdown-capability-covenant-breach.spec.ts",
+    "page_objects": [
+      "FacilityDetailPage",
+      "DrawdownDialog"
+    ],
+    "tc_mapping": [
+      "TC-061"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id"
+      ],
+      "apis": [
+        "POST /api/facilities",
+        "GET /api/facilities"
+      ],
+      "selectors": [
+        "[data-t=accrued-commitment-fee]",
+        "[data-t=breach-message]",
+        "[data-t=drawdown-suspended]",
+        "[data-t=group-utilisation]"
+      ]
+    },
+    "health": "mismapped",
+    "problems": [],
+    "created_date": "2024-02-28",
+    "modified_date": "2024-02-28",
+    "version": 1
+  },
+  {
+    "id": "PW-016",
+    "title": "facility lifecycle states and transitions",
+    "spec_path": "tests/exposure/facility-lifecycle-states-transitions.spec.ts",
+    "page_objects": [
+      "FacilityListPage",
+      "DrawdownDialog"
+    ],
+    "tc_mapping": [
+      "TC-051"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/drawdown",
+        "POST /api/facilities"
+      ],
+      "selectors": [
+        "[data-t=facility-pagination]",
+        "[data-t=facility-row]",
+        "[data-t=facility-state-filter]",
+        "[data-t=facility-type-filter]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-02",
+    "modified_date": "2024-03-02",
+    "version": 1
+  },
+  {
+    "id": "PW-017",
+    "title": "temporary limit excess approval",
+    "spec_path": "tests/exposure/temporary-limit-excess-approval.spec.ts",
+    "page_objects": [
+      "FacilityListPage",
+      "DrawdownDialog",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-059"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities"
+      ],
+      "apis": [
+        "POST /api/facilities"
+      ],
+      "selectors": [
+        "[data-t=facility-pagination]",
+        "[data-t=facility-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-14",
+    "modified_date": "2024-03-14",
+    "version": 1
+  },
+  {
+    "id": "PW-018",
+    "title": "temporary limit excess approval",
+    "spec_path": "tests/exposure/boundary-temporary-limit-excess-approval.spec.ts",
+    "page_objects": [
+      "FacilityListPage",
+      "DrawdownDialog"
+    ],
+    "tc_mapping": [
+      "TC-061"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/drawdown"
+      ],
+      "selectors": [
+        "[data-t=drawdown-amount]",
+        "[data-t=facility-state-filter]",
+        "[data-t=projected-utilisation]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-16",
+    "modified_date": "2024-03-16",
+    "version": 1
+  },
+  {
+    "id": "PW-019",
+    "title": "facility list search, filter, and pagination",
+    "spec_path": "tests/exposure/facility-list-search-filter-pagination.spec.ts",
+    "page_objects": [
+      "FacilityDetailPage"
+    ],
+    "tc_mapping": [
+      "TC-065"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id"
+      ],
+      "apis": [
+        "GET /api/facilities",
+        "POST /api/facilities"
+      ],
+      "selectors": [
+        "[data-t=breach-message]",
+        "[data-t=committed-amount]",
+        "[data-t=drawdown-amount]",
+        "[data-t=drawdown-confirm]"
+      ]
+    },
+    "health": "flaky",
+    "problems": [
+      "brittle_selector",
+      "flaky_wait"
+    ],
+    "created_date": "2024-03-27",
+    "modified_date": "2024-03-27",
+    "version": 1
+  },
+  {
+    "id": "PW-020",
+    "title": "upload borrower documents with type classification",
+    "spec_path": "tests/documents/boundary-upload-borrower-documents-type-classification.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage",
+      "RichTextEditor"
+    ],
+    "tc_mapping": [
+      "TC-072"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "GET /api/customers/:id/documents",
+        "POST /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=document-row]",
+        "[data-t=editor-save-status]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-29",
+    "modified_date": "2024-02-29",
+    "version": 1
+  },
+  {
+    "id": "PW-021",
+    "title": "upload borrower documents with type classification",
+    "spec_path": "tests/documents/rule-upload-borrower-documents-type-classification.spec.ts",
+    "page_objects": [
+      "CreditMemoPage",
+      "RichTextEditor"
+    ],
+    "tc_mapping": [
+      "TC-073"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/memo"
+      ],
+      "apis": [
+        "POST /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=editor-table]",
+        "[data-t=legacy-exposure-summary]",
+        "[data-t=memo-publish]",
+        "[data-t=memo-status]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "targets_removed_behaviour"
+    ],
+    "created_date": "2024-03-02",
+    "modified_date": "2024-03-02",
+    "version": 1
+  },
+  {
+    "id": "PW-022",
+    "title": "mandatory document checklist per loan stage",
+    "spec_path": "tests/documents/mandatory-document-checklist-loan-stage.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage"
+    ],
+    "tc_mapping": [
+      "TC-102"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "GET /api/customers/:id/documents",
+        "POST /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=editor-heading]",
+        "[data-t=editor-table]",
+        "[data-t=expiry-indicator]",
+        "[data-t=upload-button]"
+      ]
+    },
+    "health": "mismapped",
+    "problems": [],
+    "created_date": "2024-02-28",
+    "modified_date": "2024-02-28",
+    "version": 1
+  },
+  {
+    "id": "PW-023",
+    "title": "mandatory document checklist per loan stage",
+    "spec_path": "tests/documents/mandatory-document-checklist-loan-stage.spec.ts",
+    "page_objects": [
+      "CreditMemoPage"
+    ],
+    "tc_mapping": [
+      "TC-080"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/memo"
+      ],
+      "apis": [
+        "GET /api/customers/:id/documents",
+        "POST /api/facilities/:id/memo/publish"
+      ],
+      "selectors": [
+        "[data-t=memo-export-pdf]",
+        "[data-t=memo-publish]",
+        "[data-t=memo-status]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-27",
+    "modified_date": "2024-02-27",
+    "version": 2
+  },
+  {
+    "id": "PW-024",
+    "title": "rich-text credit memo editor with draft state",
+    "spec_path": "tests/documents/rich-text-credit-memo-editor-draft.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage"
+    ],
+    "tc_mapping": [
+      "TC-081"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "POST /api/customers/:id/documents",
+        "GET /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=document-type-filter]",
+        "[data-t=editor-save-status]",
+        "[data-t=expiry-indicator]",
+        "[data-t=upload-button]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-14",
+    "modified_date": "2024-03-14",
+    "version": 1
+  },
+  {
+    "id": "PW-025",
+    "title": "rich-text credit memo editor with draft state",
+    "spec_path": "tests/documents/rich-text-credit-memo-editor-draft.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage"
+    ],
+    "tc_mapping": [
+      "TC-082"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "GET /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=document-type-filter]",
+        "[data-t=expiry-indicator]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-13",
+    "modified_date": "2024-03-13",
+    "version": 1
+  },
+  {
+    "id": "PW-026",
+    "title": "credit memo publish and immutability",
+    "spec_path": "tests/documents/credit-memo-publish-immutability.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage"
+    ],
+    "tc_mapping": [
+      "TC-083"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "GET /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=document-row]",
+        "[data-t=editor-heading]",
+        "[data-t=editor-save-status]",
+        "[data-t=memo-editor]"
+      ]
+    },
+    "health": "flaky",
+    "problems": [
+      "hardcoded_data",
+      "flaky_wait"
+    ],
+    "created_date": "2024-03-15",
+    "modified_date": "2024-03-15",
+    "version": 1
+  },
+  {
+    "id": "PW-027",
+    "title": "credit memo publish and immutability",
+    "spec_path": "tests/documents/rule-credit-memo-publish-immutability.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage",
+      "RichTextEditor"
+    ],
+    "tc_mapping": [
+      "TC-084"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "POST /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=document-row]",
+        "[data-t=editor-save-status]",
+        "[data-t=expiry-indicator]"
+      ]
+    },
+    "health": "flaky",
+    "problems": [
+      "flaky_wait"
+    ],
+    "created_date": "2024-03-15",
+    "modified_date": "2024-03-15",
+    "version": 1
+  },
+  {
+    "id": "PW-028",
+    "title": "document library filtering and type views",
+    "spec_path": "tests/documents/document-library-filtering-type-views.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage"
+    ],
+    "tc_mapping": [
+      "TC-086"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/memo/publish",
+        "GET /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=document-row]",
+        "[data-t=document-type-filter]",
+        "[data-t=editor-table]",
+        "[data-t=memo-editor]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-14",
+    "modified_date": "2024-03-14",
+    "version": 1
+  },
+  {
+    "id": "PW-029",
+    "title": "document library filtering and type views",
+    "spec_path": "tests/documents/boundary-document-library-filtering-type-views.spec.ts",
+    "page_objects": [
+      "CreditMemoPage"
+    ],
+    "tc_mapping": [
+      "TC-088"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/memo"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/memo/publish"
+      ],
+      "selectors": [
+        "[data-t=editor-heading]",
+        "[data-t=memo-editor]",
+        "[data-t=memo-publish]",
+        "[data-t=memo-status]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-15",
+    "modified_date": "2024-03-15",
+    "version": 2
+  },
+  {
+    "id": "PW-030",
+    "title": "document download with access control",
+    "spec_path": "tests/documents/rule-document-download-access-control.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage",
+      "RichTextEditor"
+    ],
+    "tc_mapping": [
+      "TC-096"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "GET /api/customers/:id/documents",
+        "POST /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=document-row]",
+        "[data-t=editor-heading]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-27",
+    "modified_date": "2024-03-27",
+    "version": 1
+  },
+  {
+    "id": "PW-031",
+    "title": "document expiry tracking and renewal prompts",
+    "spec_path": "tests/documents/document-expiry-tracking-renewal-prompts.spec.ts",
+    "page_objects": [
+      "CreditMemoPage"
+    ],
+    "tc_mapping": [
+      "TC-100"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/memo"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/memo/publish"
+      ],
+      "selectors": [
+        "[data-t=editor-heading]",
+        "[data-t=editor-table]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-12",
+    "modified_date": "2024-04-12",
+    "version": 1
+  },
+  {
+    "id": "PW-032",
+    "title": "document expiry tracking and renewal prompts",
+    "spec_path": "tests/documents/rule-document-expiry-tracking-renewal-prompts.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage",
+      "RichTextEditor"
+    ],
+    "tc_mapping": [
+      "TC-101"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "GET /api/customers/:id/documents",
+        "POST /api/facilities/:id/memo/publish"
+      ],
+      "selectors": [
+        "[data-t=editor-table]",
+        "[data-t=memo-editor]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-09",
+    "modified_date": "2024-04-09",
+    "version": 1
+  },
+  {
+    "id": "PW-033",
+    "title": "document expiry tracking and renewal prompts",
+    "spec_path": "tests/documents/document-expiry-tracking-renewal-prompts.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage",
+      "RichTextEditor"
+    ],
+    "tc_mapping": [
+      "TC-102"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/memo/publish"
+      ],
+      "selectors": [
+        "[data-t=editor-save-status]",
+        "[data-t=expiry-indicator]",
+        "[data-t=memo-editor]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-13",
+    "modified_date": "2024-04-13",
+    "version": 1
+  },
+  {
+    "id": "PW-034",
+    "title": "excel financial statement structured extraction",
+    "spec_path": "tests/documents/excel-financial-statement-structured-extraction.spec.ts",
+    "page_objects": [
+      "CreditMemoPage"
+    ],
+    "tc_mapping": [
+      "TC-103"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/memo"
+      ],
+      "apis": [
+        "POST /api/customers/:id/documents",
+        "GET /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=editor-save-status]",
+        "[data-t=memo-editor]",
+        "[data-t=memo-status]",
+        "[data-t=removed-in-r13-panel]"
+      ]
+    },
+    "health": "broken",
+    "problems": [
+      "broken_selector",
+      "wrong_assertion"
+    ],
+    "created_date": "2024-04-11",
+    "modified_date": "2024-04-11",
+    "version": 1
+  },
+  {
+    "id": "PW-035",
+    "title": "excel financial statement structured extraction",
+    "spec_path": "tests/documents/rule-excel-financial-statement-structured-extraction.spec.ts",
+    "page_objects": [
+      "CreditMemoPage"
+    ],
+    "tc_mapping": [
+      "TC-105"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/memo"
+      ],
+      "apis": [
+        "POST /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=editor-table]",
+        "[data-t=memo-status]",
+        "[data-t=removed-in-r13-panel]"
+      ]
+    },
+    "health": "broken",
+    "problems": [
+      "broken_selector",
+      "wrong_assertion"
+    ],
+    "created_date": "2024-04-10",
+    "modified_date": "2024-04-10",
+    "version": 1
+  },
+  {
+    "id": "PW-036",
+    "title": "document search across borrowers",
+    "spec_path": "tests/documents/document-search-across-borrowers.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage",
+      "RichTextEditor"
+    ],
+    "tc_mapping": [
+      "TC-106"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/memo/publish",
+        "GET /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=document-type-filter]",
+        "[data-t=expiry-indicator]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "hardcoded_data",
+      "brittle_selector"
+    ],
+    "created_date": "2024-04-23",
+    "modified_date": "2024-04-23",
+    "version": 1
+  },
+  {
+    "id": "PW-037",
+    "title": "multi-step onboarding wizard across screens",
+    "spec_path": "tests/workflow/multi-step-onboarding-wizard-across-screens.spec.ts",
+    "page_objects": [
+      "ApprovalQueuePage"
+    ],
+    "tc_mapping": [
+      "TC-112"
+    ],
+    "surface": {
+      "routes": [
+        "/approvals"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/activate"
+      ],
+      "selectors": [
+        "[data-t=approve-action]",
+        "[data-t=authority-blocked-reason]",
+        "[data-t=reject-action]",
+        "[data-t=sla-indicator]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-13",
+    "modified_date": "2024-03-13",
+    "version": 1
+  },
+  {
+    "id": "PW-038",
+    "title": "dual approval for high-exposure facilities",
+    "spec_path": "tests/workflow/dual-approval-high-exposure-facilities.spec.ts",
+    "page_objects": [
+      "OnboardingWizardPage",
+      "RejectReasonDialog",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-115"
+    ],
+    "surface": {
+      "routes": [
+        "/onboarding/:applicationId"
+      ],
+      "apis": [
+        "POST /api/applications/:id/submit",
+        "POST /api/facilities/:id/activate"
+      ],
+      "selectors": [
+        "[data-t=wizard-outstanding-items]",
+        "[data-t=wizard-step]",
+        "[data-t=wizard-submit]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-14",
+    "modified_date": "2024-03-14",
+    "version": 1
+  },
+  {
+    "id": "PW-039",
+    "title": "dual approval for high-exposure facilities",
+    "spec_path": "tests/workflow/rule-dual-approval-high-exposure-facilities.spec.ts",
+    "page_objects": [
+      "ApprovalQueuePage",
+      "RejectReasonDialog"
+    ],
+    "tc_mapping": [
+      "TC-114"
+    ],
+    "surface": {
+      "routes": [
+        "/approvals"
+      ],
+      "apis": [
+        "POST /api/applications/:id/submit",
+        "POST /api/approvals/:id/decision"
+      ],
+      "selectors": [
+        "[data-t=approval-row]",
+        "[data-t=reject-confirm]",
+        "[data-t=reject-reason-code]"
+      ]
+    },
+    "health": "mismapped",
+    "problems": [],
+    "created_date": "2024-03-14",
+    "modified_date": "2024-03-14",
+    "version": 2
+  },
+  {
+    "id": "PW-040",
+    "title": "dual approval for high-exposure facilities",
+    "spec_path": "tests/workflow/dual-approval-high-exposure-facilities.spec.ts",
+    "page_objects": [
+      "ApprovalQueuePage",
+      "RejectReasonDialog"
+    ],
+    "tc_mapping": [
+      "TC-117"
+    ],
+    "surface": {
+      "routes": [
+        "/approvals"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/activate"
+      ],
+      "selectors": [
+        "[data-t=approve-action]",
+        "[data-t=authority-blocked-reason]",
+        "[data-t=reject-action]",
+        "[data-t=sla-indicator]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-15",
+    "modified_date": "2024-03-15",
+    "version": 1
+  },
+  {
+    "id": "PW-041",
+    "title": "reject an application with mandatory reason",
+    "spec_path": "tests/workflow/reject-application-mandatory-reason.spec.ts",
+    "page_objects": [
+      "OnboardingWizardPage"
+    ],
+    "tc_mapping": [
+      "TC-120"
+    ],
+    "surface": {
+      "routes": [
+        "/onboarding/:applicationId"
+      ],
+      "apis": [
+        "POST /api/applications/:id/submit"
+      ],
+      "selectors": [
+        "[data-t=reject-comment]",
+        "[data-t=reject-reason-code]",
+        "[data-t=wizard-next]",
+        "[data-t=wizard-submit]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-28",
+    "modified_date": "2024-03-28",
+    "version": 1
+  },
+  {
+    "id": "PW-042",
+    "title": "delegated approval authority limits by role",
+    "spec_path": "tests/workflow/delegated-approval-authority-limits-by-role.spec.ts",
+    "page_objects": [
+      "OnboardingWizardPage",
+      "RejectReasonDialog",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-123"
+    ],
+    "surface": {
+      "routes": [
+        "/onboarding/:applicationId"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/activate"
+      ],
+      "selectors": [
+        "[data-t=reject-reason-code]",
+        "[data-t=wizard-next]",
+        "[data-t=wizard-outstanding-items]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-29",
+    "modified_date": "2024-03-29",
+    "version": 1
+  },
+  {
+    "id": "PW-043",
+    "title": "workflow stage transitions and gating",
+    "spec_path": "tests/workflow/rule-workflow-stage-transitions-gating.spec.ts",
+    "page_objects": [
+      "OnboardingWizardPage"
+    ],
+    "tc_mapping": [
+      "TC-127"
+    ],
+    "surface": {
+      "routes": [
+        "/onboarding/:applicationId"
+      ],
+      "apis": [
+        "POST /api/applications/:id/submit",
+        "POST /api/facilities/:id/activate"
+      ],
+      "selectors": [
+        "[data-t=reject-confirm]",
+        "[data-t=reject-reason-code]",
+        "[data-t=wizard-step]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-29",
+    "modified_date": "2024-03-29",
+    "version": 1
+  },
+  {
+    "id": "PW-044",
+    "title": "workflow stage transitions and gating",
+    "spec_path": "tests/workflow/negative-workflow-stage-transitions-gating.spec.ts",
+    "page_objects": [
+      "OnboardingWizardPage"
+    ],
+    "tc_mapping": [
+      "TC-128"
+    ],
+    "surface": {
+      "routes": [
+        "/onboarding/:applicationId"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/activate"
+      ],
+      "selectors": [
+        "[data-t=removed-in-r13-panel]",
+        "[data-t=wizard-next]",
+        "[data-t=wizard-outstanding-items]",
+        "[data-t=wizard-step]",
+        "[data-t=wizard-submit]"
+      ]
+    },
+    "health": "broken",
+    "problems": [
+      "broken_selector",
+      "wrong_assertion"
+    ],
+    "created_date": "2024-03-28",
+    "modified_date": "2024-03-28",
+    "version": 1
+  },
+  {
+    "id": "PW-045",
+    "title": "submit application for approval with pre-submission validation",
+    "spec_path": "tests/workflow/submit-application-approval-pre-submission-validation.spec.ts",
+    "page_objects": [
+      "ApprovalQueuePage",
+      "RejectReasonDialog"
+    ],
+    "tc_mapping": [
+      "TC-129"
+    ],
+    "surface": {
+      "routes": [
+        "/approvals"
+      ],
+      "apis": [
+        "POST /api/applications/:id/submit",
+        "POST /api/facilities/:id/activate"
+      ],
+      "selectors": [
+        "[data-t=approval-row]",
+        "[data-t=approve-action]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "brittle_selector"
+    ],
+    "created_date": "2024-04-10",
+    "modified_date": "2024-04-10",
+    "version": 1
+  },
+  {
+    "id": "PW-046",
+    "title": "submit application for approval with pre-submission validation",
+    "spec_path": "tests/workflow/negative-submit-application-approval-pre-submission.spec.ts",
+    "page_objects": [
+      "OnboardingWizardPage"
+    ],
+    "tc_mapping": [
+      "TC-130"
+    ],
+    "surface": {
+      "routes": [
+        "/onboarding/:applicationId"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/activate",
+        "POST /api/approvals/:id/decision"
+      ],
+      "selectors": [
+        "[data-t=reject-comment]",
+        "[data-t=reject-reason-code]",
+        "[data-t=wizard-next]",
+        "[data-t=wizard-step]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-11",
+    "modified_date": "2024-04-11",
+    "version": 2
+  },
+  {
+    "id": "PW-047",
+    "title": "facility activation after approval",
+    "spec_path": "tests/workflow/rule-facility-activation-after-approval.spec.ts",
+    "page_objects": [
+      "ApprovalQueuePage"
+    ],
+    "tc_mapping": [
+      "TC-131"
+    ],
+    "surface": {
+      "routes": [
+        "/approvals"
+      ],
+      "apis": [
+        "POST /api/approvals/:id/decision"
+      ],
+      "selectors": [
+        "[data-t=approval-row]",
+        "[data-t=approve-action]",
+        "[data-t=reject-action]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-12",
+    "modified_date": "2024-04-12",
+    "version": 1
+  },
+  {
+    "id": "PW-048",
+    "title": "facility activation after approval",
+    "spec_path": "tests/workflow/negative-facility-activation-after-approval.spec.ts",
+    "page_objects": [
+      "ApprovalQueuePage",
+      "RejectReasonDialog",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-132"
+    ],
+    "surface": {
+      "routes": [
+        "/approvals"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/activate"
+      ],
+      "selectors": [
+        "[data-t=approval-row]",
+        "[data-t=authority-blocked-reason]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-09",
+    "modified_date": "2024-04-09",
+    "version": 1
+  },
+  {
+    "id": "PW-049",
+    "title": "approval history and decision trail per application",
+    "spec_path": "tests/workflow/approval-history-decision-trail-application.spec.ts",
+    "page_objects": [
+      "ApprovalQueuePage"
+    ],
+    "tc_mapping": [
+      "TC-134"
+    ],
+    "surface": {
+      "routes": [
+        "/approvals"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/activate",
+        "POST /api/approvals/:id/decision"
+      ],
+      "selectors": [
+        "[data-t=authority-blocked-reason]",
+        "[data-t=reject-action]",
+        "[data-t=removed-in-r13-panel]",
+        "[data-t=sla-indicator]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "broken_selector",
+      "wrong_assertion"
+    ],
+    "created_date": "2024-04-12",
+    "modified_date": "2024-04-12",
+    "version": 1
+  },
+  {
+    "id": "PW-050",
+    "title": "approval reassignment and out-of-office delegation",
+    "spec_path": "tests/workflow/approval-reassignment-out-office-delegation.spec.ts",
+    "page_objects": [
+      "ApprovalQueuePage"
+    ],
+    "tc_mapping": [
+      "TC-137"
+    ],
+    "surface": {
+      "routes": [
+        "/approvals"
+      ],
+      "apis": [
+        "POST /api/facilities/:id/activate",
+        "POST /api/applications/:id/submit"
+      ],
+      "selectors": [
+        "[data-t=reject-comment]",
+        "[data-t=reject-confirm]",
+        "[data-t=reject-reason-code]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-23",
+    "modified_date": "2024-04-23",
+    "version": 1
+  },
+  {
+    "id": "PW-051",
+    "title": "approval reassignment and out-of-office delegation",
+    "spec_path": "tests/workflow/negative-approval-reassignment-out-office-delegation.spec.ts",
+    "page_objects": [
+      "OnboardingWizardPage",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-139"
+    ],
+    "surface": {
+      "routes": [
+        "/onboarding/:applicationId"
+      ],
+      "apis": [
+        "POST /api/applications/:id/submit"
+      ],
+      "selectors": [
+        "[data-t=reject-comment]",
+        "[data-t=reject-confirm]",
+        "[data-t=reject-reason-code]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-26",
+    "modified_date": "2024-04-26",
+    "version": 1
+  },
+  {
+    "id": "PW-052",
+    "title": "approval SLA tracking and ageing indicators",
+    "spec_path": "tests/workflow/approval-sla-tracking-ageing-indicators.spec.ts",
+    "page_objects": [
+      "OnboardingWizardPage"
+    ],
+    "tc_mapping": [
+      "TC-141"
+    ],
+    "surface": {
+      "routes": [
+        "/onboarding/:applicationId"
+      ],
+      "apis": [
+        "POST /api/approvals/:id/decision"
+      ],
+      "selectors": [
+        "[data-t=reject-comment]",
+        "[data-t=wizard-outstanding-items]",
+        "[data-t=wizard-step]",
+        "[data-t=wizard-submit]"
+      ]
+    },
+    "health": "mismapped",
+    "problems": [],
+    "created_date": "2024-04-23",
+    "modified_date": "2024-04-23",
+    "version": 1
+  },
+  {
+    "id": "PW-053",
+    "title": "conditional approval with follow-up conditions",
+    "spec_path": "tests/workflow/conditional-approval-follow-up-conditions.spec.ts",
+    "page_objects": [
+      "OnboardingWizardPage",
+      "RejectReasonDialog",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-144"
+    ],
+    "surface": {
+      "routes": [
+        "/onboarding/:applicationId"
+      ],
+      "apis": [
+        "POST /api/applications/:id/submit"
+      ],
+      "selectors": [
+        "[data-t=wizard-next]",
+        "[data-t=wizard-outstanding-items]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-27",
+    "modified_date": "2024-04-27",
+    "version": 1
+  },
+  {
+    "id": "PW-054",
+    "title": "workflow notifications to assigned actors",
+    "spec_path": "tests/workflow/rule-workflow-notifications-assigned-actors.spec.ts",
+    "page_objects": [
+      "OnboardingWizardPage",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-147"
+    ],
+    "surface": {
+      "routes": [
+        "/onboarding/:applicationId"
+      ],
+      "apis": [
+        "POST /api/applications/:id/submit"
+      ],
+      "selectors": [
+        "[data-t=wizard-next]",
+        "[data-t=wizard-step]",
+        "[data-t=wizard-submit]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-09",
+    "modified_date": "2024-05-09",
+    "version": 2
+  },
+  {
+    "id": "PW-055",
+    "title": "enter covenant test results in a data-entry grid",
+    "spec_path": "tests/covenants/enter-covenant-test-results-in-data.spec.ts",
+    "page_objects": [
+      "CovenantTestPage",
+      "CovenantGrid",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-152"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/covenants"
+      ],
+      "apis": [
+        "POST /api/covenants/:id/tests"
+      ],
+      "selectors": [
+        "[data-t=breach-highlight]",
+        "[data-t=covenant-result-input]",
+        "[data-t=covenant-row]",
+        "[data-t=covenant-threshold]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-12",
+    "modified_date": "2024-04-12",
+    "version": 1
+  },
+  {
+    "id": "PW-056",
+    "title": "enter covenant test results in a data-entry grid",
+    "spec_path": "tests/covenants/enter-covenant-test-results-in-data.spec.ts",
+    "page_objects": [
+      "CovenantTestPage",
+      "CovenantGrid"
+    ],
+    "tc_mapping": [
+      "TC-153"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/covenants"
+      ],
+      "apis": [
+        "POST /api/breaches/:id/waive",
+        "POST /api/covenants/:id/tests"
+      ],
+      "selectors": [
+        "[data-t=breach-highlight]",
+        "[data-t=covenant-grid]",
+        "[data-t=covenant-result-input]",
+        "[data-t=covenant-save]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-12",
+    "modified_date": "2024-04-12",
+    "version": 1
+  },
+  {
+    "id": "PW-057",
+    "title": "automatic breach detection and severity classification",
+    "spec_path": "tests/covenants/automatic-breach-detection-severity-classification.spec.ts",
+    "page_objects": [
+      "WatchlistPage",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-155"
+    ],
+    "surface": {
+      "routes": [
+        "/monitoring/watchlist"
+      ],
+      "apis": [
+        "GET /api/facilities/:id/covenants",
+        "POST /api/covenants/:id/tests"
+      ],
+      "selectors": [
+        "[data-t=monitoring-flag]",
+        "[data-t=watchlist-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-10",
+    "modified_date": "2024-04-10",
+    "version": 2
+  },
+  {
+    "id": "PW-058",
+    "title": "automatic breach detection and severity classification",
+    "spec_path": "tests/covenants/rule-automatic-breach-detection-severity-classification.spec.ts",
+    "page_objects": [
+      "WatchlistPage",
+      "CovenantGrid"
+    ],
+    "tc_mapping": [
+      "TC-156"
+    ],
+    "surface": {
+      "routes": [
+        "/monitoring/watchlist"
+      ],
+      "apis": [
+        "POST /api/covenants/:id/tests"
+      ],
+      "selectors": [
+        "[data-t=covenant-status-cell]",
+        "[data-t=waive-breach]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-09",
+    "modified_date": "2024-04-09",
+    "version": 1
+  },
+  {
+    "id": "PW-059",
+    "title": "automatic breach detection and severity classification",
+    "spec_path": "tests/covenants/automatic-breach-detection-severity-classification.spec.ts",
+    "page_objects": [
+      "CovenantTestPage",
+      "CovenantGrid",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-157"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/covenants"
+      ],
+      "apis": [
+        "POST /api/breaches/:id/waive"
+      ],
+      "selectors": [
+        "[data-t=breach-highlight]",
+        "[data-t=covenant-headroom]",
+        "[data-t=covenant-save]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-10",
+    "modified_date": "2024-04-10",
+    "version": 1
+  },
+  {
+    "id": "PW-060",
+    "title": "covenant breach waiver with approval",
+    "spec_path": "tests/covenants/covenant-breach-waiver-approval.spec.ts",
+    "page_objects": [
+      "CovenantTestPage"
+    ],
+    "tc_mapping": [
+      "TC-180"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/covenants"
+      ],
+      "apis": [
+        "POST /api/breaches/:id/waive"
+      ],
+      "selectors": [
+        "[data-t=breach-highlight]",
+        "[data-t=covenant-grid]",
+        "[data-t=covenant-result-input]",
+        "[data-t=covenant-save]"
+      ]
+    },
+    "health": "mismapped",
+    "problems": [],
+    "created_date": "2024-04-26",
+    "modified_date": "2024-04-26",
+    "version": 1
+  },
+  {
+    "id": "PW-061",
+    "title": "covenant breach waiver with approval",
+    "spec_path": "tests/covenants/covenant-breach-waiver-approval.spec.ts",
+    "page_objects": [
+      "WatchlistPage",
+      "CovenantGrid"
+    ],
+    "tc_mapping": [
+      "TC-173"
+    ],
+    "surface": {
+      "routes": [
+        "/monitoring/watchlist"
+      ],
+      "apis": [
+        "POST /api/covenants/:id/tests",
+        "GET /api/facilities/:id/covenants"
+      ],
+      "selectors": [
+        "[data-t=covenant-row]",
+        "[data-t=covenant-status-cell]",
+        "[data-t=monitoring-flag]",
+        "[data-t=waive-breach]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-27",
+    "modified_date": "2024-04-27",
+    "version": 1
+  },
+  {
+    "id": "PW-062",
+    "title": "covenant headroom calculation and display",
+    "spec_path": "tests/covenants/covenant-headroom-calculation-display.spec.ts",
+    "page_objects": [
+      "WatchlistPage",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-164"
+    ],
+    "surface": {
+      "routes": [
+        "/monitoring/watchlist"
+      ],
+      "apis": [
+        "POST /api/covenants/:id/tests",
+        "GET /api/facilities/:id/covenants"
+      ],
+      "selectors": [
+        "[data-t=covenant-row]",
+        "[data-t=monitoring-flag]",
+        "[data-t=waive-breach]",
+        "[data-t=watchlist-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-23",
+    "modified_date": "2024-04-23",
+    "version": 1
+  },
+  {
+    "id": "PW-063",
+    "title": "covenant headroom calculation and display",
+    "spec_path": "tests/covenants/rule-covenant-headroom-calculation-display.spec.ts",
+    "page_objects": [
+      "WatchlistPage",
+      "CovenantGrid"
+    ],
+    "tc_mapping": [
+      "TC-165"
+    ],
+    "surface": {
+      "routes": [
+        "/monitoring/watchlist"
+      ],
+      "apis": [
+        "POST /api/covenants/:id/tests",
+        "POST /api/breaches/:id/waive"
+      ],
+      "selectors": [
+        "[data-t=monitoring-flag]",
+        "[data-t=waive-breach]",
+        "[data-t=watchlist-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-25",
+    "modified_date": "2024-04-25",
+    "version": 1
+  },
+  {
+    "id": "PW-064",
+    "title": "monitoring flags and watchlist management",
+    "spec_path": "tests/covenants/monitoring-flags-watchlist-management.spec.ts",
+    "page_objects": [
+      "WatchlistPage"
+    ],
+    "tc_mapping": [
+      "TC-168"
+    ],
+    "surface": {
+      "routes": [
+        "/monitoring/watchlist"
+      ],
+      "apis": [
+        "GET /api/facilities/:id/covenants"
+      ],
+      "selectors": [
+        "[data-t=covenant-threshold]",
+        "[data-t=monitoring-flag]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-09",
+    "modified_date": "2024-05-09",
+    "version": 1
+  },
+  {
+    "id": "PW-065",
+    "title": "covenant amendment and threshold reset",
+    "spec_path": "tests/covenants/rule-covenant-amendment-threshold-reset.spec.ts",
+    "page_objects": [
+      "CovenantTestPage",
+      "CovenantGrid"
+    ],
+    "tc_mapping": [
+      "TC-170"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/covenants"
+      ],
+      "apis": [
+        "GET /api/facilities/:id/covenants",
+        "POST /api/covenants/:id/tests"
+      ],
+      "selectors": [
+        "[data-t=breach-highlight]",
+        "[data-t=covenant-headroom]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-10",
+    "modified_date": "2024-05-10",
+    "version": 1
+  },
+  {
+    "id": "PW-066",
+    "title": "covenant amendment and threshold reset",
+    "spec_path": "tests/covenants/negative-covenant-amendment-threshold-reset.spec.ts",
+    "page_objects": [
+      "CovenantTestPage",
+      "CovenantGrid",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-172"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/covenants"
+      ],
+      "apis": [
+        "POST /api/covenants/:id/tests"
+      ],
+      "selectors": [
+        "[data-t=covenant-row]",
+        "[data-t=covenant-status-cell]",
+        "[data-t=covenant-threshold]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-09",
+    "modified_date": "2024-05-09",
+    "version": 1
+  },
+  {
+    "id": "PW-067",
+    "title": "breach notification to credit and relationship teams",
+    "spec_path": "tests/covenants/breach-notification-credit-relationship-teams.spec.ts",
+    "page_objects": [
+      "WatchlistPage",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-175"
+    ],
+    "surface": {
+      "routes": [
+        "/monitoring/watchlist"
+      ],
+      "apis": [
+        "POST /api/covenants/:id/tests",
+        "POST /api/breaches/:id/waive"
+      ],
+      "selectors": [
+        "[data-t=covenant-row]",
+        "[data-t=covenant-status-cell]",
+        "[data-t=covenant-threshold]",
+        "[data-t=monitoring-flag]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "flaky_wait"
+    ],
+    "created_date": "2024-05-24",
+    "modified_date": "2024-05-24",
+    "version": 1
+  },
+  {
+    "id": "PW-068",
+    "title": "covenant test result revision with recalculation",
+    "spec_path": "tests/covenants/covenant-test-result-revision-recalculation.spec.ts",
+    "page_objects": [
+      "CovenantTestPage",
+      "CovenantGrid",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-176"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id/covenants"
+      ],
+      "apis": [
+        "GET /api/facilities/:id/covenants"
+      ],
+      "selectors": [
+        "[data-t=breach-highlight]",
+        "[data-t=covenant-headroom]",
+        "[data-t=covenant-result-input]",
+        "[data-t=covenant-save]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-22",
+    "modified_date": "2024-05-22",
+    "version": 1
+  },
+  {
+    "id": "PW-069",
+    "title": "portfolio exposure dashboard with charts",
+    "spec_path": "tests/reporting/boundary-portfolio-exposure-dashboard-charts.spec.ts",
+    "page_objects": [
+      "PortfolioDashboardPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-186"
+    ],
+    "surface": {
+      "routes": [
+        "/dashboard"
+      ],
+      "apis": [
+        "GET /api/dashboard"
+      ],
+      "selectors": [
+        "[data-t=export-excel]",
+        "[data-t=export-pdf]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-08",
+    "modified_date": "2024-05-08",
+    "version": 1
+  },
+  {
+    "id": "PW-070",
+    "title": "portfolio exposure dashboard with charts",
+    "spec_path": "tests/reporting/portfolio-exposure-dashboard-charts.spec.ts",
+    "page_objects": [
+      "ReportRunnerPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-187"
+    ],
+    "surface": {
+      "routes": [
+        "/reports/:reportKey"
+      ],
+      "apis": [
+        "POST /api/reports/:reportKey/run"
+      ],
+      "selectors": [
+        "[data-t=export-excel]",
+        "[data-t=report-param-team]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-11",
+    "modified_date": "2024-05-11",
+    "version": 1
+  },
+  {
+    "id": "PW-071",
+    "title": "portfolio exposure report with parameters",
+    "spec_path": "tests/reporting/rule-portfolio-exposure-report-parameters.spec.ts",
+    "page_objects": [
+      "PortfolioDashboardPage"
+    ],
+    "tc_mapping": [
+      "TC-189"
+    ],
+    "surface": {
+      "routes": [
+        "/dashboard"
+      ],
+      "apis": [
+        "GET /api/dashboard"
+      ],
+      "selectors": [
+        "[data-t=chart-segment]",
+        "[data-t=exposure-by-team-chart]",
+        "[data-t=freshness-indicator]",
+        "[data-t=removed-in-r13-panel]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "broken_selector",
+      "wrong_assertion"
+    ],
+    "created_date": "2024-05-09",
+    "modified_date": "2024-05-09",
+    "version": 1
+  },
+  {
+    "id": "PW-072",
+    "title": "portfolio exposure report with parameters",
+    "spec_path": "tests/reporting/boundary-portfolio-exposure-report-parameters.spec.ts",
+    "page_objects": [
+      "ReportRunnerPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-190"
+    ],
+    "surface": {
+      "routes": [
+        "/reports/:reportKey"
+      ],
+      "apis": [
+        "POST /api/reports/:reportKey/export"
+      ],
+      "selectors": [
+        "[data-t=export-excel]",
+        "[data-t=export-pdf]",
+        "[data-t=export-powerpoint]",
+        "[data-t=report-param-team]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-11",
+    "modified_date": "2024-05-11",
+    "version": 2
+  },
+  {
+    "id": "PW-073",
+    "title": "group concentration report",
+    "spec_path": "tests/reporting/group-concentration-report.spec.ts",
+    "page_objects": [
+      "PortfolioDashboardPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-195"
+    ],
+    "surface": {
+      "routes": [
+        "/dashboard"
+      ],
+      "apis": [
+        "GET /api/dashboard",
+        "POST /api/reports/:reportKey/run"
+      ],
+      "selectors": [
+        "[data-t=chart-segment]",
+        "[data-t=dashboard-filter]",
+        "[data-t=freshness-indicator]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-21",
+    "modified_date": "2024-05-21",
+    "version": 1
+  },
+  {
+    "id": "PW-074",
+    "title": "group concentration report",
+    "spec_path": "tests/reporting/group-concentration-report.spec.ts",
+    "page_objects": [
+      "ReportRunnerPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-197"
+    ],
+    "surface": {
+      "routes": [
+        "/reports/:reportKey"
+      ],
+      "apis": [
+        "POST /api/reports/:reportKey/run",
+        "GET /api/dashboard"
+      ],
+      "selectors": [
+        "[data-t=export-error]",
+        "[data-t=export-powerpoint]",
+        "[data-t=legacy-exposure-summary]",
+        "[data-t=report-param-asof]",
+        "[data-t=report-run]"
+      ]
+    },
+    "health": "obsolete",
+    "problems": [
+      "targets_removed_behaviour"
+    ],
+    "created_date": "2024-05-21",
+    "modified_date": "2024-05-21",
+    "version": 1
+  },
+  {
+    "id": "PW-075",
+    "title": "approval pipeline report",
+    "spec_path": "tests/reporting/approval-pipeline-report.spec.ts",
+    "page_objects": [
+      "ReportRunnerPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-198"
+    ],
+    "surface": {
+      "routes": [
+        "/reports/:reportKey"
+      ],
+      "apis": [
+        "POST /api/reports/:reportKey/run"
+      ],
+      "selectors": [
+        "[data-t=export-error]",
+        "[data-t=export-excel]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-21",
+    "modified_date": "2024-05-21",
+    "version": 1
+  },
+  {
+    "id": "PW-076",
+    "title": "approval pipeline report",
+    "spec_path": "tests/reporting/approval-pipeline-report.spec.ts",
+    "page_objects": [
+      "ReportRunnerPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-199"
+    ],
+    "surface": {
+      "routes": [
+        "/reports/:reportKey"
+      ],
+      "apis": [
+        "GET /api/dashboard"
+      ],
+      "selectors": [
+        "[data-t=export-error]",
+        "[data-t=export-excel]",
+        "[data-t=report-param-team]",
+        "[data-t=report-total-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-05-22",
+    "modified_date": "2024-05-22",
+    "version": 2
+  },
+  {
+    "id": "PW-077",
+    "title": "scheduled report delivery",
+    "spec_path": "tests/reporting/rule-scheduled-report-delivery.spec.ts",
+    "page_objects": [
+      "PortfolioDashboardPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-204"
+    ],
+    "surface": {
+      "routes": [
+        "/dashboard"
+      ],
+      "apis": [
+        "GET /api/dashboard",
+        "POST /api/reports/:reportKey/run"
+      ],
+      "selectors": [
+        "[data-t=chart-segment]",
+        "[data-t=export-error]",
+        "[data-t=exposure-by-team-chart]",
+        "[data-t=freshness-indicator]",
+        "[data-t=removed-in-r13-panel]"
+      ]
+    },
+    "health": "broken",
+    "problems": [
+      "broken_selector",
+      "wrong_assertion"
+    ],
+    "created_date": "2024-06-04",
+    "modified_date": "2024-06-04",
+    "version": 1
+  },
+  {
+    "id": "PW-078",
+    "title": "scheduled report delivery",
+    "spec_path": "tests/reporting/negative-scheduled-report-delivery.spec.ts",
+    "page_objects": [
+      "ReportRunnerPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-205"
+    ],
+    "surface": {
+      "routes": [
+        "/reports/:reportKey"
+      ],
+      "apis": [
+        "POST /api/reports/:reportKey/export",
+        "GET /api/dashboard"
+      ],
+      "selectors": [
+        "[data-t=export-excel]",
+        "[data-t=export-powerpoint]",
+        "[data-t=report-run]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-06-06",
+    "modified_date": "2024-06-06",
+    "version": 1
+  },
+  {
+    "id": "PW-079",
+    "title": "dashboard drill-through to underlying records",
+    "spec_path": "tests/reporting/rule-dashboard-drill-through-underlying-records.spec.ts",
+    "page_objects": [
+      "ReportRunnerPage"
+    ],
+    "tc_mapping": [
+      "TC-207"
+    ],
+    "surface": {
+      "routes": [
+        "/reports/:reportKey"
+      ],
+      "apis": [
+        "GET /api/dashboard"
+      ],
+      "selectors": [
+        "[data-t=export-excel]",
+        "[data-t=report-total-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-06-20",
+    "modified_date": "2024-06-20",
+    "version": 2
+  },
+  {
+    "id": "PW-080",
+    "title": "dashboard drill-through to underlying records",
+    "spec_path": "tests/reporting/dashboard-drill-through-underlying-records.spec.ts",
+    "page_objects": [
+      "PortfolioDashboardPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-209"
+    ],
+    "surface": {
+      "routes": [
+        "/dashboard"
+      ],
+      "apis": [
+        "POST /api/reports/:reportKey/run"
+      ],
+      "selectors": [
+        "[data-t=dashboard-filter]",
+        "[data-t=export-excel]",
+        "[data-t=exposure-by-team-chart]",
+        "[data-t=legacy-exposure-summary]"
+      ]
+    },
+    "health": "obsolete",
+    "problems": [
+      "targets_removed_behaviour"
+    ],
+    "created_date": "2024-06-18",
+    "modified_date": "2024-06-18",
+    "version": 1
+  },
+  {
+    "id": "PW-081",
+    "title": "report access control by role and team",
+    "spec_path": "tests/reporting/report-access-control-by-role-team.spec.ts",
+    "page_objects": [
+      "ReportRunnerPage"
+    ],
+    "tc_mapping": [
+      "TC-213"
+    ],
+    "surface": {
+      "routes": [
+        "/reports/:reportKey"
+      ],
+      "apis": [
+        "GET /api/dashboard",
+        "POST /api/reports/:reportKey/run"
+      ],
+      "selectors": [
+        "[data-t=report-param-asof]",
+        "[data-t=report-param-team]",
+        "[data-t=report-run]",
+        "[data-t=report-total-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-06-18",
+    "modified_date": "2024-06-18",
+    "version": 1
+  },
+  {
+    "id": "PW-082",
+    "title": "report access control by role and team",
+    "spec_path": "tests/reporting/negative-report-access-control-by-role.spec.ts",
+    "page_objects": [
+      "PortfolioDashboardPage"
+    ],
+    "tc_mapping": [
+      "TC-214"
+    ],
+    "surface": {
+      "routes": [
+        "/dashboard"
+      ],
+      "apis": [
+        "POST /api/reports/:reportKey/export",
+        "GET /api/dashboard"
+      ],
+      "selectors": [
+        "[data-t=chart-segment]",
+        "[data-t=export-excel]",
+        "[data-t=exposure-by-team-chart]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-06-21",
+    "modified_date": "2024-06-21",
+    "version": 2
+  },
+  {
+    "id": "PW-083",
+    "title": "report access control by role and team",
+    "spec_path": "tests/reporting/audit-report-access-control-by-role.spec.ts",
+    "page_objects": [
+      "PortfolioDashboardPage",
+      "ExportMenu"
+    ],
+    "tc_mapping": [
+      "TC-215"
+    ],
+    "surface": {
+      "routes": [
+        "/dashboard"
+      ],
+      "apis": [
+        "GET /api/dashboard"
+      ],
+      "selectors": [
+        "[data-t=chart-segment]",
+        "[data-t=dashboard-filter]",
+        "[data-t=exposure-by-team-chart]",
+        "[data-t=freshness-indicator]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-06-19",
+    "modified_date": "2024-06-19",
+    "version": 1
+  },
+  {
+    "id": "PW-084",
+    "title": "user authentication and session handling",
+    "spec_path": "tests/admin/user-authentication-session-handling.spec.ts",
+    "page_objects": [
+      "UserAdminPage"
+    ],
+    "tc_mapping": [
+      "TC-220"
+    ],
+    "surface": {
+      "routes": [
+        "/admin/users"
+      ],
+      "apis": [
+        "GET /api/admin/users"
+      ],
+      "selectors": [
+        "[data-t=deactivate-user]",
+        "[data-t=permission-matrix]",
+        "[data-t=role-assign]",
+        "[data-t=user-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-17",
+    "modified_date": "2024-02-17",
+    "version": 1
+  },
+  {
+    "id": "PW-085",
+    "title": "user authentication and session handling",
+    "spec_path": "tests/admin/audit-user-authentication-session-handling.spec.ts",
+    "page_objects": [
+      "LoginPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-222"
+    ],
+    "surface": {
+      "routes": [
+        "/login"
+      ],
+      "apis": [
+        "POST /api/auth/login",
+        "GET /api/admin/users"
+      ],
+      "selectors": [
+        "[data-t=notification-empty-state]",
+        "[data-t=notification-item]",
+        "[data-t=password]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-16",
+    "modified_date": "2024-02-16",
+    "version": 1
+  },
+  {
+    "id": "PW-086",
+    "title": "role-based menu and action visibility",
+    "spec_path": "tests/admin/rule-role-based-menu-action-visibility.spec.ts",
+    "page_objects": [
+      "UserAdminPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-225"
+    ],
+    "surface": {
+      "routes": [
+        "/admin/users"
+      ],
+      "apis": [
+        "GET /api/admin/users",
+        "POST /api/admin/users/:id/roles"
+      ],
+      "selectors": [
+        "[data-t=permission-matrix]",
+        "[data-t=role-assign]",
+        "[data-t=team-assign]",
+        "[data-t=user-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-17",
+    "modified_date": "2024-02-17",
+    "version": 1
+  },
+  {
+    "id": "PW-087",
+    "title": "role-based menu and action visibility",
+    "spec_path": "tests/admin/role-based-menu-action-visibility.spec.ts",
+    "page_objects": [
+      "UserAdminPage"
+    ],
+    "tc_mapping": [
+      "TC-226"
+    ],
+    "surface": {
+      "routes": [
+        "/admin/users"
+      ],
+      "apis": [
+        "GET /api/admin/users"
+      ],
+      "selectors": [
+        "[data-t=permission-matrix]",
+        "[data-t=removed-in-r13-panel]",
+        "[data-t=team-assign]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "broken_selector",
+      "wrong_assertion"
+    ],
+    "created_date": "2024-02-13",
+    "modified_date": "2024-02-13",
+    "version": 1
+  },
+  {
+    "id": "PW-088",
+    "title": "manage users and role assignments",
+    "spec_path": "tests/admin/audit-manage-users-role-assignments.spec.ts",
+    "page_objects": [
+      "UserAdminPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-230"
+    ],
+    "surface": {
+      "routes": [
+        "/admin/users"
+      ],
+      "apis": [
+        "POST /api/auth/login"
+      ],
+      "selectors": [
+        "[data-t=notification-empty-state]",
+        "[data-t=notification-item]",
+        "[data-t=role-assign]",
+        "[data-t=user-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-02-13",
+    "modified_date": "2024-02-13",
+    "version": 1
+  },
+  {
+    "id": "PW-089",
+    "title": "permission matrix configuration per role",
+    "spec_path": "tests/admin/permission-matrix-configuration-role.spec.ts",
+    "page_objects": [
+      "UserAdminPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-231"
+    ],
+    "surface": {
+      "routes": [
+        "/admin/users"
+      ],
+      "apis": [
+        "POST /api/admin/users/:id/roles"
+      ],
+      "selectors": [
+        "[data-t=permission-matrix]",
+        "[data-t=role-assign]",
+        "[data-t=team-assign]",
+        "[data-t=user-row]"
+      ]
+    },
+    "health": "flaky",
+    "problems": [
+      "hardcoded_data"
+    ],
+    "created_date": "2024-02-27",
+    "modified_date": "2024-02-27",
+    "version": 1
+  },
+  {
+    "id": "PW-090",
+    "title": "comprehensive audit trail for state changes",
+    "spec_path": "tests/admin/rule-comprehensive-audit-trail-state-changes.spec.ts",
+    "page_objects": [
+      "LoginPage"
+    ],
+    "tc_mapping": [
+      "TC-235"
+    ],
+    "surface": {
+      "routes": [
+        "/login"
+      ],
+      "apis": [
+        "POST /api/admin/users/:id/roles",
+        "POST /api/auth/login"
+      ],
+      "selectors": [
+        "[data-t=login-submit]",
+        "[data-t=notification-empty-state]",
+        "[data-t=notification-unread]",
+        "[data-t=username]"
+      ]
+    },
+    "health": "flaky",
+    "problems": [
+      "flaky_wait",
+      "brittle_selector"
+    ],
+    "created_date": "2024-02-27",
+    "modified_date": "2024-02-27",
+    "version": 1
+  },
+  {
+    "id": "PW-091",
+    "title": "comprehensive audit trail for state changes",
+    "spec_path": "tests/admin/comprehensive-audit-trail-state-changes.spec.ts",
+    "page_objects": [
+      "LoginPage"
+    ],
+    "tc_mapping": [
+      "TC-236"
+    ],
+    "surface": {
+      "routes": [
+        "/login"
+      ],
+      "apis": [
+        "POST /api/auth/login",
+        "POST /api/admin/users/:id/roles"
+      ],
+      "selectors": [
+        "[data-t=password]",
+        "[data-t=username]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "flaky_wait",
+      "hardcoded_data"
+    ],
+    "created_date": "2024-03-02",
+    "modified_date": "2024-03-02",
+    "version": 1
+  },
+  {
+    "id": "PW-092",
+    "title": "team membership and data scoping",
+    "spec_path": "tests/admin/team-membership-data-scoping.spec.ts",
+    "page_objects": [
+      "LoginPage"
+    ],
+    "tc_mapping": [
+      "TC-245"
+    ],
+    "surface": {
+      "routes": [
+        "/login"
+      ],
+      "apis": [
+        "GET /api/admin/users",
+        "POST /api/admin/users/:id/roles"
+      ],
+      "selectors": [
+        "[data-t=active-role-switch]",
+        "[data-t=legacy-exposure-summary]",
+        "[data-t=notification-empty-state]",
+        "[data-t=notification-item]",
+        "[data-t=password]"
+      ]
+    },
+    "health": "obsolete",
+    "problems": [
+      "targets_removed_behaviour"
+    ],
+    "created_date": "2024-03-16",
+    "modified_date": "2024-03-16",
+    "version": 1
+  },
+  {
+    "id": "PW-093",
+    "title": "audit trail search and export",
+    "spec_path": "tests/admin/audit-trail-search-export.spec.ts",
+    "page_objects": [
+      "UserAdminPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-246"
+    ],
+    "surface": {
+      "routes": [
+        "/admin/users"
+      ],
+      "apis": [
+        "POST /api/admin/users/:id/roles"
+      ],
+      "selectors": [
+        "[data-t=notification-empty-state]",
+        "[data-t=notification-item]",
+        "[data-t=notification-unread]",
+        "[data-t=team-assign]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-16",
+    "modified_date": "2024-03-16",
+    "version": 1
+  },
+  {
+    "id": "PW-094",
+    "title": "credit bureau lookup integration",
+    "spec_path": "tests/admin/credit-bureau-lookup-integration.spec.ts",
+    "page_objects": [
+      "UserAdminPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-249"
+    ],
+    "surface": {
+      "routes": [
+        "/admin/users"
+      ],
+      "apis": [
+        "POST /api/admin/users/:id/roles",
+        "POST /api/auth/login"
+      ],
+      "selectors": [
+        "[data-t=notification-empty-state]",
+        "[data-t=notification-item]",
+        "[data-t=user-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-30",
+    "modified_date": "2024-03-30",
+    "version": 1
+  },
+  {
+    "id": "PW-095",
+    "title": "system configuration management",
+    "spec_path": "tests/admin/system-configuration-management.spec.ts",
+    "page_objects": [
+      "LoginPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-251"
+    ],
+    "surface": {
+      "routes": [
+        "/login"
+      ],
+      "apis": [
+        "POST /api/admin/users/:id/roles",
+        "POST /api/auth/login"
+      ],
+      "selectors": [
+        "[data-t=notification-item]",
+        "[data-t=notification-unread]",
+        "[data-t=username]"
+      ]
+    },
+    "health": "flaky",
+    "problems": [
+      "brittle_selector",
+      "hardcoded_data"
+    ],
+    "created_date": "2024-03-26",
+    "modified_date": "2024-03-26",
+    "version": 1
+  },
+  {
+    "id": "PW-096",
+    "title": "system configuration management",
+    "spec_path": "tests/admin/rule-system-configuration-management.spec.ts",
+    "page_objects": [
+      "LoginPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-255"
+    ],
+    "surface": {
+      "routes": [
+        "/login"
+      ],
+      "apis": [
+        "POST /api/admin/users/:id/roles"
+      ],
+      "selectors": [
+        "[data-t=auth-error]",
+        "[data-t=login-submit]",
+        "[data-t=notification-item]",
+        "[data-t=password]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-29",
+    "modified_date": "2024-03-29",
+    "version": 2
+  },
+  {
+    "id": "PW-097",
+    "title": "system configuration management",
+    "spec_path": "tests/admin/audit-system-configuration-management.spec.ts",
+    "page_objects": [
+      "LoginPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-253"
+    ],
+    "surface": {
+      "routes": [
+        "/login"
+      ],
+      "apis": [
+        "POST /api/admin/users/:id/roles"
+      ],
+      "selectors": [
+        "[data-t=auth-error]",
+        "[data-t=login-submit]",
+        "[data-t=password]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-03-28",
+    "modified_date": "2024-03-28",
+    "version": 1
+  },
+  {
+    "id": "PW-098",
+    "title": "multi-role user with active role switching",
+    "spec_path": "tests/admin/negative-multi-role-user-active-role.spec.ts",
+    "page_objects": [
+      "UserAdminPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-258"
+    ],
+    "surface": {
+      "routes": [
+        "/admin/users"
+      ],
+      "apis": [
+        "POST /api/admin/users/:id/roles"
+      ],
+      "selectors": [
+        "[data-t=deactivate-user]",
+        "[data-t=notification-item]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-12",
+    "modified_date": "2024-04-12",
+    "version": 1
+  },
+  {
+    "id": "PW-099",
+    "title": "background notification dispatch and retry",
+    "spec_path": "tests/admin/background-notification-dispatch-retry.spec.ts",
+    "page_objects": [
+      "LoginPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-260"
+    ],
+    "surface": {
+      "routes": [
+        "/login"
+      ],
+      "apis": [
+        "POST /api/admin/users/:id/roles",
+        "POST /api/auth/login"
+      ],
+      "selectors": [
+        "[data-t=auth-error]",
+        "[data-t=notification-empty-state]",
+        "[data-t=password]",
+        "[data-t=username]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [],
+    "created_date": "2024-04-10",
+    "modified_date": "2024-04-10",
+    "version": 2
+  },
+  {
+    "id": "PW-100",
+    "title": "role-based menu and action visibility",
+    "spec_path": "tests/admin/rule-role-based-menu-action-visibility-v2.spec.ts",
+    "page_objects": [
+      "UserAdminPage",
+      "NotificationList"
+    ],
+    "tc_mapping": [
+      "TC-225"
+    ],
+    "surface": {
+      "routes": [
+        "/admin/users"
+      ],
+      "apis": [
+        "GET /api/admin/users",
+        "POST /api/admin/users/:id/roles"
+      ],
+      "selectors": [
+        "[data-t=legacy-exposure-summary]",
+        "[data-t=permission-matrix]",
+        "[data-t=role-assign]",
+        "[data-t=team-assign]",
+        "[data-t=user-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "duplicate_flow",
+      "targets_removed_behaviour"
+    ],
+    "created_date": "2024-02-17",
+    "modified_date": "2024-02-17",
+    "version": 1
+  },
+  {
+    "id": "PW-101",
+    "title": "covenant headroom calculation and display",
+    "spec_path": "tests/covenants/covenant-headroom-calculation-display-v2.spec.ts",
+    "page_objects": [
+      "WatchlistPage",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-164"
+    ],
+    "surface": {
+      "routes": [
+        "/monitoring/watchlist"
+      ],
+      "apis": [
+        "POST /api/covenants/:id/tests",
+        "GET /api/facilities/:id/covenants"
+      ],
+      "selectors": [
+        "[data-t=covenant-row]",
+        "[data-t=monitoring-flag]",
+        "[data-t=waive-breach]",
+        "[data-t=watchlist-row]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "duplicate_flow"
+    ],
+    "created_date": "2024-04-23",
+    "modified_date": "2024-04-23",
+    "version": 1
+  },
+  {
+    "id": "PW-102",
+    "title": "credit memo publish and immutability",
+    "spec_path": "tests/documents/rule-credit-memo-publish-immutability-v2.spec.ts",
+    "page_objects": [
+      "DocumentLibraryPage",
+      "RichTextEditor"
+    ],
+    "tc_mapping": [
+      "TC-084"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id/documents"
+      ],
+      "apis": [
+        "POST /api/customers/:id/documents"
+      ],
+      "selectors": [
+        "[data-t=document-row]",
+        "[data-t=editor-save-status]",
+        "[data-t=expiry-indicator]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "duplicate_flow"
+    ],
+    "created_date": "2024-03-15",
+    "modified_date": "2024-03-15",
+    "version": 1
+  },
+  {
+    "id": "PW-103",
+    "title": "facility list search, filter, and pagination",
+    "spec_path": "tests/exposure/facility-list-search-filter-pagination-v2.spec.ts",
+    "page_objects": [
+      "FacilityDetailPage"
+    ],
+    "tc_mapping": [
+      "TC-065"
+    ],
+    "surface": {
+      "routes": [
+        "/facilities/:id"
+      ],
+      "apis": [
+        "GET /api/facilities",
+        "POST /api/facilities"
+      ],
+      "selectors": [
+        "[data-t=breach-message]",
+        "[data-t=committed-amount]",
+        "[data-t=drawdown-amount]",
+        "[data-t=drawdown-confirm]"
+      ]
+    },
+    "health": "duplicate",
+    "problems": [
+      "duplicate_flow"
+    ],
+    "created_date": "2024-03-27",
+    "modified_date": "2024-03-27",
+    "version": 2
+  },
+  {
+    "id": "PW-104",
+    "title": "customer list search, filter, and pagination",
+    "spec_path": "tests/customer/customer-list-search-filter-pagination-v2.spec.ts",
+    "page_objects": [
+      "CustomerDetailPage",
+      "RelatedPartyGraph"
+    ],
+    "tc_mapping": [
+      "TC-011"
+    ],
+    "surface": {
+      "routes": [
+        "/customers/:id"
+      ],
+      "apis": [
+        "GET /api/customers"
+      ],
+      "selectors": [
+        "[data-t=entity-type]",
+        "[data-t=legal-entity-name]",
+        "[data-t=registration-number]",
+        "[data-t=save-status]"
+      ]
+    },
+    "health": "healthy",
+    "problems": [
+      "duplicate_flow"
+    ],
+    "created_date": "2024-02-02",
+    "modified_date": "2024-02-02",
+    "version": 1
+  },
+  {
+    "id": "PW-105",
+    "title": "run sanctions screening on borrower and related parties",
+    "spec_path": "tests/customer/run-sanctions-screening-borrower-related-parties-v2.spec.ts",
+    "page_objects": [
+      "CustomerListPage",
+      "AuditPage"
+    ],
+    "tc_mapping": [
+      "TC-008"
+    ],
+    "surface": {
+      "routes": [
+        "/customers"
+      ],
+      "apis": [
+        "POST /api/customers",
+        "POST /api/customers/:id/parties"
+      ],
+      "selectors": [
+        "[data-t=customer-search]",
+        "[data-t=graph-empty-state]"
+      ]
+    },
+    "health": "duplicate",
+    "problems": [
+      "duplicate_flow"
+    ],
+    "created_date": "2024-02-02",
+    "modified_date": "2024-02-02",
+    "version": 1
+  }
+]

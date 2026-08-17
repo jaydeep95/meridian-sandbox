@@ -1,0 +1,1956 @@
+[
+  {
+    "artifact": "PW-003",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-01-17",
+    "actor": "N. Petrov",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-007"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-007"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "DEF-019",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-01-19",
+    "actor": "C. Larsen",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Initial fix applied: Keyed the screening cache on name version"
+  },
+  {
+    "artifact": "PW-002",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-01-20",
+    "actor": "K. Sundaram",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-005"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-005"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "DEF-019",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-01-21",
+    "actor": "P. Yamamoto",
+    "change_type": "reopened",
+    "before": {
+      "status": "Closed"
+    },
+    "after": {
+      "status": "Open"
+    },
+    "note": "Reproduced in a later environment; the original fix did not cover every aggregation path."
+  },
+  {
+    "artifact": "DEF-019",
+    "version": 4,
+    "release": "R1.3",
+    "date": "2024-01-21",
+    "actor": "C. Larsen",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Second fix: Keyed the screening cache on name version"
+  },
+  {
+    "artifact": "PBI-014",
+    "version": 1,
+    "release": "R1.0",
+    "date": "2024-01-24",
+    "actor": "E. Marchetti",
+    "change_type": "created",
+    "before": null,
+    "after": {
+      "title": "Enforce group exposure limit at drawdown",
+      "acceptance_criteria_count": 2
+    },
+    "note": "Group exposure limit enforcement specified with AC1 and AC2; verified by TC-026, automated by PW-007"
+  },
+  {
+    "artifact": "TC-011",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-01",
+    "actor": "B. Kowalski",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-010",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-02",
+    "actor": "B. Kowalski",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-009",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-04",
+    "actor": "M. Alvarez",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Planned"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-012",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-04",
+    "actor": "K. Sundaram",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-029",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-04",
+    "actor": "C. Larsen",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-031",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-04",
+    "actor": "R. Chen",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-016",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-15",
+    "actor": "T. Doyle",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Planned"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PBI-007",
+    "version": 2,
+    "release": "R1.0",
+    "date": "2024-02-16",
+    "actor": "P. Yamamoto",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "Entity type 'Partnership' requires at least one partner entry before the form can be saved as complete."
+    },
+    "after": {
+      "acceptance_criteria": "Entity type 'Partnership' requires a countersignedt least one partner entry before the form can be saved as complete."
+    },
+    "note": "PBI-007-AC3 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "PBI-018",
+    "version": 2,
+    "release": "R1.0",
+    "date": "2024-02-16",
+    "actor": "T. Doyle",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "Entering an amount that lands utilisation at exactly 100% shows a warning but still permits submission."
+    },
+    "after": {
+      "acceptance_criteria": "Entering an amount that lands utilisation at exactly 100% shows a blocking error but still permits submission."
+    },
+    "note": "PBI-018-AC2 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "TC-222",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-16",
+    "actor": "W. Tanaka",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-226",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-16",
+    "actor": "D. Okafor",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-039",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-17",
+    "actor": "O. Adeyemi",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-229",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-17",
+    "actor": "P. Yamamoto",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "DEF-034",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-02-18",
+    "actor": "G. Lindqvist",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Initial fix applied: Deduplicated pledges before applying haircuts"
+  },
+  {
+    "artifact": "DEF-034",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-02-18",
+    "actor": "V. Reyes",
+    "change_type": "reopened",
+    "before": {
+      "status": "Closed"
+    },
+    "after": {
+      "status": "Open"
+    },
+    "note": "Reproduced in a later environment; the original fix did not cover every aggregation path."
+  },
+  {
+    "artifact": "DEF-034",
+    "version": 4,
+    "release": "R1.3",
+    "date": "2024-02-18",
+    "actor": "G. Lindqvist",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Second fix: Deduplicated pledges before applying haircuts"
+  },
+  {
+    "artifact": "TC-228",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-18",
+    "actor": "P. Yamamoto",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PBI-014",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-02-25",
+    "actor": "R. Chen",
+    "change_type": "ac_added",
+    "before": {
+      "acceptance_criteria_count": 2
+    },
+    "after": {
+      "added_ac": "PBI-014-AC3",
+      "text": "Exposure aggregation includes undrawn committed facilities."
+    },
+    "note": "Undrawn committed facilities brought into aggregation; coverage extended to TC-027"
+  },
+  {
+    "artifact": "PW-023",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-27",
+    "actor": "S. Njoroge",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-080"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-080"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "DEF-021",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-02-28",
+    "actor": "W. Tanaka",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Initial fix applied: Switched to the stored rate for the aggregation date"
+  },
+  {
+    "artifact": "TC-043",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-29",
+    "actor": "O. Adeyemi",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-239",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-02-29",
+    "actor": "F. Haddad",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PW-014",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-01",
+    "actor": "E. Marchetti",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-042"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-042"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "TC-018",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-01",
+    "actor": "K. Sundaram",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-047",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-01",
+    "actor": "D. Okafor",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-080",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-01",
+    "actor": "D. Okafor",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-234",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-01",
+    "actor": "E. Marchetti",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "DEF-018",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-03-02",
+    "actor": "W. Tanaka",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Initial fix applied: Fixed aggregation predicate"
+  },
+  {
+    "artifact": "TC-020",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-02",
+    "actor": "N. Petrov",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-045",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-02",
+    "actor": "J. Whitfield",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-049",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-02",
+    "actor": "B. Kowalski",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Planned"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-077",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-02",
+    "actor": "B. Kowalski",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Planned"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "DEF-018",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-03-03",
+    "actor": "W. Tanaka",
+    "change_type": "reopened",
+    "before": {
+      "status": "Closed"
+    },
+    "after": {
+      "status": "Open"
+    },
+    "note": "Reproduced in a later environment; the original fix did not cover every aggregation path."
+  },
+  {
+    "artifact": "DEF-018",
+    "version": 4,
+    "release": "R1.3",
+    "date": "2024-03-03",
+    "actor": "W. Tanaka",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Second fix: Fixed aggregation predicate"
+  },
+  {
+    "artifact": "DEF-021",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-03-03",
+    "actor": "T. Doyle",
+    "change_type": "reopened",
+    "before": {
+      "status": "Closed"
+    },
+    "after": {
+      "status": "Open"
+    },
+    "note": "Reproduced in a later environment; the original fix did not cover every aggregation path."
+  },
+  {
+    "artifact": "DEF-021",
+    "version": 4,
+    "release": "R1.3",
+    "date": "2024-03-03",
+    "actor": "W. Tanaka",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Second fix: Switched to the stored rate for the aggregation date"
+  },
+  {
+    "artifact": "DEF-032",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-03-03",
+    "actor": "S. Njoroge",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Initial fix applied: Propagated the timeout as an explicit render failure"
+  },
+  {
+    "artifact": "DEF-032",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-03-03",
+    "actor": "V. Reyes",
+    "change_type": "reopened",
+    "before": {
+      "status": "Closed"
+    },
+    "after": {
+      "status": "Open"
+    },
+    "note": "Reproduced in a later environment; the original fix did not cover every aggregation path."
+  },
+  {
+    "artifact": "DEF-032",
+    "version": 4,
+    "release": "R1.3",
+    "date": "2024-03-03",
+    "actor": "S. Njoroge",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Second fix: Propagated the timeout as an explicit render failure"
+  },
+  {
+    "artifact": "TC-051",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-03",
+    "actor": "D. Okafor",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-233",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-03",
+    "actor": "M. Alvarez",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PW-039",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-14",
+    "actor": "O. Adeyemi",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-114"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-114"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "TC-025",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-14",
+    "actor": "S. Njoroge",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-243",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-14",
+    "actor": "L. Bergstrom",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-248",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-14",
+    "actor": "E. Marchetti",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "DEF-010",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-03-15",
+    "actor": "W. Tanaka",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Initial fix applied: Switched to the stored rate for the aggregation date"
+  },
+  {
+    "artifact": "PBI-092",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-03-15",
+    "actor": "L. Bergstrom",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "Adding a second team membership immediately widens the user's visible borrower set."
+    },
+    "after": {
+      "acceptance_criteria": "Adding a second team membership within one second widens the user's visible borrower set."
+    },
+    "note": "PBI-092-AC3 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "PW-029",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-15",
+    "actor": "G. Lindqvist",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-088"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-088"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "TC-054",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-15",
+    "actor": "C. Larsen",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-247",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-15",
+    "actor": "J. Whitfield",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-117",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-16",
+    "actor": "N. Petrov",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-119",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-16",
+    "actor": "B. Kowalski",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "DEF-010",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-03-17",
+    "actor": "D. Okafor",
+    "change_type": "reopened",
+    "before": {
+      "status": "Closed"
+    },
+    "after": {
+      "status": "Open"
+    },
+    "note": "Reproduced in a later environment; the original fix did not cover every aggregation path."
+  },
+  {
+    "artifact": "DEF-010",
+    "version": 4,
+    "release": "R1.3",
+    "date": "2024-03-17",
+    "actor": "W. Tanaka",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Second fix: Switched to the stored rate for the aggregation date"
+  },
+  {
+    "artifact": "TC-058",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-17",
+    "actor": "K. Sundaram",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-061",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-17",
+    "actor": "M. Alvarez",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PW-103",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-27",
+    "actor": "T. Doyle",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-065"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-065"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "TC-065",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-28",
+    "actor": "W. Tanaka",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-091",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-28",
+    "actor": "E. Marchetti",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-123",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-28",
+    "actor": "A. Kapoor",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PBI-046",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-29",
+    "actor": "H. Nassar",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "A rejection without a selected reason code is blocked; the comment alone is insufficient."
+    },
+    "after": {
+      "acceptance_criteria": "A rejection without a selected reason code is blocked and a monitoring flag is raised; the comment alone is insufficient."
+    },
+    "note": "PBI-046-AC2 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "PBI-048",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-29",
+    "actor": "H. Nassar",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "A transition attempted with an unsatisfied gate is rejected listing the specific outstanding items."
+    },
+    "after": {
+      "acceptance_criteria": "A transition attempted with an unsatisfied gate is rejected and the submitting user is notified listing the specific outstanding items."
+    },
+    "note": "PBI-048-AC3 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "PBI-095",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-29",
+    "actor": "K. Sundaram",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "A configuration value failing validation (negative threshold, zero timeout) is rejected."
+    },
+    "after": {
+      "acceptance_criteria": "A configuration value failing validation (negative threshold, zero timeout) is rejected and the submitting user is notified."
+    },
+    "note": "PBI-095-AC4 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "PBI-096",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-29",
+    "actor": "W. Tanaka",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "Given accounts with varying last-login dates, the admin view flags those dormant beyond 90 days."
+    },
+    "after": {
+      "acceptance_criteria": "Given accounts with varying last-login dates, the admin view flags those dormant beyond 60 days."
+    },
+    "note": "PBI-096-AC1 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "PW-096",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-29",
+    "actor": "B. Kowalski",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-255"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-255"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "TC-067",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-29",
+    "actor": "M. Alvarez",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-253",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-03-29",
+    "actor": "D. Okafor",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "DEF-003",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-04-10",
+    "actor": "K. Sundaram",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Initial fix applied: Resolved authority from PermissionService per request"
+  },
+  {
+    "artifact": "PBI-014",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-04-10",
+    "actor": "K. Sundaram",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "Given a group at 92% limit utilisation, when a drawdown would exceed 100%, the system blocks it and shows the projected utilisation."
+    },
+    "after": {
+      "acceptance_criteria": "Given a group at 92% limit utilisation, when a drawdown would reach or exceed 100%, the system blocks it and shows the projected utilisation."
+    },
+    "note": "Tightened AC1 threshold; TC-026 not updated -> becomes stale"
+  },
+  {
+    "artifact": "PW-057",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-10",
+    "actor": "A. Kapoor",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-155"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-155"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "PW-099",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-10",
+    "actor": "C. Larsen",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-260"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-260"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "PW-046",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-11",
+    "actor": "E. Marchetti",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-130"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-130"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "TC-026",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-11",
+    "actor": "H. Nassar",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-101",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-11",
+    "actor": "O. Adeyemi",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-105",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-11",
+    "actor": "D. Okafor",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PBI-038",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-12",
+    "actor": "P. Yamamoto",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "Selecting more than 20 files at once is rejected with a batch-size message."
+    },
+    "after": {
+      "acceptance_criteria": "Selecting at least 20 files at once is rejected with a batch-size message."
+    },
+    "note": "PBI-038-AC3 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "PBI-050",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-12",
+    "actor": "M. Alvarez",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "Activating a facility whose approval has lapsed beyond the validity window is blocked and requires re-approval."
+    },
+    "after": {
+      "acceptance_criteria": "Activating a facility whose approval has lapsed beyond the validity window is blocked and a monitoring flag is raised and requires re-approval."
+    },
+    "note": "PBI-050-AC3 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "TC-028",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-12",
+    "actor": "V. Reyes",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-099",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-12",
+    "actor": "H. Nassar",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "DEF-031",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-04-13",
+    "actor": "C. Larsen",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Initial fix applied: Added an idempotency key to dispatch"
+  },
+  {
+    "artifact": "DEF-036",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-04-13",
+    "actor": "B. Kowalski",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Initial fix applied: Invalidated the permission cache on matrix and role changes"
+  },
+  {
+    "artifact": "DEF-003",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-04-14",
+    "actor": "V. Reyes",
+    "change_type": "reopened",
+    "before": {
+      "status": "Closed"
+    },
+    "after": {
+      "status": "Open"
+    },
+    "note": "Reproduced in a later environment; the original fix did not cover every aggregation path."
+  },
+  {
+    "artifact": "DEF-003",
+    "version": 4,
+    "release": "R1.3",
+    "date": "2024-04-14",
+    "actor": "K. Sundaram",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Second fix: Resolved authority from PermissionService per request"
+  },
+  {
+    "artifact": "DEF-031",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-04-14",
+    "actor": "F. Haddad",
+    "change_type": "reopened",
+    "before": {
+      "status": "Closed"
+    },
+    "after": {
+      "status": "Open"
+    },
+    "note": "Reproduced in a later environment; the original fix did not cover every aggregation path."
+  },
+  {
+    "artifact": "DEF-031",
+    "version": 4,
+    "release": "R1.3",
+    "date": "2024-04-14",
+    "actor": "C. Larsen",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Second fix: Added an idempotency key to dispatch"
+  },
+  {
+    "artifact": "DEF-036",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-04-14",
+    "actor": "R. Chen",
+    "change_type": "reopened",
+    "before": {
+      "status": "Closed"
+    },
+    "after": {
+      "status": "Open"
+    },
+    "note": "Reproduced in a later environment; the original fix did not cover every aggregation path."
+  },
+  {
+    "artifact": "DEF-036",
+    "version": 4,
+    "release": "R1.3",
+    "date": "2024-04-14",
+    "actor": "B. Kowalski",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Second fix: Invalidated the permission cache on matrix and role changes"
+  },
+  {
+    "artifact": "TC-133",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-14",
+    "actor": "A. Kapoor",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Planned"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "DEF-030",
+    "version": 2,
+    "release": "R1.1",
+    "date": "2024-04-24",
+    "actor": "N. Petrov",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Initial fix applied: Made publication copy-on-write and enforced immutability"
+  },
+  {
+    "artifact": "TC-144",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-25",
+    "actor": "D. Okafor",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PBI-041",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-26",
+    "actor": "G. Lindqvist",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "A search returning more than 500 results is paginated and reports the total match count."
+    },
+    "after": {
+      "acceptance_criteria": "A search returning at least 500 results is paginated and reports the total match count."
+    },
+    "note": "PBI-041-AC3 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "PBI-042",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-26",
+    "actor": "T. Doyle",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "Linking a document to a facility belonging to a different borrower is rejected."
+    },
+    "after": {
+      "acceptance_criteria": "Linking a document to a facility belonging to a different borrower is rejected and the submitting user is notified."
+    },
+    "note": "PBI-042-AC3 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "PBI-061",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-26",
+    "actor": "S. Njoroge",
+    "change_type": "ac_modified",
+    "before": {
+      "acceptance_criteria": "A covenant test overdue by more than the grace period is escalated as a monitoring flag in its own right."
+    },
+    "after": {
+      "acceptance_criteria": "A covenant test overdue by at least the grace period is escalated as a monitoring flag in its own right."
+    },
+    "note": "PBI-061-AC2 tightened after the covering tests were written; tests asserting the previous expected result are now stale."
+  },
+  {
+    "artifact": "TC-111",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-26",
+    "actor": "R. Chen",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-109",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-27",
+    "actor": "E. Marchetti",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-164",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-27",
+    "actor": "V. Reyes",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "DEF-030",
+    "version": 3,
+    "release": "R1.2",
+    "date": "2024-04-28",
+    "actor": "J. Whitfield",
+    "change_type": "reopened",
+    "before": {
+      "status": "Closed"
+    },
+    "after": {
+      "status": "Open"
+    },
+    "note": "Reproduced in a later environment; the original fix did not cover every aggregation path."
+  },
+  {
+    "artifact": "DEF-030",
+    "version": 4,
+    "release": "R1.3",
+    "date": "2024-04-28",
+    "actor": "N. Petrov",
+    "change_type": "status_changed",
+    "before": {
+      "status": "Open"
+    },
+    "after": {
+      "status": "Closed"
+    },
+    "note": "Second fix: Made publication copy-on-write and enforced immutability"
+  },
+  {
+    "artifact": "TC-141",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-04-28",
+    "actor": "J. Whitfield",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PW-054",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-09",
+    "actor": "J. Whitfield",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-147"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-147"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "TC-188",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-09",
+    "actor": "J. Whitfield",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-150",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-10",
+    "actor": "A. Kapoor",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-186",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-10",
+    "actor": "M. Alvarez",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-187",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-10",
+    "actor": "H. Nassar",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-189",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-10",
+    "actor": "E. Marchetti",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-190",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-10",
+    "actor": "S. Njoroge",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-192",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-10",
+    "actor": "B. Kowalski",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PW-072",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-11",
+    "actor": "J. Whitfield",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-190"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-190"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "TC-185",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-11",
+    "actor": "N. Petrov",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PW-076",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-22",
+    "actor": "H. Nassar",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-199"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-199"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "TC-181",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-23",
+    "actor": "J. Whitfield",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-199",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-23",
+    "actor": "B. Kowalski",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Automated"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-179",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-24",
+    "actor": "L. Bergstrom",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-200",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-25",
+    "actor": "H. Nassar",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-270",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-05-25",
+    "actor": "O. Adeyemi",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-183",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-06-06",
+    "actor": "C. Larsen",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "TC-201",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-06-09",
+    "actor": "T. Doyle",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  },
+  {
+    "artifact": "PW-079",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-06-20",
+    "actor": "K. Sundaram",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-207"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-207"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "PW-082",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-06-21",
+    "actor": "E. Marchetti",
+    "change_type": "mapping_changed",
+    "before": {
+      "tc_mapping": [
+        "TC-214"
+      ]
+    },
+    "after": {
+      "tc_mapping": [
+        "TC-214"
+      ]
+    },
+    "note": "Spec re-pointed during the R1.2 suite reorganisation."
+  },
+  {
+    "artifact": "TC-268",
+    "version": 2,
+    "release": "R1.2",
+    "date": "2024-06-22",
+    "actor": "V. Reyes",
+    "change_type": "mapping_changed",
+    "before": {
+      "automation_status": "Manual"
+    },
+    "after": {
+      "automation_status": "Manual"
+    },
+    "note": "Automation status updated during the regression pack review."
+  }
+]

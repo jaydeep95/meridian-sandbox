@@ -1,0 +1,707 @@
+[
+  {
+    "from": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+    "to": "code:meridian/src/util/money.ts#money",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/shared/NotificationService.ts#NotificationService",
+    "to": "code:meridian/src/util/dateWindow.ts#dateWindow",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/pages/customer/CustomerDetailPage.tsx#CustomerDetailPage",
+    "to": "code:meridian/src/components/customer/RelatedPartyGraph.tsx#RelatedPartyGraph",
+    "edge_type": "renders"
+  },
+  {
+    "from": "code:meridian/src/api/customerRoutes.ts#listCustomers",
+    "to": "code:meridian/src/controllers/CustomerController.ts#CustomerController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/customerRoutes.ts#upsertCustomer",
+    "to": "code:meridian/src/controllers/CustomerController.ts#CustomerController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/customerRoutes.ts#addRelatedParty",
+    "to": "code:meridian/src/controllers/CustomerController.ts#CustomerController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/pages/customer/CustomerListPage.tsx#CustomerListPage",
+    "to": "code:meridian/src/api/customerRoutes.ts#listCustomers",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/customer/CustomerDetailPage.tsx#CustomerDetailPage",
+    "to": "code:meridian/src/api/customerRoutes.ts#upsertCustomer",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/customer/CustomerListPage.tsx#CustomerListPage",
+    "to": "code:meridian/src/api/customerRoutes.ts#addRelatedParty",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/controllers/CustomerController.ts#CustomerController",
+    "to": "code:meridian/src/services/CustomerService.ts#CustomerService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/controllers/CustomerController.ts#CustomerController",
+    "to": "code:meridian/src/services/KycService.ts#KycService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/CustomerService.ts#CustomerService",
+    "to": "code:meridian/src/rules/KycCompletenessRule.ts#KycCompletenessRule",
+    "edge_type": "uses_rule"
+  },
+  {
+    "from": "code:meridian/src/services/CustomerService.ts#CustomerService",
+    "to": "code:meridian/src/repositories/CustomerRepository.ts#CustomerRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/KycService.ts#KycService",
+    "to": "code:meridian/src/repositories/CustomerRepository.ts#CustomerRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/CustomerRepository.ts#CustomerRepository",
+    "to": "code:meridian/src/util/permissionScope.ts#permissionScope",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/CustomerRepository.ts#CustomerRepository",
+    "to": "code:meridian/src/entities/Borrower.ts#Borrower",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/repositories/CustomerRepository.ts#CustomerRepository",
+    "to": "code:meridian/src/entities/RelatedParty.ts#RelatedParty",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/services/CustomerService.ts#CustomerService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/KycService.ts#KycService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/CustomerService.ts#CustomerService",
+    "to": "code:meridian/src/external/CreditBureauClient.ts#CreditBureauClient",
+    "edge_type": "calls_external"
+  },
+  {
+    "from": "code:meridian/src/pages/facility/FacilityDetailPage.tsx#FacilityDetailPage",
+    "to": "code:meridian/src/components/facility/DrawdownDialog.tsx#DrawdownDialog",
+    "edge_type": "renders"
+  },
+  {
+    "from": "code:meridian/src/api/facilityRoutes.ts#listFacilities",
+    "to": "code:meridian/src/controllers/FacilityController.ts#FacilityController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/facilityRoutes.ts#createFacility",
+    "to": "code:meridian/src/controllers/FacilityController.ts#FacilityController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/facilityRoutes.ts#requestDrawdown",
+    "to": "code:meridian/src/controllers/FacilityController.ts#FacilityController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/pages/facility/FacilityListPage.tsx#FacilityListPage",
+    "to": "code:meridian/src/api/facilityRoutes.ts#listFacilities",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/facility/FacilityDetailPage.tsx#FacilityDetailPage",
+    "to": "code:meridian/src/api/facilityRoutes.ts#createFacility",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/facility/FacilityListPage.tsx#FacilityListPage",
+    "to": "code:meridian/src/api/facilityRoutes.ts#requestDrawdown",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/controllers/FacilityController.ts#FacilityController",
+    "to": "code:meridian/src/services/FacilityService.ts#FacilityService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/controllers/FacilityController.ts#FacilityController",
+    "to": "code:meridian/src/services/LimitService.ts#LimitService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/FacilityService.ts#FacilityService",
+    "to": "code:meridian/src/rules/GroupLimitRule.ts#GroupLimitRule",
+    "edge_type": "uses_rule"
+  },
+  {
+    "from": "code:meridian/src/services/LimitService.ts#LimitService",
+    "to": "code:meridian/src/rules/CollateralNettingRule.ts#CollateralNettingRule",
+    "edge_type": "uses_rule"
+  },
+  {
+    "from": "code:meridian/src/services/FacilityService.ts#FacilityService",
+    "to": "code:meridian/src/repositories/FacilityRepository.ts#FacilityRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/LimitService.ts#LimitService",
+    "to": "code:meridian/src/repositories/FacilityRepository.ts#FacilityRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/FacilityRepository.ts#FacilityRepository",
+    "to": "code:meridian/src/util/permissionScope.ts#permissionScope",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/FacilityRepository.ts#FacilityRepository",
+    "to": "code:meridian/src/entities/Facility.ts#Facility",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/repositories/FacilityRepository.ts#FacilityRepository",
+    "to": "code:meridian/src/entities/FacilityTransaction.ts#FacilityTransaction",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/services/FacilityService.ts#FacilityService",
+    "to": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/LimitService.ts#LimitService",
+    "to": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/FacilityService.ts#FacilityService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/LimitService.ts#LimitService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/FacilityService.ts#FacilityService",
+    "to": "code:meridian/src/shared/NotificationService.ts#NotificationService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/LimitService.ts#LimitService",
+    "to": "code:meridian/src/shared/NotificationService.ts#NotificationService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/pages/document/CreditMemoPage.tsx#CreditMemoPage",
+    "to": "code:meridian/src/components/document/RichTextEditor.tsx#RichTextEditor",
+    "edge_type": "renders"
+  },
+  {
+    "from": "code:meridian/src/api/documentRoutes.ts#listDocuments",
+    "to": "code:meridian/src/controllers/DocumentController.ts#DocumentController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/documentRoutes.ts#uploadDocument",
+    "to": "code:meridian/src/controllers/DocumentController.ts#DocumentController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/documentRoutes.ts#publishMemo",
+    "to": "code:meridian/src/controllers/DocumentController.ts#DocumentController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/pages/document/DocumentLibraryPage.tsx#DocumentLibraryPage",
+    "to": "code:meridian/src/api/documentRoutes.ts#listDocuments",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/document/CreditMemoPage.tsx#CreditMemoPage",
+    "to": "code:meridian/src/api/documentRoutes.ts#uploadDocument",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/document/DocumentLibraryPage.tsx#DocumentLibraryPage",
+    "to": "code:meridian/src/api/documentRoutes.ts#publishMemo",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/controllers/DocumentController.ts#DocumentController",
+    "to": "code:meridian/src/services/DocumentService.ts#DocumentService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/controllers/DocumentController.ts#DocumentController",
+    "to": "code:meridian/src/services/CreditMemoService.ts#CreditMemoService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/DocumentService.ts#DocumentService",
+    "to": "code:meridian/src/rules/StageDocumentRule.ts#StageDocumentRule",
+    "edge_type": "uses_rule"
+  },
+  {
+    "from": "code:meridian/src/services/DocumentService.ts#DocumentService",
+    "to": "code:meridian/src/repositories/DocumentRepository.ts#DocumentRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/CreditMemoService.ts#CreditMemoService",
+    "to": "code:meridian/src/repositories/DocumentRepository.ts#DocumentRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/DocumentRepository.ts#DocumentRepository",
+    "to": "code:meridian/src/util/permissionScope.ts#permissionScope",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/DocumentRepository.ts#DocumentRepository",
+    "to": "code:meridian/src/entities/Document.ts#Document",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/services/DocumentService.ts#DocumentService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/CreditMemoService.ts#CreditMemoService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/DocumentService.ts#DocumentService",
+    "to": "code:meridian/src/external/DocRenderClient.ts#DocRenderClient",
+    "edge_type": "calls_external"
+  },
+  {
+    "from": "code:meridian/src/pages/workflow/ApprovalQueuePage.tsx#ApprovalQueuePage",
+    "to": "code:meridian/src/components/workflow/RejectReasonDialog.tsx#RejectReasonDialog",
+    "edge_type": "renders"
+  },
+  {
+    "from": "code:meridian/src/api/workflowRoutes.ts#submitApplication",
+    "to": "code:meridian/src/controllers/WorkflowController.ts#WorkflowController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/workflowRoutes.ts#decideApproval",
+    "to": "code:meridian/src/controllers/WorkflowController.ts#WorkflowController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/workflowRoutes.ts#activateFacility",
+    "to": "code:meridian/src/controllers/WorkflowController.ts#WorkflowController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/pages/workflow/OnboardingWizardPage.tsx#OnboardingWizardPage",
+    "to": "code:meridian/src/api/workflowRoutes.ts#submitApplication",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/workflow/ApprovalQueuePage.tsx#ApprovalQueuePage",
+    "to": "code:meridian/src/api/workflowRoutes.ts#decideApproval",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/workflow/OnboardingWizardPage.tsx#OnboardingWizardPage",
+    "to": "code:meridian/src/api/workflowRoutes.ts#activateFacility",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/controllers/WorkflowController.ts#WorkflowController",
+    "to": "code:meridian/src/services/WorkflowService.ts#WorkflowService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/controllers/WorkflowController.ts#WorkflowController",
+    "to": "code:meridian/src/services/ApprovalService.ts#ApprovalService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/WorkflowService.ts#WorkflowService",
+    "to": "code:meridian/src/rules/DualApprovalRule.ts#DualApprovalRule",
+    "edge_type": "uses_rule"
+  },
+  {
+    "from": "code:meridian/src/services/ApprovalService.ts#ApprovalService",
+    "to": "code:meridian/src/rules/StageGateRule.ts#StageGateRule",
+    "edge_type": "uses_rule"
+  },
+  {
+    "from": "code:meridian/src/services/WorkflowService.ts#WorkflowService",
+    "to": "code:meridian/src/repositories/ApprovalRepository.ts#ApprovalRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/ApprovalService.ts#ApprovalService",
+    "to": "code:meridian/src/repositories/ApprovalRepository.ts#ApprovalRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/ApprovalRepository.ts#ApprovalRepository",
+    "to": "code:meridian/src/util/permissionScope.ts#permissionScope",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/ApprovalRepository.ts#ApprovalRepository",
+    "to": "code:meridian/src/entities/Application.ts#Application",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/services/WorkflowService.ts#WorkflowService",
+    "to": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/ApprovalService.ts#ApprovalService",
+    "to": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/WorkflowService.ts#WorkflowService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/ApprovalService.ts#ApprovalService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/WorkflowService.ts#WorkflowService",
+    "to": "code:meridian/src/shared/NotificationService.ts#NotificationService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/ApprovalService.ts#ApprovalService",
+    "to": "code:meridian/src/shared/NotificationService.ts#NotificationService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/pages/covenant/WatchlistPage.tsx#WatchlistPage",
+    "to": "code:meridian/src/components/covenant/CovenantGrid.tsx#CovenantGrid",
+    "edge_type": "renders"
+  },
+  {
+    "from": "code:meridian/src/api/covenantRoutes.ts#listCovenants",
+    "to": "code:meridian/src/controllers/CovenantController.ts#CovenantController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/covenantRoutes.ts#recordCovenantTest",
+    "to": "code:meridian/src/controllers/CovenantController.ts#CovenantController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/covenantRoutes.ts#waiveBreach",
+    "to": "code:meridian/src/controllers/CovenantController.ts#CovenantController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/pages/covenant/CovenantTestPage.tsx#CovenantTestPage",
+    "to": "code:meridian/src/api/covenantRoutes.ts#listCovenants",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/covenant/WatchlistPage.tsx#WatchlistPage",
+    "to": "code:meridian/src/api/covenantRoutes.ts#recordCovenantTest",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/covenant/CovenantTestPage.tsx#CovenantTestPage",
+    "to": "code:meridian/src/api/covenantRoutes.ts#waiveBreach",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/controllers/CovenantController.ts#CovenantController",
+    "to": "code:meridian/src/services/CovenantService.ts#CovenantService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/controllers/CovenantController.ts#CovenantController",
+    "to": "code:meridian/src/services/MonitoringService.ts#MonitoringService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/CovenantService.ts#CovenantService",
+    "to": "code:meridian/src/rules/BreachSeverityRule.ts#BreachSeverityRule",
+    "edge_type": "uses_rule"
+  },
+  {
+    "from": "code:meridian/src/services/MonitoringService.ts#MonitoringService",
+    "to": "code:meridian/src/rules/CovenantThresholdRule.ts#CovenantThresholdRule",
+    "edge_type": "uses_rule"
+  },
+  {
+    "from": "code:meridian/src/services/CovenantService.ts#CovenantService",
+    "to": "code:meridian/src/repositories/CovenantRepository.ts#CovenantRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/MonitoringService.ts#MonitoringService",
+    "to": "code:meridian/src/repositories/CovenantRepository.ts#CovenantRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/CovenantRepository.ts#CovenantRepository",
+    "to": "code:meridian/src/util/permissionScope.ts#permissionScope",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/CovenantRepository.ts#CovenantRepository",
+    "to": "code:meridian/src/entities/Covenant.ts#Covenant",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/repositories/CovenantRepository.ts#CovenantRepository",
+    "to": "code:meridian/src/entities/Breach.ts#Breach",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/services/CovenantService.ts#CovenantService",
+    "to": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/MonitoringService.ts#MonitoringService",
+    "to": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/CovenantService.ts#CovenantService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/MonitoringService.ts#MonitoringService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/CovenantService.ts#CovenantService",
+    "to": "code:meridian/src/shared/NotificationService.ts#NotificationService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/MonitoringService.ts#MonitoringService",
+    "to": "code:meridian/src/shared/NotificationService.ts#NotificationService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/pages/report/ReportRunnerPage.tsx#ReportRunnerPage",
+    "to": "code:meridian/src/components/report/ExportMenu.tsx#ExportMenu",
+    "edge_type": "renders"
+  },
+  {
+    "from": "code:meridian/src/api/reportRoutes.ts#getDashboard",
+    "to": "code:meridian/src/controllers/ReportController.ts#ReportController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/reportRoutes.ts#runReport",
+    "to": "code:meridian/src/controllers/ReportController.ts#ReportController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/reportRoutes.ts#exportReport",
+    "to": "code:meridian/src/controllers/ReportController.ts#ReportController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/pages/report/PortfolioDashboardPage.tsx#PortfolioDashboardPage",
+    "to": "code:meridian/src/api/reportRoutes.ts#getDashboard",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/report/ReportRunnerPage.tsx#ReportRunnerPage",
+    "to": "code:meridian/src/api/reportRoutes.ts#runReport",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/report/PortfolioDashboardPage.tsx#PortfolioDashboardPage",
+    "to": "code:meridian/src/api/reportRoutes.ts#exportReport",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/controllers/ReportController.ts#ReportController",
+    "to": "code:meridian/src/services/ReportingService.ts#ReportingService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/controllers/ReportController.ts#ReportController",
+    "to": "code:meridian/src/services/ExportService.ts#ExportService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/ReportingService.ts#ReportingService",
+    "to": "code:meridian/src/rules/ReportScopeRule.ts#ReportScopeRule",
+    "edge_type": "uses_rule"
+  },
+  {
+    "from": "code:meridian/src/services/ReportingService.ts#ReportingService",
+    "to": "code:meridian/src/repositories/ReportRepository.ts#ReportRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/ExportService.ts#ExportService",
+    "to": "code:meridian/src/repositories/ReportRepository.ts#ReportRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/ReportRepository.ts#ReportRepository",
+    "to": "code:meridian/src/util/permissionScope.ts#permissionScope",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/ReportRepository.ts#ReportRepository",
+    "to": "code:meridian/src/entities/ReportDefinition.ts#ReportDefinition",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/services/ReportingService.ts#ReportingService",
+    "to": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/ExportService.ts#ExportService",
+    "to": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/ReportingService.ts#ReportingService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/ExportService.ts#ExportService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/ReportingService.ts#ReportingService",
+    "to": "code:meridian/src/external/DocRenderClient.ts#DocRenderClient",
+    "edge_type": "calls_external"
+  },
+  {
+    "from": "code:meridian/src/pages/admin/UserAdminPage.tsx#UserAdminPage",
+    "to": "code:meridian/src/components/admin/NotificationList.tsx#NotificationList",
+    "edge_type": "renders"
+  },
+  {
+    "from": "code:meridian/src/api/adminRoutes.ts#authenticate",
+    "to": "code:meridian/src/controllers/AdminController.ts#AdminController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/adminRoutes.ts#listUsers",
+    "to": "code:meridian/src/controllers/AdminController.ts#AdminController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/api/adminRoutes.ts#assignRole",
+    "to": "code:meridian/src/controllers/AdminController.ts#AdminController",
+    "edge_type": "handled_by"
+  },
+  {
+    "from": "code:meridian/src/pages/admin/LoginPage.tsx#LoginPage",
+    "to": "code:meridian/src/api/adminRoutes.ts#authenticate",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/admin/UserAdminPage.tsx#UserAdminPage",
+    "to": "code:meridian/src/api/adminRoutes.ts#listUsers",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/pages/admin/LoginPage.tsx#LoginPage",
+    "to": "code:meridian/src/api/adminRoutes.ts#assignRole",
+    "edge_type": "calls"
+  },
+  {
+    "from": "code:meridian/src/controllers/AdminController.ts#AdminController",
+    "to": "code:meridian/src/services/UserService.ts#UserService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/controllers/AdminController.ts#AdminController",
+    "to": "code:meridian/src/services/PermissionService.ts#PermissionService",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/UserService.ts#UserService",
+    "to": "code:meridian/src/rules/TeamScopeRule.ts#TeamScopeRule",
+    "edge_type": "uses_rule"
+  },
+  {
+    "from": "code:meridian/src/services/UserService.ts#UserService",
+    "to": "code:meridian/src/repositories/UserRepository.ts#UserRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/services/PermissionService.ts#PermissionService",
+    "to": "code:meridian/src/repositories/UserRepository.ts#UserRepository",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/UserRepository.ts#UserRepository",
+    "to": "code:meridian/src/util/permissionScope.ts#permissionScope",
+    "edge_type": "delegates_to"
+  },
+  {
+    "from": "code:meridian/src/repositories/UserRepository.ts#UserRepository",
+    "to": "code:meridian/src/entities/User.ts#User",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/repositories/UserRepository.ts#UserRepository",
+    "to": "code:meridian/src/entities/AuditEntry.ts#AuditEntry",
+    "edge_type": "reads_writes"
+  },
+  {
+    "from": "code:meridian/src/services/UserService.ts#UserService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/PermissionService.ts#PermissionService",
+    "to": "code:meridian/src/shared/AuditService.ts#AuditService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/UserService.ts#UserService",
+    "to": "code:meridian/src/shared/NotificationService.ts#NotificationService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/PermissionService.ts#PermissionService",
+    "to": "code:meridian/src/shared/NotificationService.ts#NotificationService",
+    "edge_type": "depends_on_shared"
+  },
+  {
+    "from": "code:meridian/src/services/UserService.ts#UserService",
+    "to": "code:meridian/src/external/CreditBureauClient.ts#CreditBureauClient",
+    "edge_type": "calls_external"
+  }
+]
