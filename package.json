@@ -16,7 +16,9 @@
     "verify:selectors": "tsx scripts/verify-selectors.ts",
     "emit:specs": "tsx scripts/emit-specs.ts",
     "e2e": "playwright test",
-    "verify:health": "tsx scripts/verify-automation-health.ts"
+    "verify:health": "tsx scripts/verify-automation-health.ts",
+    "eval": "tsx eval/run.ts",
+    "verify:isolation": "tsx scripts/verify-isolation.ts"
   },
   "dependencies": {
     "express": "^5.1.0",

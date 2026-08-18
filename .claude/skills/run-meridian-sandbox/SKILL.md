@@ -1,10 +1,10 @@
 ---
 name: run-meridian-sandbox
-description: Run, build, validate, and reset the Meridian QA sandbox — the seeded Python generator that emits /data plus paired ground truth, the Node+TS backend implementing the code graph, and the React+TS frontend. Use when asked to run or rebuild the sandbox data, regenerate /data, start the API server or the web UI, run the backend smoke test, verify the code graph or the data-t selectors, validate referential integrity, or verify seed reproducibility.
+description: Run, build, validate, reset, and score the Meridian QA sandbox — the seeded Python generator that emits /data plus paired ground truth, the Node+TS backend, the React+TS frontend, the Playwright estate, and the eval harness that scores a fabric against ground truth. Use when asked to run or rebuild the sandbox data, regenerate /data, start the API server or the web UI, run the backend smoke test, verify the code graph or the data-t selectors, run the Playwright suite, score the eval scenarios, validate referential integrity, or verify seed reproducibility.
 ---
 
 Meridian is a synthetic QA ecosystem used to validate an AI Quality Context Fabric.
-The repo currently contains **Phases 1 through 3**:
+All five phases are built:
 
 | Phase | What | How you run it |
 |---|---|---|
@@ -12,7 +12,7 @@ The repo currently contains **Phases 1 through 3**:
 | 2 | Node + TS backend implementing the code graph | `corepack pnpm start` |
 | 3 | React + TS frontend (13 screens, 85 test selectors) | `corepack pnpm web` |
 | 4 | Playwright suite (105 tests, 13 failing by design) | `corepack pnpm e2e` |
-| 5 | Eval harness + docs | not built yet |
+| 5 | Eval harness + docs | `corepack pnpm eval` |
 
 Running the app means starting **both** servers: the API on `:3001` and the Vite
 dev server on `:5173` (which proxies `/api` to the backend). All paths below are
@@ -236,6 +236,31 @@ pass) *and* **source markers** (every problem in an asset's `problems` array mus
 visible in its spec). An asset can carry several problems: `PW-100` was cloned as a
 duplicate and then degraded to obsolete, so it records both and its worst problem
 sets its health.
+
+## Run the eval harness (Phase 5)
+
+```bash
+corepack pnpm eval                # scorecard across 11 scenarios
+corepack pnpm eval -- --detail    # plus what was missed / over-returned
+corepack pnpm eval -- SC-05       # a single scenario
+corepack pnpm verify:isolation    # prove the fabric cannot read ground truth
+```
+
+The fabric (`eval/fabric/`) reads `/data` only; `eval/score.ts` is the **only** module
+permitted to open `data/ground_truth`. `verify:isolation` enforces both halves of that
+— it fails if the fabric references ground truth, and equally if the scorer does not.
+
+Reference-fabric baseline at seed 42: coverage 91%, automation health 84%, impact
+analysis 100%, traceability 94%, workflow discovery 52%, **overall F1 88%**. The gaps
+are the deliverable, not a defect — see the README for why SC-04 over-flags and why
+SC-11 cannot score well (workflow membership is not represented in `/data`).
+
+## Docs
+
+- `README.md` — setup, all commands, reset, gotchas
+- `docs/ARCHITECTURE.md` — layer design and the invariant each verifier enforces
+- `docs/sample-api-requests.http` — runnable samples; every figure in it is verified
+  (F-1 at 92%, a 1M drawdown returning 409 at 102%, breach `BR-CT-COV-1-2026-Q1`)
 
 ## Gotchas
 

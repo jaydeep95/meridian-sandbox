@@ -1,0 +1,313 @@
+### Meridian API — sample requests
+#
+# Runnable with the VS Code REST Client / JetBrains HTTP Client, or copy the curl
+# equivalents at the bottom. Start the backend first:
+#
+#   corepack pnpm db:seed && corepack pnpm start
+#
+# Every seeded user's password is `meridian`.
+
+@host = http://localhost:3001
+
+### ---------------------------------------------------------------- M7 auth ---
+
+# Sign in. Copy `token` from the response into @token below.
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "u.analyst", "password": "meridian" }
+
+###
+
+@token = PASTE_TOKEN_HERE
+
+### Invalid credentials -> 401 with a deliberately generic message
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "u.analyst", "password": "wrong" }
+
+### Switch the active role. Permissions follow the ACTIVE role only (M7-13).
+POST {{host}}/api/auth/active-role
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "role": "PortfolioManager" }
+
+### ------------------------------------------------------------ M1 customers ---
+
+### List borrowers. Scoped to the caller's teams — a Team-Falcon user never sees B-003.
+GET {{host}}/api/customers
+Authorization: Bearer {{token}}
+
+### Filter by status
+GET {{host}}/api/customers?status=Active
+Authorization: Bearer {{token}}
+
+### Create a borrower (starts in Draft)
+POST {{host}}/api/customers
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "id": "B-900",
+  "legal_name": "Silverpine Timber Products",
+  "registration_number": "REG-90210",
+  "jurisdiction": "Oregon",
+  "entity_type": "Corporation",
+  "team": "Team-Falcon",
+  "group_id": "G-300",
+  "industry_code": "TMB-113",
+  "risk_segment": "Medium"
+}
+
+### Duplicate registration number -> 400 (M1-01 uniqueness rule)
+POST {{host}}/api/customers
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "id": "B-901",
+  "legal_name": "Silverpine Timber (duplicate)",
+  "registration_number": "REG-90210",
+  "jurisdiction": "Oregon",
+  "entity_type": "Corporation",
+  "team": "Team-Falcon",
+  "group_id": "G-300",
+  "industry_code": "TMB-113",
+  "risk_segment": "Medium"
+}
+
+### Add a related party. Ownership is required for controlling relationships.
+POST {{host}}/api/customers/B-001/parties
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "id": "RP-9",
+  "name": "Northgate Nominees Ltd",
+  "relationship_type": "Controlling Shareholder",
+  "ownership_pct": 40,
+  "kyc_complete_items": 2,
+  "kyc_total_items": 6,
+  "screening_result": null
+}
+
+### Related parties (feeds the M1 relationship graph)
+GET {{host}}/api/customers/B-001/parties
+Authorization: Bearer {{token}}
+
+### ----------------------------------------------------------- M2 exposure ---
+
+### List facilities
+GET {{host}}/api/facilities?state=Active
+Authorization: Bearer {{token}}
+
+### Group exposure and effective limit.
+### G-100 sits at 9,200,000 of a 10,000,000 limit = 92%.
+GET {{host}}/api/facilities/F-1/exposure
+Authorization: Bearer {{token}}
+
+### *** PBI-014: drawdown that BREACHES the group limit -> 409 ***
+### 9,200,000 + 1,000,000 = 10,200,000 = 102% of the approved limit.
+### The response carries projected_utilisation and breach_amount, and the block
+### writes an audit entry (PBI-014-AC4).
+POST {{host}}/api/facilities/F-1/drawdown
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "amount": 1000000 }
+
+### PBI-014-AC2: a partial drawdown within headroom is permitted -> 200 (97%)
+POST {{host}}/api/facilities/F-1/drawdown
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "amount": 500000 }
+
+### ---------------------------------------------------------- M3 documents ---
+
+### Document library (add ?latest=true for latest versions only)
+GET {{host}}/api/customers/B-001/documents
+Authorization: Bearer {{token}}
+
+### Upload. Re-uploading the same type VERSIONS rather than overwrites (M3-02).
+POST {{host}}/api/customers/B-001/documents
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "id": "DOC-90",
+  "doc_type": "Financial Statement",
+  "format": "PDF",
+  "facility_id": null,
+  "expiry_date": null
+}
+
+### Unsupported format -> 400
+POST {{host}}/api/customers/B-001/documents
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "id": "DOC-91", "doc_type": "Tax Return", "format": "ZIP", "facility_id": null, "expiry_date": null }
+
+### Save a credit memo draft
+POST {{host}}/api/facilities/F-1/memo
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "borrower_id": "B-001", "body": "<h3>Credit assessment</h3><p>Recommend approval.</p>" }
+
+### Publish it. After this the memo is immutable — a further save returns 409.
+POST {{host}}/api/facilities/F-1/memo/publish
+Authorization: Bearer {{token}}
+
+### Render to PDF (published memos only)
+GET {{host}}/api/facilities/F-1/memo/render
+Authorization: Bearer {{token}}
+
+### ----------------------------------------------------------- M4 workflow ---
+# Requires an Underwriter token: sign in as u.underwriter.
+
+### Submit for approval. Blocked with `outstanding` if any module gate fails.
+POST {{host}}/api/applications/APP-1/submit
+Authorization: Bearer {{token}}
+
+### First approval on the 6,000,000 facility F-3 -> awaiting_second_approval: true
+POST {{host}}/api/approvals/APP-1/decision
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "decision": "Approve" }
+
+### The SAME approver again -> 409 (segregation of duties, M4-02)
+POST {{host}}/api/approvals/APP-1/decision
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "decision": "Approve" }
+
+### Rejection without a reason code -> 400 (M4-04)
+POST {{host}}/api/approvals/APP-1/decision
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "decision": "Reject", "comment": "no reason code supplied" }
+
+### Activate the approved facility (Operations Officer)
+POST {{host}}/api/facilities/F-3/activate
+Authorization: Bearer {{token}}
+
+### Approval queue
+GET {{host}}/api/approvals
+Authorization: Bearer {{token}}
+
+### ---------------------------------------------------------- M5 covenants ---
+
+### Covenants on a facility, with the latest result per covenant
+GET {{host}}/api/facilities/F-1/covenants
+Authorization: Bearer {{token}}
+
+### *** WF-COVENANT-BREACH: a failing DSCR test raises a Severe breach ***
+### 1.10 against a 1.25 minimum is a 0.15 shortfall = 12% of the threshold,
+### past the 5% tolerance band -> Severe -> drawdown suspended on B-001.
+POST {{host}}/api/covenants/COV-1/tests
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "period": "2026-Q1", "result_value": 1.10 }
+
+### Watchlist now shows B-001 at Severe
+GET {{host}}/api/monitoring/watchlist
+Authorization: Bearer {{token}}
+
+### Waive the breach (RiskOfficer only; rationale and expiry are mandatory).
+### Lifting the last severe breach restores drawdown.
+POST {{host}}/api/breaches/BR-CT-COV-1-2026-Q1/waive
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "rationale": "Seasonal working-capital dip; covenant reset agreed", "expiry": "2026-12-31" }
+
+### ---------------------------------------------------------- M6 reporting ---
+# Requires a PortfolioManager token: sign in as u.pm.
+
+### Dashboard
+GET {{host}}/api/dashboard
+Authorization: Bearer {{token}}
+
+### Run the portfolio exposure report
+POST {{host}}/api/reports/portfolio-exposure/run
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{}
+
+### Parameters NARROW scope but never widen it: asking for a team you cannot see
+### returns your own permitted scope, not theirs (M6-13).
+POST {{host}}/api/reports/portfolio-exposure/run
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "teams": ["Team-Osprey"] }
+
+### A future as-of date -> 400
+POST {{host}}/api/reports/portfolio-exposure/run
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "as_of": "2099-01-01" }
+
+### Group concentration
+POST {{host}}/api/reports/group-concentration/run
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{}
+
+### Export (pdf | excel | powerpoint)
+POST {{host}}/api/reports/portfolio-exposure/export
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "format": "excel" }
+
+### ------------------------------------------------------------- M7 admin ---
+# Requires an Administrator token: sign in as u.admin.
+
+### Users
+GET {{host}}/api/admin/users
+Authorization: Bearer {{token}}
+
+### Grant a role
+POST {{host}}/api/admin/users/u.analyst/roles
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "role": "RiskOfficer" }
+
+### Audit trail, filterable by entity
+GET {{host}}/api/audit?entity=Facility&entity_id=F-1
+Authorization: Bearer {{token}}
+
+### Notifications for the signed-in user
+GET {{host}}/api/notifications
+Authorization: Bearer {{token}}
+
+### Health
+GET {{host}}/health
+
+
+### ----------------------------------------------------------- curl variants ---
+#
+# TOKEN=$(curl -s -X POST http://localhost:3001/api/auth/login \
+#   -H 'content-type: application/json' \
+#   -d '{"username":"u.analyst","password":"meridian"}' | python -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+#
+# curl -s http://localhost:3001/api/customers -H "authorization: Bearer $TOKEN"
+#
+# # PBI-014 breach (expect 409):
+# curl -s -X POST http://localhost:3001/api/facilities/F-1/drawdown \
+#   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+#   -d '{"amount":1000000}'
