@@ -1,24 +1,34 @@
 ---
 name: run-meridian-sandbox
-description: Run, build, validate, and reset the Meridian QA-sandbox generator — the seeded Python generator that emits /data (PBIs, test cases, defects, code graph, Playwright inventory, history, relationships) plus paired ground truth. Use when asked to run or rebuild the sandbox data, regenerate /data, check the generator, validate referential integrity, or verify seed reproducibility.
+description: Run, build, validate, and reset the Meridian QA sandbox — the seeded Python generator that emits /data (PBIs, test cases, defects, code graph, Playwright inventory, history, relationships) plus paired ground truth, and the Node+TS backend that implements the code graph. Use when asked to run or rebuild the sandbox data, regenerate /data, start the API server, run the backend smoke test, verify the code graph matches the code, validate referential integrity, or verify seed reproducibility.
 ---
 
 Meridian is a synthetic QA ecosystem used to validate an AI Quality Context Fabric.
-Right now the repo contains **Phase 1 only**: a seeded Python generator that emits
-all data artifacts and their paired ground truth. There is no backend, frontend, or
-Playwright suite yet (Phases 2–4), so there is no server or UI to launch — "running
-this project" means running the generator and then the validator.
+The repo currently contains **Phases 1 and 2**:
 
-Two commands do everything: `generator.generate` emits, `generator.validate` proves
-the emission hangs together. All paths below are relative to the repo root.
+| Phase | What | How you run it |
+|---|---|---|
+| 1 | Seeded Python generator → `/data` + ground truth | `python -m generator.generate` |
+| 2 | Node + TS backend implementing the code graph | `corepack pnpm start` |
+| 3–5 | Frontend, Playwright, eval harness | not built yet |
+
+There is no UI yet, so "running the app" means starting the API server and driving
+it with the smoke script. All paths below are relative to the repo root.
 
 ## Prerequisites
 
-Python 3, standard library only. No dependencies, no virtualenv, no install step.
+Python 3 (stdlib only) for Phase 1; Node 20+ for Phase 2. No native build step —
+the backend uses Node's built-in `node:sqlite`, so nothing compiles.
 
 ```bash
 python --version   # verified on 3.14.7; any Python 3.9+ works
+node --version     # verified on v24.19.0; needs >= 22 for node:sqlite
+corepack pnpm --version   # 11.22.0
 ```
+
+**Use `corepack pnpm`, not `pnpm`.** `corepack enable pnpm` fails on this machine
+with `EPERM ... C:\Program Files\nodejs\pnpx.CMD` (needs admin to write the shim),
+so bare `pnpm` is not on PATH. Invoking through corepack works without elevation.
 
 ## Run (agent path)
 
@@ -85,8 +95,70 @@ data/meridian.db  <- only with --sqlite
 Current seed-42 volumes: 98 PBIs / 355 ACs / 270 test cases / 40 defects /
 105 Playwright assets / 99 code nodes / 1,693 relationships / 11 scenarios.
 
+## Run the backend (Phase 2)
+
+Order matters — **seed, then start, then smoke**:
+
+```bash
+corepack pnpm install
+corepack pnpm db:seed          # writes app/meridian-app.db (deletes any existing one)
+corepack pnpm start            # http://localhost:3001
+corepack pnpm smoke            # in a second shell -> 49 checks
+```
+
+Then confirm the code still matches the graph Phase 1 emitted:
+
+```bash
+corepack pnpm typecheck        # tsc --noEmit, 78 backend modules
+corepack pnpm verify:graph     # every code_nodes.json node exists and exports its symbols
+```
+
+| script | what it does |
+|---|---|
+| `db:seed` | Rebuilds `app/meridian-app.db` with the fixture set below |
+| `start` | Express server on `:3001` (`dev` for watch mode) |
+| `smoke` | Drives both workflows over HTTP; exits non-zero on any failure |
+| `typecheck` | `tsc --noEmit` |
+| `verify:graph` | Proves disk code matches `data/git/code_nodes.json` |
+
+### What the smoke test proves
+
+49 checks across all seven modules, including both multi-screen workflows:
+
+- **PBI-014 (M2)** — group G-100 sits at 92% of a 10,000,000 limit, so a 1,000,000
+  drawdown projects to **102% and is blocked (409)** while 500,000 is permitted and
+  recalculates to 97%. Also asserts the blocked drawdown wrote its audit entry.
+- **WF-ONBOARD (M4)** — submit → first approval leaves the 6M facility awaiting a
+  second → same approver is rejected (409) → distinct approver completes → activate.
+- **WF-COVENANT-BREACH (M5→M2→M7)** — failing DSCR test (1.10 vs 1.25 min) raises a
+  Severe breach → drawdown suspended → borrower on watchlist → Risk Officer waives
+  → suspension lifts.
+- **Team scoping (M7)** — a Team-Falcon user cannot see the Team-Osprey borrower in
+  any query, and report parameters cannot widen scope.
+
+### Seed fixtures
+
+`u.rm`, `u.analyst`, `u.underwriter`, `u.underwriter2`, `u.riskofficer`, `u.ops`,
+`u.admin`, `u.pm` (all Team-Falcon) and `u.osprey` (Team-Osprey). **Password for
+every user is `meridian`.** Borrowers `B-001`/`B-002` (group G-100, Team-Falcon)
+and `B-003` (Team-Osprey). Facilities `F-1` (8M committed / 6M drawn), `F-2` (1.2M
+undrawn), `F-3` (6M, Proposed — above the 5M dual-approval threshold).
+
 ## Gotchas
 
+- **Re-seeding does NOT affect a running server.** `db:seed` deletes and recreates
+  the database file, but a running server keeps its open handle to the old one, so
+  the smoke test then runs against stale state and fails in confusing ways (facility
+  already Active, exposure inflated). **Always restart the server after seeding.**
+  On Windows: `taskkill //F //IM node.exe`, then seed, then start.
+- **pnpm 11 moved build approval.** `pnpm.onlyBuiltDependencies` in `package.json`
+  is silently ignored (it warns), and `only-built-dependencies[]` in `.npmrc` does
+  nothing. The setting that works is `allowBuilds:` in **`pnpm-workspace.yaml`**.
+  Without it, esbuild's postinstall is skipped and *every* `pnpm <script>` aborts
+  with `ERR_PNPM_IGNORED_BUILDS` before running — even though tsx itself works fine.
+- **Express 5 types `req.params.x` as `string | string[]`**, which fails `tsc` at
+  every call site. Use the `param(req, 'id')` helper in `src/api/session.ts` rather
+  than casting.
 - **`--correct + --incomplete + --incorrect` must sum to exactly 1.0** or the run
   aborts with an error before writing anything. This is deliberate: silently
   renormalising would make the emitted imperfection share untraceable to the flags.
@@ -123,3 +195,9 @@ Current seed-42 volumes: 98 PBIs / 355 ACs / 270 test cases / 40 defects /
   business rules and negative scenarios; check that the PBI actually declares some.
 - **Garbled `§`/box characters in Windows terminals** — display artifact only.
   Prefix with `PYTHONIOENCODING=utf-8` if you need exact glyphs.
+- **`verify:graph` reports `MISSING EXPORT`** — the code and `code_nodes.json` have
+  drifted. Either add the export or regenerate the graph from the code; never leave
+  the graph asserting something the code does not do, since Phase 4/5 trust it.
+- **Smoke test fails with `Invalid facility transition Active to Approved`** — you
+  ran it twice without re-seeding. The workflow checks are stateful by design;
+  restart from a fresh seed (see the re-seeding gotcha above).
