@@ -13,7 +13,8 @@ const DB_PATH = process.env.MERIDIAN_DB ?? resolve(process.cwd(), 'app', 'meridi
 
 const USERS = [
   ['U-1', 'u.rm', 'A. Kapoor', 'RelationshipManager', 'RelationshipManager', 'Team-Falcon', 0],
-  ['U-2', 'u.analyst', 'R. Chen', 'CreditAnalyst', 'CreditAnalyst', 'Team-Falcon', 0],
+  // Multi-role user: exercises active-role switching and segregation of duties (M7-13).
+  ['U-2', 'u.analyst', 'R. Chen', 'CreditAnalyst,PortfolioManager', 'CreditAnalyst', 'Team-Falcon', 0],
   ['U-3', 'u.underwriter', 'M. Alvarez', 'Underwriter', 'Underwriter', 'Team-Falcon', 10_000_000],
   ['U-4', 'u.underwriter2', 'S. Njoroge', 'Underwriter', 'Underwriter', 'Team-Falcon', 10_000_000],
   ['U-5', 'u.riskofficer', 'J. Whitfield', 'RiskOfficer', 'RiskOfficer', 'Team-Falcon', 50_000_000],

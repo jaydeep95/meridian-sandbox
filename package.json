@@ -10,15 +10,25 @@
     "dev": "tsx watch src/server.ts",
     "db:seed": "tsx src/db/seed.ts",
     "smoke": "tsx scripts/smoke.ts",
-    "verify:graph": "tsx scripts/verify-code-graph.ts"
+    "verify:graph": "tsx scripts/verify-code-graph.ts",
+    "web": "vite",
+    "web:build": "vite build",
+    "verify:selectors": "tsx scripts/verify-selectors.ts"
   },
   "dependencies": {
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.2"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.2",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.0.5",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vite": "^8.2.1"
   }
 }

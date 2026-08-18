@@ -1,19 +1,21 @@
 ---
 name: run-meridian-sandbox
-description: Run, build, validate, and reset the Meridian QA sandbox — the seeded Python generator that emits /data (PBIs, test cases, defects, code graph, Playwright inventory, history, relationships) plus paired ground truth, and the Node+TS backend that implements the code graph. Use when asked to run or rebuild the sandbox data, regenerate /data, start the API server, run the backend smoke test, verify the code graph matches the code, validate referential integrity, or verify seed reproducibility.
+description: Run, build, validate, and reset the Meridian QA sandbox — the seeded Python generator that emits /data plus paired ground truth, the Node+TS backend implementing the code graph, and the React+TS frontend. Use when asked to run or rebuild the sandbox data, regenerate /data, start the API server or the web UI, run the backend smoke test, verify the code graph or the data-t selectors, validate referential integrity, or verify seed reproducibility.
 ---
 
 Meridian is a synthetic QA ecosystem used to validate an AI Quality Context Fabric.
-The repo currently contains **Phases 1 and 2**:
+The repo currently contains **Phases 1 through 3**:
 
 | Phase | What | How you run it |
 |---|---|---|
 | 1 | Seeded Python generator → `/data` + ground truth | `python -m generator.generate` |
 | 2 | Node + TS backend implementing the code graph | `corepack pnpm start` |
-| 3–5 | Frontend, Playwright, eval harness | not built yet |
+| 3 | React + TS frontend (13 screens, 85 test selectors) | `corepack pnpm web` |
+| 4–5 | Playwright specs, eval harness | not built yet |
 
-There is no UI yet, so "running the app" means starting the API server and driving
-it with the smoke script. All paths below are relative to the repo root.
+Running the app means starting **both** servers: the API on `:3001` and the Vite
+dev server on `:5173` (which proxies `/api` to the backend). All paths below are
+relative to the repo root.
 
 ## Prerequisites
 
@@ -144,8 +146,63 @@ every user is `meridian`.** Borrowers `B-001`/`B-002` (group G-100, Team-Falcon)
 and `B-003` (Team-Osprey). Facilities `F-1` (8M committed / 6M drawn), `F-2` (1.2M
 undrawn), `F-3` (6M, Proposed — above the 5M dual-approval threshold).
 
+## Run the frontend (Phase 3)
+
+```bash
+corepack pnpm db:seed          # 1. seed
+corepack pnpm start            # 2. API on :3001
+corepack pnpm web              # 3. UI on :5173 (second shell)
+```
+
+Open `http://localhost:5173/login`. **Every seeded user's password is `meridian`.**
+Sign in as `u.analyst` for covenants, `u.underwriter` for approvals, `u.pm` for
+reports, `u.admin` for the admin screens — the sidebar is filtered by active role,
+and the server enforces the same matrix independently.
+
+| script | what it does |
+|---|---|
+| `web` | Vite dev server on `:5173`, proxying `/api` to `:3001` |
+| `web:build` | Production build into `dist-web/` |
+| `verify:selectors` | Proves all 85 `data-t` selectors Phase 4 needs actually render |
+
+### Screens
+
+13 routes covering all seven modules: customer list/detail, facility list/detail,
+document library, credit memo, onboarding wizard, approval queue, covenant tests,
+watchlist, dashboard, report runner, login, user admin.
+
+Worth seeing: `/facilities/F-1` shows group utilisation at **92.0% of 10,000,000**,
+and opening *Request drawdown* and entering `1000000` shows projected utilisation
+jump to **102.0%** with the confirm button disabled — PBI-014-AC1 rendered live
+from `ExposureCalcService`.
+
+### Why `verify:selectors` matters
+
+Phase 4's specs reference selectors frozen in `generator/content/surfaces.py`. If a
+page fails to render one, the spec fails for a reason unrelated to the deliberately
+injected imperfections — which would corrupt the automation-health signal the whole
+sandbox exists to measure. The check also asserts the two injected broken selectors
+(`[data-t=legacy-exposure-summary]`, `[data-t=removed-in-r13-panel]`) are **absent**,
+because that absence is what makes 13 specs genuinely broken rather than merely
+labelled so. It follows imports, so a selector rendered by a child component counts
+as present on the parent's route — that mirrors the composed DOM a spec sees.
+
 ## Gotchas
 
+- **Restarting the API invalidates all sessions.** Sessions live in memory, so any
+  open browser tab gets a 401 on its next call. The client clears the stale session
+  and redirects to `/login` — that is correct, not a bug, but it means you must sign
+  in again after every backend restart.
+- **The frontend and backend share one `src/` tree.** `src/pages` and
+  `src/components` are frontend (Vite only bundles what `main.tsx` imports);
+  everything else is backend. This is deliberate: the code graph declares both under
+  `src/`, so splitting them would break `verify:graph`.
+- **The backend has support endpoints beyond the 21 graph-declared ones** (memo
+  read/save/render, application read, party list, group exposure, notifications,
+  active-role switch, audit search). The graph describes a connector's sampled view,
+  not an exhaustive inventory; `verify:graph` checks graph→disk, so extra endpoints
+  are fine. Do not add them to `code_nodes.json` — Phase 1 data is frozen and the
+  Playwright inventory only references the declared 21.
 - **Re-seeding does NOT affect a running server.** `db:seed` deletes and recreates
   the database file, but a running server keeps its open handle to the old one, so
   the smoke test then runs against stale state and fails in confusing ways (facility

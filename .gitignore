@@ -8,6 +8,7 @@ data.zip
 # Node
 node_modules/
 dist/
+dist-web/
 *.tsbuildinfo
 
 # Local app database (regenerate with pnpm db:seed)

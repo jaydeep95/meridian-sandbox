@@ -9,7 +9,16 @@ import { currentUser, param } from '../api/session';
 export function list(req: Request, res: Response): void {
   const user = currentUser(req);
   PermissionService.assert(user, 'covenant:list');
-  const covenants = CovenantRepository.findScoped(user, param(req, 'id'));
+  const covenants = CovenantRepository.findScoped(user, param(req, 'id')).map((covenant) => {
+    // Latest non-superseded result drives the grid status and headroom (M5-12).
+    const history = CovenantRepository.findTestHistory(covenant.id).filter((t) => t.superseded === 0);
+    const latest = history[history.length - 1];
+    return {
+      ...covenant,
+      latest_result: latest ? latest.result_value : null,
+      latest_outcome: latest ? latest.outcome : null,
+    };
+  });
   res.json({ count: covenants.length, covenants });
 }
 
