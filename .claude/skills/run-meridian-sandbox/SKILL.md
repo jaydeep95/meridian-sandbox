@@ -11,7 +11,8 @@ The repo currently contains **Phases 1 through 3**:
 | 1 | Seeded Python generator → `/data` + ground truth | `python -m generator.generate` |
 | 2 | Node + TS backend implementing the code graph | `corepack pnpm start` |
 | 3 | React + TS frontend (13 screens, 85 test selectors) | `corepack pnpm web` |
-| 4–5 | Playwright specs, eval harness | not built yet |
+| 4 | Playwright suite (105 tests, 13 failing by design) | `corepack pnpm e2e` |
+| 5 | Eval harness + docs | not built yet |
 
 Running the app means starting **both** servers: the API on `:3001` and the Vite
 dev server on `:5173` (which proxies `/api` to the backend). All paths below are
@@ -187,8 +188,64 @@ because that absence is what makes 13 specs genuinely broken rather than merely
 labelled so. It follows imports, so a selector rendered by a child component counts
 as present on the parent's route — that mirrors the composed DOM a spec sees.
 
+## Run the Playwright suite (Phase 4)
+
+```bash
+corepack pnpm db:seed          # 1. fresh seed
+corepack pnpm start            # 2. API on :3001
+corepack pnpm web              # 3. UI on :5173
+corepack pnpm e2e              # 4. 105 tests -> 92 pass, 13 FAIL by design
+corepack pnpm verify:health    # 5. the check that actually matters
+```
+
+**`pnpm e2e` is supposed to exit non-zero.** 13 tests fail on purpose: 8 broken and
+5 obsolete assets. An estate where everything passes cannot exercise an
+automation-health evaluation, which is the whole point of the sandbox. The gate is
+`verify:health`, not the suite's exit code.
+
+| script | what it does |
+|---|---|
+| `emit:specs` | Regenerates all 105 tests from the inventory |
+| `e2e` | Runs the suite, writes `test-results/results.json` |
+| `verify:health` | Asserts each asset behaves as ground truth says |
+
+### How the suite is built
+
+Specs are **generated** from `data/playwright/automation_inventory.json` by
+`scripts/emit-specs.ts`, because they must match it exactly — spec_path,
+tc_mapping, routes, APIs and selectors. Hand-writing 105 specs against the
+inventory would drift the moment the seed changes. Hand-written and permanent:
+`tests/support/` (fixtures, API helpers, 22 page objects, global setup).
+
+Each body is chosen by the asset's TRUE health:
+
+| true health | count | body | run outcome |
+|---|---|---|---|
+| healthy | 65 | real flow, surface + domain assertions | passes |
+| flaky | 14 | arbitrary waits, positional selectors, hard-coded ids | passes |
+| mismapped | 8 | correct flow, wrong `tc_mapping` | passes |
+| duplicate | 5 | same flow as its pair | passes |
+| broken | 8 | drives `[data-t=removed-in-r13-panel]` | **fails** |
+| obsolete | 5 | drives `[data-t=legacy-exposure-summary]` | **fails** |
+
+### Why `verify:health` checks two things
+
+Runtime outcome alone cannot separate flaky/mismapped/duplicate from healthy — they
+all pass. So it checks **runtime** (broken and obsolete must fail, the rest must
+pass) *and* **source markers** (every problem in an asset's `problems` array must be
+visible in its spec). An asset can carry several problems: `PW-100` was cloned as a
+duplicate and then degraded to obsolete, so it records both and its worst problem
+sets its health.
+
 ## Gotchas
 
+- **`pnpm e2e` and `pnpm smoke` both mutate app state, and neither is idempotent.**
+  The e2e global setup submits APP-1 and raises a breach so the approval queue and
+  watchlist have rows; that makes the smoke test's "application submits" check fail
+  afterwards. **Re-seed and restart between the two suites.**
+- **The e2e breach is raised on COV-2 (facility F-2, borrower B-002) deliberately.**
+  Raising it on F-1 would suspend drawdown on B-001, and the PBI-014 specs assert
+  92% utilisation with an enabled drawdown button. Do not move it.
 - **Restarting the API invalidates all sessions.** Sessions live in memory, so any
   open browser tab gets a 401 on its next call. The client clears the stale session
   and redirects to `/login` — that is correct, not a bug, but it means you must sign

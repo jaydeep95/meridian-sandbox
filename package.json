@@ -13,7 +13,10 @@
     "verify:graph": "tsx scripts/verify-code-graph.ts",
     "web": "vite",
     "web:build": "vite build",
-    "verify:selectors": "tsx scripts/verify-selectors.ts"
+    "verify:selectors": "tsx scripts/verify-selectors.ts",
+    "emit:specs": "tsx scripts/emit-specs.ts",
+    "e2e": "playwright test",
+    "verify:health": "tsx scripts/verify-automation-health.ts"
   },
   "dependencies": {
     "express": "^5.1.0",
@@ -22,6 +25,7 @@
     "react-router-dom": "^7.18.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.1",
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.2",
     "@types/react": "^19.2.18",

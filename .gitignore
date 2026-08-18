@@ -9,6 +9,8 @@ data.zip
 node_modules/
 dist/
 dist-web/
+test-results/
+playwright-report/
 *.tsbuildinfo
 
 # Local app database (regenerate with pnpm db:seed)

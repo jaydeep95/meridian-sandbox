@@ -125,6 +125,23 @@ export function seed(): void {
      VALUES ('COV-1', 'F-1', 'Debt Service Coverage Ratio', 'min', 1.25, 'Quarterly', '2026-01-01', 1)`,
   );
 
+  // A second covenant on F-2 (borrower B-002) so the e2e suite can raise a breach
+  // for the watchlist WITHOUT suspending drawdown on B-001's F-1, which the
+  // PBI-014 specs depend on staying drawable.
+  run(
+    `INSERT INTO covenants (id, facility_id, covenant_type, operator, threshold, frequency,
+                            effective_from, version)
+     VALUES ('COV-2', 'F-2', 'Leverage Ratio', 'max', 3.50, 'Quarterly', '2026-01-01', 1)`,
+  );
+
+  // A document with an expiry date so the expiry indicator has something to render.
+  run(
+    `INSERT INTO documents (id, borrower_id, facility_id, doc_type, format, version, superseded,
+                            expiry_date, memo_state, memo_body, uploaded_at)
+     VALUES ('DOC-6', 'B-001', NULL, 'Insurance Certificate', 'PDF', 1, 0,
+             '2026-09-30', NULL, NULL, '2026-02-01T10:00:00Z')`,
+  );
+
   run(
     `INSERT INTO report_definitions (key, title, params)
      VALUES ('portfolio-exposure', 'Portfolio Exposure Report', 'as_of,teams')`,
