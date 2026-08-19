@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meridian · PBI Fabric Explorer (3D)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --bg:#F2F4F3; --ink:#14212B; --mut:#5B6B78; --line:#DCE2E6; --panel:#FFFFFF;
+  --fact:#0F6E56; --infer:#B07A1E; --stale:#B4322A;
+  --story:#5B52C4; --ac:#2E4356; --test:#C77D18; --code:#12805F; --defect:#6B6A63; --api:#C0392E;
+  --mono:'JetBrains Mono',ui-monospace,'SF Mono',Consolas,monospace;
+  --sans:'Inter',system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+#c{position:fixed;inset:0;display:block}
+#el{position:fixed;inset:0;pointer-events:none;width:100%;height:100%}
+
+/* header */
+.hdr{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:14px;
+  padding:12px 18px;background:linear-gradient(180deg,rgba(242,244,243,.96),rgba(242,244,243,0));pointer-events:none}
+.hdr .t{font-weight:700;font-size:15px;letter-spacing:-.01em;pointer-events:none}
+.hdr .t b{color:var(--fact)}
+.hdr .sub{font-family:var(--mono);font-size:11px;color:var(--mut)}
+.pick{margin-left:auto;pointer-events:auto;display:flex;gap:8px;align-items:center}
+.pick input{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:120px;background:#fff;color:var(--ink)}
+.pick button{font-family:var(--mono);font-size:12px;font-weight:600;border:1px solid var(--fact);background:var(--fact);color:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+.pick button.sec{background:#fff;color:var(--ink);border-color:var(--line)}
+
+/* legend / filters */
+.legend{position:fixed;left:18px;top:64px;z-index:10;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;padding:12px;width:236px;box-shadow:0 6px 24px rgba(20,33,43,.08)}
+.legend h2{font-size:12px;font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:9px}
+.filt{display:flex;gap:9px;align-items:flex-start;padding:7px;border-radius:8px;cursor:pointer;user-select:none}
+.filt:hover{background:#F5F7F6}
+.filt.off{opacity:.4}
+.filt .sw{width:22px;height:0;border-top:3px solid;margin-top:7px;flex:none}
+.filt h3{font-size:12.5px;font-weight:600}
+.filt p{font-size:11px;color:var(--mut);line-height:1.35}
+.kinds{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.kd{display:flex;align-items:center;gap:5px;font-size:10.5px;font-family:var(--mono);color:var(--mut)}
+.kd i{width:9px;height:9px;border-radius:50%;flex:none}
+
+/* detail */
+#detail{position:fixed;right:18px;top:64px;z-index:10;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;padding:0;width:310px;max-height:78vh;overflow:auto;display:none;box-shadow:0 6px 24px rgba(20,33,43,.10)}
+#db{padding:14px}
+.dh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.dh b{font-family:var(--mono);font-size:13px}
+.kind{margin-left:auto;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#fff;padding:2px 8px;border-radius:99px}
+.mrow{font-size:12.5px;color:var(--ink);margin:4px 0;line-height:1.4}
+.mrow.mono{font-family:var(--mono);font-size:11.5px;color:var(--mut)}
+.ml{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:12px 0 6px}
+.conn{font-size:11.5px;margin:4px 0;display:flex;align-items:center;gap:6px}
+.rel{font-family:var(--mono);font-size:9.5px;color:#fff;padding:1px 7px;border-radius:99px;white-space:nowrap}
+.flag{display:inline-block;font-family:var(--mono);font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:99px;margin:2px 3px 0 0;background:#F7E5E3;color:var(--stale)}
+
+/* hint + status */
+.hint{position:fixed;left:18px;bottom:14px;z-index:10;font-family:var(--mono);font-size:11px;color:var(--mut);
+  background:rgba(255,255,255,.8);border:1px solid var(--line);border-radius:8px;padding:7px 11px}
+.status{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;padding:22px 26px;max-width:520px;box-shadow:0 8px 30px rgba(20,33,43,.14)}
+.status h3{font-size:15px;margin-bottom:8px}
+.status p{font-size:12.5px;color:var(--mut);line-height:1.5;margin-bottom:8px}
+.status code{font-family:var(--mono);font-size:11.5px;background:#F2F4F3;padding:2px 6px;border-radius:5px;color:var(--fact)}
+.status .drop{border:1.5px dashed var(--line);border-radius:10px;padding:16px;text-align:center;margin-top:10px;font-size:12px;color:var(--mut)}
+.status input[type=file]{margin-top:8px;font-size:12px}
+.err{color:var(--stale)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<svg id="el"></svg>
+
+<div class="hdr">
+  <div>
+    <div class="t">Meridian · <b>PBI Fabric</b> Explorer</div>
+    <div class="sub" id="subttl">complete subgraph · structural + derived edges</div>
+  </div>
+  <div class="pick">
+    <input id="pbiInput" placeholder="PBI-001" value="PBI-001">
+    <button id="goBtn">Show</button>
+    <button class="sec" id="resetBtn">Reset view</button>
+  </div>
+</div>
+
+<div class="legend">
+  <h2>Edge provenance</h2>
+  <div class="filt" data-f="structural"><div class="sw" style="border-top-color:var(--fact)"></div>
+    <div><h3>Structural · fact</h3><p>ADO link, parsed code/automation. Confidence 1.0 — solid.</p></div></div>
+  <div class="filt" data-f="derived"><div class="sw" style="border-top-style:dashed;border-top-color:var(--infer)"></div>
+    <div><h3>Derived · inferred</h3><p>ID-pattern, commit-mining, semantic. Confidence &lt;1 — dashed.</p></div></div>
+  <div class="filt" data-f="stale"><div class="sw" style="border-top-style:dashed;border-top-color:var(--stale)"></div>
+    <div><h3>Stale / low-conf</h3><p>status=stale or confidence&lt;0.8 — dashed red.</p></div></div>
+  <div class="kinds" id="kinds"></div>
+</div>
+
+<div id="detail"><div id="db"></div></div>
+<div class="hint">drag to orbit · scroll to zoom · click a node for its links · hover an edge for the relation</div>
+
+<div class="status" id="status">
+  <h3>Load your Meridian data</h3>
+  <p>This explorer renders the <b>complete subgraph of one PBI</b> from your sandbox — its ACs, tests, automation, code and defects — in 3D, with <span style="color:var(--fact)">solid structural</span> vs <span style="color:var(--infer)">dashed derived</span> edges, exactly like the reference.</p>
+  <p>It needs your real data. Two ways:</p>
+  <p><b>A · Auto-load</b> (best): serve the folder so the page can fetch the files —<br>
+    <code>cd C:\waynautic\meridian-sandbox</code><br>
+    <code>python -m http.server 8000</code><br>
+    then put this file in that folder and open <code>http://localhost:8000/qcf-pbi-3d.html</code>.</p>
+  <p><b>B · Manual</b> — drop your data files here (needs at minimum the relationships file, plus any node files for titles):</p>
+  <div class="drop" id="drop">Drag &amp; drop <code>metadata_relationships.json</code> + node JSONs here<br>or<br>
+    <input type="file" id="fileIn" multiple accept=".json,.csv"></div>
+  <p id="statusMsg" class="sub"></p>
+</div>
+
+<script>
+// ============================================================
+//  MERIDIAN PBI 3D FABRIC EXPLORER
+// ============================================================
+const KC = {story:0x5B52C4, ac:0x2E4356, test:0xC77D18, code:0x12805F, defect:0x6B6A63, api:0xC0392E, endpoint:0x1F6FB2, playwright:0xC77D18, function:0x12805F};
+const KHEX = {story:'#5B52C4', ac:'#2E4356', test:'#C77D18', code:'#12805F', defect:'#6B6A63', api:'#C0392E', endpoint:'#1F6FB2', playwright:'#C77D18', function:'#12805F'};
+
+(function(){ const box=document.getElementById('kinds');
+  [['story','Story/PBI'],['ac','AC'],['test','Test'],['playwright','Automation'],['code','Code'],['defect','Defect']].forEach(([k,l])=>{
+    const d=document.createElement('div'); d.className='kd'; d.innerHTML='<i style="background:'+KHEX[k]+'"></i>'+l; box.appendChild(d); });
+})();
+
+function pick(o, keys){ for(const k of keys){ if(o && o[k]!=null) return o[k]; } return undefined; }
+function edgeFrom(e){ return pick(e,['from','source','s','from_id','src']); }
+function edgeTo(e){ return pick(e,['to','target','t','to_id','dst']); }
+function edgeRel(e){ return pick(e,['rel','type','relationship','kind'])||'related'; }
+function edgeProv(e){ return (pick(e,['provenance','prov','source_system','origin'])||'').toString(); }
+function edgeConf(e){ const c=pick(e,['confidence','conf','c','score']); return c==null?null:Number(c); }
+function edgeStatus(e){ return (pick(e,['status','state'])||'active').toString(); }
+
+function edgeClass(e){
+  const st=edgeStatus(e).toLowerCase(); const conf=edgeConf(e);
+  if(st==='stale'||st==='superseded'||(conf!=null&&conf<0.8)) return 'stale';
+  const p=edgeProv(e).toLowerCase();
+  const structuralProv = ['ado','ado-link','ado_link','git','structural','human','automation-map','automation_map','parsed'];
+  if(structuralProv.some(x=>p.includes(x))) return 'structural';
+  if(conf!=null && conf>=1.0) return 'structural';
+  return 'derived';
+}
+
+function nodeKind(id, explicitType){
+  if(explicitType){ const t=explicitType.toLowerCase();
+    if(t.includes('stor')||t.includes('pbi')) return 'story';
+    if(t==='ac'||t.includes('accept')||t.includes('criter')) return 'ac';
+    if(t.includes('test')&&!t.includes('auto')) return 'test';
+    if(t.includes('play')||t.includes('auto')) return 'playwright';
+    if(t.includes('defect')||t.includes('bug')) return 'defect';
+    if(t.includes('code')||t.includes('service')||t.includes('module')||t.includes('func')) return 'code';
+    if(t.includes('api')||t.includes('endpoint')) return 'api';
+  }
+  const s=(id||'').toString().toUpperCase();
+  if(s.startsWith('PBI')||s.startsWith('US')||s.includes('WORKITEM')) return 'story';
+  if(s.includes('-AC')||s.startsWith('AC')) return 'ac';
+  if(s.startsWith('TC')||s.startsWith('TEST')) return 'test';
+  if(s.startsWith('PW')||s.includes('PLAYWRIGHT')||s.includes('.SPEC')) return 'playwright';
+  if(s.startsWith('DEF')||s.startsWith('BUG')) return 'defect';
+  if(s.startsWith('API')||s.includes('/API/')) return 'api';
+  if(s.startsWith('CODE')||s.includes('SERVICE')||s.includes('/')) return 'code';
+  return 'code';
+}
+
+let RAW = { edges:[], nodesMeta:{} };
+let G = { nodes:[], edges:[], root:null };
+
+const CANDIDATE_PATHS = {
+  edges: ['data/fabric/metadata_relationships.json','fabric/metadata_relationships.json','metadata_relationships.json'],
+  nodeFiles: ['data/ado/pbis.json','data/ado/test_cases.json','data/ado/defects.json',
+              'data/git/code_nodes.json','data/playwright/automation_inventory.json',
+              'ado/pbis.json','ado/test_cases.json','ado/defects.json','git/code_nodes.json','playwright/automation_inventory.json']
+};
+async function tryFetch(paths){ for(const p of paths){ try{ const r=await fetch(p); if(r.ok){ const j=await r.json(); return {path:p,data:j}; } }catch(e){} } return null; }
+
+async function autoLoad(){
+  const em = document.getElementById('statusMsg'); em.textContent = 'Looking for data files…';
+  const eres = await tryFetch(CANDIDATE_PATHS.edges);
+  if(!eres){ em.innerHTML='<span class="err">Could not auto-fetch. Use the file picker above, or serve the folder (Option A).</span>'; return false; }
+  ingestEdges(eres.data);
+  for(const p of CANDIDATE_PATHS.nodeFiles){ const r=await tryFetch([p]); if(r) ingestNodes(r.data); }
+  em.textContent = 'Loaded '+RAW.edges.length+' edges from '+eres.path;
+  return true;
+}
+
+function ingestEdges(arr){ if(!Array.isArray(arr)){ arr = arr.edges||arr.relationships||arr.data||[]; }
+  RAW.edges = arr.map(e=>({ from:edgeFrom(e), to:edgeTo(e), rel:edgeRel(e), prov:edgeProv(e),
+                            conf:edgeConf(e), status:edgeStatus(e), cls:edgeClass(e), raw:e }))
+                 .filter(e=>e.from&&e.to);
+}
+function ingestNodes(arr){ if(!Array.isArray(arr)){ arr = arr.items||arr.data||Object.values(arr); }
+  if(!Array.isArray(arr)) return;
+  arr.forEach(o=>{ const id=pick(o,['id','ID','key','pbi_id','tc_id']); if(!id) return;
+    RAW.nodesMeta[id] = Object.assign(RAW.nodesMeta[id]||{}, {
+      title: pick(o,['title','name','objective','Title']),
+      type:  pick(o,['type','entity_type','work_item_type','test_type']),
+      flags: pick(o,['quality_flags','flags']),
+      health:pick(o,['health']),
+      meta:  o }); });
+}
+
+function buildSubgraph(rootId){
+  const adj = {};
+  RAW.edges.forEach(e=>{ (adj[e.from]=adj[e.from]||[]).push(e); (adj[e.to]=adj[e.to]||[]).push(e); });
+  if(!adj[rootId]){
+    const hit = Object.keys(adj).find(k=>k.toUpperCase()===rootId.toUpperCase()
+                || k.toUpperCase().endsWith(':'+rootId.toUpperCase()) || k.toUpperCase().includes(rootId.toUpperCase()));
+    if(hit) rootId = hit;
+  }
+  const seen = new Set([rootId]); const q=[rootId]; const usedEdges=new Set(); const edges=[];
+  while(q.length){ const cur=q.shift(); const curKind=nodeKind(cur,(RAW.nodesMeta[cur]||{}).type);
+    (adj[cur]||[]).forEach(e=>{ const other = e.from===cur ? e.to : e.from;
+      const otherKind=nodeKind(other,(RAW.nodesMeta[other]||{}).type);
+      // stop rule: don't expand OUT of a code node into other non-code nodes (avoids dragging in the whole graph via shared services)
+      if(curKind==='code' && other!==rootId && otherKind!=='code' && !seen.has(other)) { /* record edge but don't traverse */ 
+        const ek0=e.from+'|'+e.to+'|'+e.rel; if(!usedEdges.has(ek0)){usedEdges.add(ek0);edges.push(e);} return; }
+      const ek=e.from+'|'+e.to+'|'+e.rel; if(!usedEdges.has(ek)){ usedEdges.add(ek); edges.push(e); }
+      if(!seen.has(other)){ seen.add(other); q.push(other); } });
+  }
+  const nodes = [...seen].map(id=>{ const m=RAW.nodesMeta[id]||{};
+    return { id, kind:nodeKind(id,m.type), meta:{ title:m.title, flags:m.flags, health:m.health } }; });
+  const eList = edges.filter(e=>seen.has(e.from)&&seen.has(e.to))
+                     .map(e=>({ s:e.from, t:e.to, rel:e.rel, prov:e.prov, c:e.conf, cls:e.cls, status:e.status }));
+  return { nodes, edges:eList, root:rootId };
+}
+
+let scene,camera,renderer,meshes=[],eObjs=[],nm={},raf=null;
+let rot={x:0.35,y:0},drag=false,px,py,dist=200,auto=true,moved=false,ray,hoverEdge=null;
+const show={structural:true,derived:true,stale:true};
+
+function initScene(){
+  if(renderer) return;
+  scene=new THREE.Scene(); scene.background=new THREE.Color(0xF2F4F3);
+  camera=new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 4000);
+  renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
+  renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  scene.add(new THREE.AmbientLight(0xffffff,0.9));
+  const dl=new THREE.DirectionalLight(0xffffff,0.5); dl.position.set(80,120,100); scene.add(dl);
+  ray=new THREE.Raycaster(); wireInteraction(); animate();
+}
+
+function layout(){
+  const N=G.nodes; if(!N.length) return; nm={};
+  N.forEach((n,i)=>{ const phi=Math.acos(-1+(2*i)/N.length); const th=Math.sqrt(N.length*Math.PI)*phi; const R=55;
+    n.pos=new THREE.Vector3(R*Math.cos(th)*Math.sin(phi),R*Math.sin(th)*Math.sin(phi),R*Math.cos(phi));
+    n.vel=new THREE.Vector3(); nm[n.id]=n; });
+  for(let it=0;it<340;it++){
+    N.forEach(a=>{ N.forEach(b=>{ if(a===b)return; const d=new THREE.Vector3().subVectors(a.pos,b.pos);
+        let L=d.length()||0.1; if(L<0.1)L=0.1; d.multiplyScalar(Math.min(34/(L*L),2)); a.vel.add(d); });
+      a.vel.add(new THREE.Vector3().copy(a.pos).multiplyScalar(-0.02)); });
+    G.edges.forEach(e=>{ const a=nm[e.s],b=nm[e.t]; if(!a||!b)return; const d=new THREE.Vector3().subVectors(b.pos,a.pos);
+      const L=d.length(); const rest=e.cls==='structural'?24:34; d.multiplyScalar((L-rest)*0.02); a.vel.add(d); b.vel.sub(d); });
+    N.forEach(n=>{ if(n.vel.length()>8)n.vel.setLength(8); n.pos.add(n.vel.clone().multiplyScalar(0.5)); n.vel.multiplyScalar(0.55); });
+  }
+  const ctr=new THREE.Vector3(); N.forEach(n=>ctr.add(n.pos)); ctr.multiplyScalar(1/N.length); N.forEach(n=>n.pos.sub(ctr));
+  let mR=0; N.forEach(n=>mR=Math.max(mR,n.pos.length())); const SC=62/(mR||1); N.forEach(n=>n.pos.multiplyScalar(SC));
+}
+
+function rebuild(){
+  meshes.forEach(m=>scene.remove(m)); eObjs.forEach(o=>scene.remove(o));
+  scene.children.filter(c=>c.isSprite).forEach(s=>scene.remove(s));
+  meshes=[]; eObjs=[]; layout();
+  G.nodes.forEach(n=>{
+    const sz = n.kind==='story'?4.6 : n.kind==='ac'?2.4 : n.kind==='test'?3.0 : n.kind==='playwright'?2.8 : n.kind==='defect'?2.6 : n.kind==='code'?3.0 : 2.6;
+    n.size=sz; const isRoot = n.id===G.root;
+    const mat=new THREE.MeshStandardMaterial({color:KC[n.kind]||0x888888,roughness:0.45,
+              emissive: isRoot?0x5B52C4:0x000000, emissiveIntensity: isRoot?0.4:0});
+    const m=new THREE.Mesh(new THREE.SphereGeometry(isRoot?sz*1.4:sz,24,24),mat);
+    m.position.copy(n.pos); m.userData=n; scene.add(m); meshes.push(m);
+    const lbl = n.meta&&n.meta.title ? (n.id+'  '+String(n.meta.title).slice(0,20)) : n.id;
+    const cv=document.createElement('canvas'); cv.width=380; cv.height=48; const cx=cv.getContext('2d');
+    cx.font='bold 24px monospace'; cx.fillStyle=isRoot?'#5B52C4':'#14212B'; cx.textAlign='center';
+    cx.fillText(String(lbl).slice(0,32),190,32);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));
+    sp.position.copy(n.pos); sp.position.y+=sz+3; sp.scale.set(n.id.length>10?32:22,4.2,1); scene.add(sp); n.sprite=sp;
+  });
+  G.edges.forEach(e=>{ const a=nm[e.s],b=nm[e.t]; if(!a||!b)return;
+    const col = e.cls==='stale'?0xB4322A : e.cls==='structural'?0x0F6E56 : 0xB07A1E;
+    const g=new THREE.BufferGeometry().setFromPoints([a.pos,b.pos]); let line;
+    if(e.cls==='structural'){ line=new THREE.Line(g,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0.85})); }
+    else { line=new THREE.Line(g,new THREE.LineDashedMaterial({color:col,dashSize:2,gapSize:1.6,transparent:true,opacity:0.7})); line.computeLineDistances(); }
+    line.userData={e,cls:e.cls,A:a,B:b}; scene.add(line); eObjs.push(line); e._A=a; e._B=b;
+  });
+  applyFilters();
+  document.getElementById('subttl').textContent = G.root+' · '+G.nodes.length+' nodes · '+G.edges.length+' edges  (drag to orbit)';
+}
+
+function applyFilters(){ eObjs.forEach(o=>{ o.visible=!!show[o.userData.cls]; }); }
+
+function wireInteraction(){
+  const cvs=renderer.domElement;
+  document.querySelectorAll('.filt').forEach(f=>f.onclick=()=>{ const k=f.dataset.f; show[k]=!show[k]; f.classList.toggle('off',!show[k]); applyFilters(); });
+  cvs.addEventListener('pointerdown',e=>{drag=true;auto=false;moved=false;px=e.clientX;py=e.clientY;});
+  addEventListener('pointerup',e=>{ drag=false; if(!moved){ const mx=(e.clientX/innerWidth)*2-1,my=-(e.clientY/innerHeight)*2+1;
+    ray.setFromCamera({x:mx,y:my},camera); const h=ray.intersectObjects(meshes)[0];
+    if(h)showDetail(h.object.userData); else document.getElementById('detail').style.display='none'; }});
+  addEventListener('pointermove',e=>{ if(drag){moved=true;rot.y+=(e.clientX-px)*0.006;rot.x+=(e.clientY-py)*0.006;
+      rot.x=Math.max(-1.4,Math.min(1.4,rot.x));px=e.clientX;py=e.clientY;}
+    else{ const mx=(e.clientX/innerWidth)*2-1,my=-(e.clientY/innerHeight)*2+1; ray.setFromCamera({x:mx,y:my},camera);
+      ray.params.Line.threshold=2; const vis=eObjs.filter(o=>o.visible); const h=ray.intersectObjects(vis)[0];
+      hoverEdge=h?h.object.userData.e:null; } });
+  cvs.addEventListener('wheel',e=>{dist=Math.max(70,Math.min(640,dist+e.deltaY*0.09));e.preventDefault();},{passive:false});
+  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+}
+
+function showDetail(n){ const d=document.getElementById('detail'),body=document.getElementById('db');
+  const outs=G.edges.filter(e=>e.s===n.id), ins=G.edges.filter(e=>e.t===n.id);
+  let h='<div class="dh"><b>'+n.id+'</b><span class="kind" style="background:'+(KHEX[n.kind]||'#888')+'">'+n.kind+'</span></div>';
+  const m=n.meta||{};
+  if(m.title) h+='<div class="mrow">'+m.title+'</div>';
+  if(m.health) h+='<div class="mrow"><b>health:</b> '+m.health+'</div>';
+  if(m.flags && [].concat(m.flags).length){ h+='<div class="mrow">'+[].concat(m.flags).map(f=>'<span class="flag">'+f+'</span>').join('')+'</div>'; }
+  const conns=[...outs.map(e=>['→',e]),...ins.map(e=>['←',e])];
+  if(conns.length){ h+='<div class="ml">Links ('+conns.length+')</div>';
+    conns.slice(0,40).forEach(([dir,e])=>{ const other=dir==='→'?e.t:e.s;
+      const col = e.cls==='stale'?'#B4322A':e.cls==='structural'?'#0F6E56':'#B07A1E';
+      const tail = e.cls==='structural' ? '' : ' <span style="color:'+col+'">('+(e.c!=null?e.c:e.cls)+')</span>';
+      h+='<div class="conn"><span class="rel" style="background:'+col+'">'+e.rel+'</span>'+dir+' '+other+tail+'</div>'; }); }
+  body.innerHTML=h; d.style.display='block';
+}
+
+const svg=document.getElementById('el');
+function proj(v){ const p=v.clone().project(camera); return {x:(p.x*.5+.5)*innerWidth,y:(-p.y*.5+.5)*innerHeight,vis:p.z<1}; }
+function edgeLabel(){ svg.innerHTML=''; if(!hoverEdge)return; const A=hoverEdge._A,B=hoverEdge._B; if(!A||!B)return;
+  const mid=new THREE.Vector3().addVectors(A.pos,B.pos).multiplyScalar(0.5); const p=proj(mid); if(!p.vis)return;
+  const col = hoverEdge.cls==='stale'?'#B4322A':hoverEdge.cls==='structural'?'#0F6E56':'#B07A1E';
+  const txt=hoverEdge.rel+(hoverEdge.cls==='structural'?' · fact':' · '+(hoverEdge.c!=null?hoverEdge.c:hoverEdge.cls)); const w=txt.length*7+16;
+  svg.innerHTML='<rect x="'+(p.x-w/2)+'" y="'+(p.y-11)+'" width="'+w+'" height="22" rx="6" fill="#fff" stroke="'+col+'"/>'+
+    '<text x="'+p.x+'" y="'+(p.y+4)+'" text-anchor="middle" font-family="monospace" font-size="12" fill="'+col+'">'+txt+'</text>';
+}
+
+function animate(){ raf=requestAnimationFrame(animate);
+  if(auto) rot.y+=0.0016;
+  const cx=Math.sin(rot.y)*Math.cos(rot.x)*dist, cy=Math.sin(rot.x)*dist, cz=Math.cos(rot.y)*Math.cos(rot.x)*dist;
+  camera.position.set(cx,cy,cz); camera.lookAt(0,0,0);
+  edgeLabel(); renderer.render(scene,camera);
+}
+
+function render(pbi){
+  const sg = buildSubgraph(pbi);
+  if(!sg.nodes.length || sg.nodes.length===1){
+    document.getElementById('statusMsg').innerHTML='<span class="err">No subgraph found for "'+pbi+'". Check the ID exists in the relationships file.</span>';
+    document.getElementById('status').style.display='block'; return;
+  }
+  G = sg; document.getElementById('status').style.display='none';
+  initScene(); rebuild();
+}
+document.getElementById('goBtn').onclick=()=>render(document.getElementById('pbiInput').value.trim());
+document.getElementById('pbiInput').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('goBtn').click(); });
+document.getElementById('resetBtn').onclick=()=>{ rot={x:0.35,y:0}; dist=200; auto=true; };
+
+function looksLikeEdges(j){ let a=Array.isArray(j)?j:(j.edges||j.relationships||j.data); if(!Array.isArray(a)||!a.length) return false;
+  const s=a[0]; return !!(edgeFrom(s)&&edgeTo(s)); }
+function handleFiles(files){ let n=0; const jobs=[...files].map(f=>f.text().then(txt=>{ try{ const j=JSON.parse(txt);
+    const fn=f.name.toLowerCase();
+    // detect by CONTENT first (robust), fall back to filename
+    if(looksLikeEdges(j) || fn.includes('relationship')||fn.includes('fabric')||fn.includes('edge')) ingestEdges(j);
+    else ingestNodes(j);
+    n++; }catch(e){ console.warn('parse fail',f.name,e); } }));
+  Promise.all(jobs).then(()=>{ document.getElementById('statusMsg').textContent='Loaded '+n+' file(s), '+RAW.edges.length+' edges. Enter a PBI and click Show.';
+    if(RAW.edges.length) render(document.getElementById('pbiInput').value.trim()); });
+}
+document.getElementById('fileIn').addEventListener('change',e=>handleFiles(e.target.files));
+const drop=document.getElementById('drop');
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.style.borderColor='#0F6E56';}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.style.borderColor='';}));
+drop.addEventListener('drop',e=>handleFiles(e.dataTransfer.files));
+
+autoLoad().then(ok=>{ if(ok) render(document.getElementById('pbiInput').value.trim()); });
+</script>
+</body>
+</html>

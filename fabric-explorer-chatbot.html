@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meridian · Fabric Explorer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --bg:#F2F4F3; --ink:#14212B; --mut:#5B6B78; --line:#DCE2E6; --panel:#FFFFFF;
+  --fact:#0F6E56; --infer:#B07A1E; --stale:#B4322A;
+  --story:#5B52C4; --ac:#2E4356; --test:#C77D18; --code:#12805F; --defect:#6B6A63; --wf:#8A5A00; --api:#C0392E;
+  --mono:'JetBrains Mono',ui-monospace,'SF Mono',Consolas,monospace; --sans:'Inter',system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+#stage{position:fixed;inset:0;top:52px}
+#c{position:absolute;inset:0;display:none}
+#svg2d{position:absolute;inset:0;width:100%;height:100%;display:block}
+#el{position:fixed;inset:0;top:52px;pointer-events:none;width:100%;height:calc(100% - 52px)}
+
+/* top bar */
+.bar{position:fixed;top:0;left:0;right:0;height:52px;z-index:20;display:flex;align-items:center;gap:14px;
+  padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.bar .brand{font-weight:700;font-size:14px;white-space:nowrap}.bar .brand b{color:var(--fact)}
+.tabs{display:flex;gap:3px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:3px}
+.tab{font-size:12px;font-weight:600;color:var(--mut);padding:6px 12px;border-radius:7px;cursor:pointer;user-select:none;border:none;background:none;font-family:var(--sans)}
+.tab.on{background:var(--fact);color:#fff}
+.pick{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pick input{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:110px}
+.pick button{font-family:var(--mono);font-size:12px;font-weight:600;border:1px solid var(--fact);background:var(--fact);color:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+.pick button.sec{background:#fff;color:var(--ink);border-color:var(--line)}
+
+/* left control rail */
+.rail{position:fixed;left:14px;top:64px;z-index:15;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;padding:12px;width:224px;box-shadow:0 6px 24px rgba(20,33,43,.08);max-height:calc(100vh - 90px);overflow:auto}
+.rail h2{font-size:10.5px;font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:4px 0 8px}
+.rail .grp{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.rail .grp:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+.depthrow{display:flex;align-items:center;gap:8px}
+.depthrow input{flex:1}
+.depthval{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--fact);width:14px;text-align:center}
+.chk{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:7px;cursor:pointer;user-select:none;font-size:12.5px}
+.chk:hover{background:#F5F7F6}
+.chk i{width:11px;height:11px;border-radius:3px;flex:none}
+.chk.off{opacity:.4}
+.chk .cnt{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--mut)}
+.filt{display:flex;gap:9px;align-items:flex-start;padding:6px;border-radius:7px;cursor:pointer;user-select:none}
+.filt:hover{background:#F5F7F6}.filt.off{opacity:.38}
+.filt .sw{width:22px;height:0;border-top:3px solid;margin-top:6px;flex:none}
+.filt h3{font-size:12px;font-weight:600}.filt p{font-size:10.5px;color:var(--mut);line-height:1.3}
+
+/* detail panel */
+#detail{position:fixed;right:14px;top:64px;z-index:15;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;width:300px;max-height:calc(100vh - 90px);overflow:auto;display:none;box-shadow:0 6px 24px rgba(20,33,43,.10)}
+#db{padding:14px}
+.dh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.dh b{font-family:var(--mono);font-size:13px}
+.kind{margin-left:auto;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:#fff;padding:2px 8px;border-radius:99px}
+.mrow{font-size:12.5px;margin:4px 0;line-height:1.4}.mrow.mono{font-family:var(--mono);font-size:11px;color:var(--mut)}
+.ml{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:12px 0 6px}
+.conn{font-size:11.5px;margin:4px 0;display:flex;align-items:center;gap:6px}
+.rel{font-family:var(--mono);font-size:9.5px;color:#fff;padding:1px 7px;border-radius:99px;white-space:nowrap}
+.flag{display:inline-block;font-family:var(--mono);font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:99px;margin:2px 3px 0 0;background:#F7E5E3;color:var(--stale)}
+
+.hint{position:fixed;left:14px;bottom:12px;z-index:15;font-family:var(--mono);font-size:10.5px;color:var(--mut);
+  background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.status{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;padding:22px 26px;max-width:540px;box-shadow:0 8px 30px rgba(20,33,43,.14)}
+.status h3{font-size:15px;margin-bottom:8px}.status p{font-size:12.5px;color:var(--mut);line-height:1.5;margin-bottom:8px}
+.status code{font-family:var(--mono);font-size:11px;background:#F2F4F3;padding:2px 6px;border-radius:5px;color:var(--fact)}
+.status .drop{border:1.5px dashed var(--line);border-radius:10px;padding:16px;text-align:center;margin-top:10px;font-size:12px;color:var(--mut)}
+.err{color:var(--stale)}
+.banner{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:16;background:#FBF0DA;border:1px solid #E4C97D;
+  color:#7a5a12;font-size:12px;padding:8px 14px;border-radius:9px;display:none;max-width:600px;text-align:center}
+/* svg node/edge classes */
+.lanebg-a{fill:#FAFBFA}.lanebg-b{fill:#F5F7F6}
+.lane{font-family:var(--mono);font-size:10px;fill:var(--mut);letter-spacing:.1em;text-transform:uppercase}
+.nlabel{font-size:11px;fill:#fff;font-weight:600;pointer-events:none}
+.nsub{font-size:8.5px;font-family:var(--mono);fill:#ffffffcc;pointer-events:none}
+.elabel{font-size:8px;fill:var(--mut);font-family:var(--mono);pointer-events:none}
+.nbox{cursor:pointer}
+.nbox.dim{opacity:.22}.eline.dim{opacity:.10}
+.nbox.hit{}
+.nbox.hit rect{stroke:#111;stroke-width:3}
+
+/* chat dock */
+.chatToggle{position:fixed;right:18px;bottom:18px;z-index:25;width:52px;height:52px;border-radius:50%;
+  background:var(--fact);color:#fff;border:none;cursor:pointer;box-shadow:0 6px 20px rgba(15,110,86,.4);font-size:22px}
+.chat{position:fixed;right:18px;bottom:18px;z-index:26;width:380px;max-width:calc(100vw - 36px);height:560px;max-height:calc(100vh - 90px);
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(20,33,43,.18);display:none;flex-direction:column;overflow:hidden}
+.chat.open{display:flex}
+.chat .ch{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.chat .ch b{font-size:13px}.chat .ch .tag{font-family:var(--mono);font-size:9.5px;color:var(--mut);background:var(--bg);padding:2px 7px;border-radius:99px}
+.chat .ch .x{margin-left:auto;border:none;background:none;font-size:18px;color:var(--mut);cursor:pointer}
+.chat .body{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:92%;font-size:12.5px;line-height:1.5;padding:9px 11px;border-radius:11px}
+.msg.u{align-self:flex-end;background:var(--fact);color:#fff;border-bottom-right-radius:3px}
+.msg.a{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:3px}
+.msg.a b{color:var(--ink)}
+.msg .ids{font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:6px;line-height:1.7;word-break:break-all}
+.msg .idchip{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin:2px 3px 0 0;cursor:pointer}
+.msg .idchip:hover{border-color:var(--fact);color:var(--fact)}
+.msg .hl{margin-top:8px;font-family:var(--mono);font-size:11px;font-weight:600;color:#fff;background:var(--story);border:none;border-radius:7px;padding:5px 10px;cursor:pointer}
+.msg .num{font-size:22px;font-weight:700;color:var(--fact);font-family:var(--mono)}
+.chips{padding:8px 12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:5px;max-height:118px;overflow:auto}
+.qchip{font-size:11px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 9px;cursor:pointer;color:var(--ink)}
+.qchip:hover{border-color:var(--fact);color:var(--fact)}
+.chat .inrow{display:flex;gap:7px;padding:10px 12px;border-top:1px solid var(--line)}
+.chat .inrow input{flex:1;font-size:12.5px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-family:var(--sans)}
+.chat .inrow button{border:none;background:var(--fact);color:#fff;border-radius:9px;padding:8px 13px;font-weight:600;cursor:pointer;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="brand">Meridian · <b>Fabric</b> Explorer</div>
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-v="trace">Traceability</button>
+    <button class="tab" data-v="wfA">Workflow · groups</button>
+    <button class="tab" data-v="wfB">Workflow · sequence</button>
+    <button class="tab" data-v="three">3D</button>
+  </div>
+  <div class="pick">
+    <input id="pbiInput" placeholder="PBI-001" value="PBI-001">
+    <button id="goBtn">Show</button>
+    <button class="sec" id="fitBtn">Fit</button>
+  </div>
+</div>
+
+<div class="banner" id="banner"></div>
+
+<div class="rail" id="rail">
+  <div class="grp">
+    <h2>Depth (hops from PBI)</h2>
+    <div class="depthrow"><input type="range" id="depth" min="1" max="5" value="4"><span class="depthval" id="depthval">4</span></div>
+  </div>
+  <div class="grp">
+    <h2>Node types</h2>
+    <div id="kindFilters"></div>
+  </div>
+  <div class="grp">
+    <h2>Edge provenance</h2>
+    <div class="filt" data-f="structural"><div class="sw" style="border-top-color:var(--fact)"></div>
+      <div><h3>Structural · fact</h3><p>recorded / parsed · conf 1.0</p></div></div>
+    <div class="filt" data-f="derived"><div class="sw" style="border-top-style:dashed;border-top-color:var(--infer)"></div>
+      <div><h3>Derived · inferred</h3><p>id-pattern, commit-mining · &lt;1</p></div></div>
+    <div class="filt" data-f="stale"><div class="sw" style="border-top-style:dashed;border-top-color:var(--stale)"></div>
+      <div><h3>Stale / low-conf</h3><p>status=stale or conf&lt;0.8</p></div></div>
+  </div>
+</div>
+
+<div id="stage">
+  <svg id="svg2d"></svg>
+  <canvas id="c"></canvas>
+</div>
+<svg id="el"></svg>
+<div id="detail"><div id="db"></div></div>
+<div class="hint" id="hint">2D: scroll lanes · click a node for links · drag to pan</div>
+
+<button class="chatToggle" id="chatToggle" title="Ask the fabric">✦</button>
+<div class="chat" id="chat">
+  <div class="ch"><b>Ask the fabric</b><span class="tag">deterministic · no LLM</span><button class="x" id="chatX">×</button></div>
+  <div class="body" id="chatBody"></div>
+  <div class="chips" id="chatChips"></div>
+  <div class="inrow"><input id="chatIn" placeholder="Ask, or click a query above… (e.g. 'no coverage')"><button id="chatSend">Ask</button></div>
+</div>
+
+<div class="status" id="status">
+  <h3>Load your Meridian data</h3>
+  <p>Renders <b>one PBI's subgraph</b> as a readable 2D layered graph (default), with a 3D toggle, a depth slider, node-type filters, and two workflow views. <span style="color:var(--fact)">Solid</span> = structural, <span style="color:var(--infer)">dashed</span> = derived.</p>
+  <p><b>A · Auto-load</b>: <code>cd C:\waynautic\meridian-sandbox</code> then <code>python -m http.server 8000</code>, put this file there, open <code>http://localhost:8000/fabric-explorer.html</code>.</p>
+  <p><b>B · Manual</b>: drop your data files here.</p>
+  <div class="drop" id="drop">Drag &amp; drop <code>metadata_relationships.json</code> + node JSONs<br><input type="file" id="fileIn" multiple accept=".json,.csv"></div>
+  <p id="statusMsg" class="mrow mono"></p>
+</div>
+
+<script>
+// ============================================================ constants
+const KC={story:0x5B52C4,ac:0x2E4356,test:0xC77D18,code:0x12805F,defect:0x6B6A63,playwright:0xC77D18,api:0xC0392E,wf:0x8A5A00};
+const KHEX={story:'#5B52C4',ac:'#2E4356',test:'#C77D18',code:'#12805F',defect:'#6B6A63',playwright:'#C77D18',api:'#C0392E',wf:'#8A5A00'};
+const KLABEL={story:'PBI / Story',ac:'Acceptance Criteria',test:'Test Cases',playwright:'Automation',code:'Code / Service',defect:'Defects'};
+const LANE_ORDER=['story','ac','test','playwright','code','defect'];
+const NS='http://www.w3.org/2000/svg';
+
+// ============================================================ schema adapter
+function pick(o,ks){for(const k of ks){if(o&&o[k]!=null)return o[k];}return undefined;}
+const eF=e=>pick(e,['from','source','s','from_id','src']);
+const eT=e=>pick(e,['to','target','t','to_id','dst']);
+const eR=e=>pick(e,['rel','type','relationship','kind'])||'related';
+const eP=e=>(pick(e,['provenance','prov','source_system','origin'])||'').toString();
+const eC=e=>{const c=pick(e,['confidence','conf','c','score']);return c==null?null:Number(c);};
+const eS=e=>(pick(e,['status','state'])||'active').toString();
+function edgeClass(e){const st=eS(e).toLowerCase(),cf=eC(e);
+  if(st==='stale'||st==='superseded'||(cf!=null&&cf<0.8))return 'stale';
+  const p=eP(e).toLowerCase();
+  if(['ado','git','structural','human','automation-map','automation_map','parsed','ado-link','ado_link'].some(x=>p.includes(x)))return 'structural';
+  if(cf!=null&&cf>=1.0)return 'structural'; return 'derived';}
+function nodeKind(id,t){
+  // ID PREFIX FIRST. A TC-* is a test regardless of its test_type: test_type is a
+  // SUBTYPE (Functional/Boundary/Workflow/API), not the node kind. Classifying on
+  // type first made 'Functional' match .includes('func') and render 121 of 270
+  // test cases as CODE, and 'Workflow' render them as wf.
+  const s=(''+id).toUpperCase();
+  // 'code:' is unambiguous and MUST be tested before the workflow check: 8 code
+  // nodes live under src/**/workflow/** and would otherwise match .includes('WORKFLOW').
+  if((''+id).startsWith('code:'))return 'code';
+  if(s.startsWith('WF-')||s.startsWith('WF_'))return 'wf';
+  if(s.includes('-AC')||s.includes(':AC')||/^AC[-_:]?[0-9]/.test(s))return 'ac';   // AC before PBI (PBI-001-AC1)
+  if(s.startsWith('PBI')||s.startsWith('US')||s.includes('WORKITEM'))return 'story';
+  if(s.startsWith('TC')||s.startsWith('TEST'))return 'test';
+  if(s.startsWith('PW')||s.includes('.SPEC'))return 'playwright';
+  if(s.startsWith('DEF')||s.startsWith('BUG'))return 'defect';
+  if(/^(GET|POST|PUT|DELETE|PATCH)\s+\//.test(''+id))return 'api';
+  if((''+id).startsWith('/'))return 'api';                       // route surface
+  // Only now fall back to a declared type, for ids with no recognised prefix.
+  if(t){t=(''+t).toLowerCase();
+    if(t.includes('stor')||t.includes('pbi'))return 'story';
+    if(t==='ac'||t.includes('criter')||t.includes('accept'))return 'ac';
+    if(t.includes('test'))return 'test';
+    if(t.includes('play')||t.includes('auto'))return 'playwright';
+    if(t.includes('defect')||t.includes('bug'))return 'defect';
+    if(t.includes('workflow')||t.includes('process'))return 'wf';
+    if(t.includes('code')||t.includes('service')||t.includes('module'))return 'code'; }
+  if(s.startsWith('CODE')||s.includes('SERVICE')||s.includes('/'))return 'code';
+  return 'code';}
+
+// ============================================================ state
+let RAW={edges:[],meta:{},workflows:{}};   // workflows[wfId]=Set(pbiIds); meta[id]={title,type,flags,health,workflow}
+let FULL={adj:{}};                          // adjacency over all edges
+let CUR={root:null,nodes:[],edges:[]};      // current subgraph
+const showEdge={structural:true,derived:true,stale:true};
+const showKind={story:true,ac:true,test:true,playwright:true,code:true,defect:true};
+let depth=4, view='trace';
+
+// ============================================================ loading
+const PATHS={edges:['data/fabric/metadata_relationships.json','fabric/metadata_relationships.json','metadata_relationships.json'],
+ nodes:['data/ado/pbis.json','data/ado/test_cases.json','data/ado/defects.json','data/git/code_nodes.json','data/playwright/automation_inventory.json',
+        'ado/pbis.json','ado/test_cases.json','ado/defects.json','git/code_nodes.json','playwright/automation_inventory.json'],
+ wf:['data/scenarios/workflows.json','data/fabric/workflows.json','workflows.json']};
+async function tryFetch(ps){for(const p of ps){try{const r=await fetch(p);if(r.ok)return{path:p,data:await r.json()};}catch(e){}}return null;}
+async function autoLoad(){const em=document.getElementById('statusMsg');em.textContent='Looking for data…';
+  const er=await tryFetch(PATHS.edges); if(!er){em.innerHTML='<span class="err">Auto-fetch failed. Use the picker, or serve the folder.</span>';return false;}
+  ingestEdges(er.data);
+  for(const p of PATHS.nodes){const r=await tryFetch([p]);if(r)ingestNodes(r.data);}
+  const wf=await tryFetch(PATHS.wf); if(wf)ingestWorkflows(wf.data);
+  buildAdjacency(); detectWorkflows();
+  em.textContent='Loaded '+RAW.edges.length+' edges from '+er.path; return true;}
+
+function ingestEdges(arr){if(!Array.isArray(arr))arr=arr.edges||arr.relationships||arr.data||[];
+  RAW.edges=arr.map(e=>({from:eF(e),to:eT(e),rel:eR(e),prov:eP(e),conf:eC(e),status:eS(e),cls:edgeClass(e)})).filter(e=>e.from&&e.to);}
+function ingestNodes(arr){if(!Array.isArray(arr))arr=arr.items||arr.data||Object.values(arr); if(!Array.isArray(arr))return;
+  arr.forEach(o=>{const id=pick(o,['id','ID','key','pbi_id','tc_id']);if(!id)return;
+    RAW.meta[id]=Object.assign(RAW.meta[id]||{},{title:pick(o,['title','name','objective','Title']),
+      type:pick(o,['type','entity_type','work_item_type','test_type']),flags:pick(o,['quality_flags','flags']),
+      health:pick(o,['health']),workflow:pick(o,['workflow','process','module','epic']),meta:o});});}
+function ingestWorkflows(data){ // explicit workflow file: {WF-X:{title,steps:[{name,covers:[ids]}], pbis:[ids]}}
+  if(Array.isArray(data)) data.forEach(w=>{const id=pick(w,['id','name']); if(id)RAW.workflows[id]={def:w};});
+  else for(const k in data) RAW.workflows[k]={def:data[k]};}
+
+function looksLikeEdges(j){let a=Array.isArray(j)?j:(j.edges||j.relationships||j.data);return Array.isArray(a)&&a.length&&!!(eF(a[0])&&eT(a[0]));}
+
+function buildAdjacency(){FULL.adj={};RAW.edges.forEach(e=>{(FULL.adj[e.from]=FULL.adj[e.from]||[]).push(e);(FULL.adj[e.to]=FULL.adj[e.to]||[]).push(e);});}
+
+// derive workflow→PBI grouping from: explicit file, wf edges, or meta.workflow field
+let WF_SOURCE='none';
+function detectWorkflows(){ RAW.wfGroups={};
+  // 1 explicit workflow file with pbis
+  let any=false;
+  for(const k in RAW.workflows){const d=RAW.workflows[k].def||{};const pbis=pick(d,['pbis','stories','members'])||[];
+    if(pbis.length){RAW.wfGroups[k]=new Set(pbis);any=true;}}
+  if(any){WF_SOURCE='file';return;}
+  // 2 workflow-kind nodes with edges to PBIs
+  RAW.edges.forEach(e=>{ if(nodeKind(e.from,(RAW.meta[e.from]||{}).type)==='wf'){(RAW.wfGroups[e.from]=RAW.wfGroups[e.from]||new Set()).add(e.to);any=true;}
+    if(nodeKind(e.to,(RAW.meta[e.to]||{}).type)==='wf'){(RAW.wfGroups[e.to]=RAW.wfGroups[e.to]||new Set()).add(e.from);any=true;}});
+  if(any){WF_SOURCE='edges';return;}
+  // 3 meta.workflow field on PBIs
+  for(const id in RAW.meta){const w=RAW.meta[id].workflow; if(w && nodeKind(id,RAW.meta[id].type)==='story'){(RAW.wfGroups[w]=RAW.wfGroups[w]||new Set()).add(id);any=true;}}
+  WF_SOURCE=any?'field':'none';}
+
+// ============================================================ subgraph (depth-limited BFS, code stop-rule)
+function resolveId(root){ if(FULL.adj[root])return root;
+  const hit=Object.keys(FULL.adj).find(k=>k.toUpperCase()===root.toUpperCase()||k.toUpperCase().endsWith(':'+root.toUpperCase())||k.toUpperCase().includes(root.toUpperCase()));
+  return hit||root;}
+function buildSubgraph(root,maxDepth){ root=resolveId(root);
+  const seen=new Map([[root,0]]),q=[root],used=new Set(),edges=[];
+  while(q.length){const cur=q.shift();const d=seen.get(cur);const ck=nodeKind(cur,(RAW.meta[cur]||{}).type);
+    if(d>=maxDepth)continue;
+    (FULL.adj[cur]||[]).forEach(e=>{const other=e.from===cur?e.to:e.from;const ok=nodeKind(other,(RAW.meta[other]||{}).type);
+      const rec=()=>{const k=e.from+'|'+e.to+'|'+e.rel;if(!used.has(k)){used.add(k);edges.push(e);}};
+      // code stop-rule: don't expand OUT of code into non-code (prevents shared-service explosion) but record the edge
+      if(ck==='code'&&other!==root&&ok!=='code'&&!seen.has(other)){rec();return;}
+      rec(); if(!seen.has(other)){seen.set(other,d+1);q.push(other);}});}
+  const nodes=[...seen.keys()].map(id=>{const m=RAW.meta[id]||{};return{id,kind:nodeKind(id,m.type),depth:seen.get(id),
+    meta:{title:m.title,flags:m.flags,health:m.health,workflow:m.workflow}};});
+  const eList=edges.filter(e=>seen.has(e.from)&&seen.has(e.to)).map(e=>({s:e.from,t:e.to,rel:e.rel,prov:e.prov,c:e.conf,cls:e.cls,status:e.status}));
+  return{root,nodes,edges:eList};}
+
+function visibleNodes(){return CUR.nodes.filter(n=>showKind[n.kind]!==false);}
+function visibleEdges(){const vis=new Set(visibleNodes().map(n=>n.id));
+  return CUR.edges.filter(e=>vis.has(e.s)&&vis.has(e.t)&&showEdge[e.cls]);}
+
+// ============================================================ SVG helpers
+const svg=document.getElementById('svg2d');
+function E(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e;}
+function clearSvg(){while(svg.firstChild)svg.removeChild(svg.firstChild);}
+let pan={x:0,y:0,s:1},panning=false,psx,psy;
+function applyPan(){svg.querySelector('#viewport')&&svg.querySelector('#viewport').setAttribute('transform',`translate(${pan.x},${pan.y}) scale(${pan.s})`);}
+
+function edgeColor(cls){return cls==='stale'?'#B4322A':cls==='structural'?'#0F6E56':'#B07A1E';}
+function drawEdge(vp,A,B,rel,cls,x1o,x2o){const col=edgeColor(cls);const mx=(A.x+B.x)/2;
+  const p=E('path',{d:`M${A.x+(x1o||56)},${A.y} C ${mx},${A.y} ${mx},${B.y} ${B.x-(x2o||56)},${B.y}`,fill:'none',stroke:col,'stroke-width':1.8,opacity:.82,class:'eline'});
+  if(cls!=='structural')p.setAttribute('stroke-dasharray','5,4'); vp.appendChild(p);
+  if(rel)vp.appendChild(E('text',{class:'elabel',x:mx,y:(A.y+B.y)/2-4,'text-anchor':'middle'},rel));return p;}
+function drawNode(vp,n,w,h){const c=KHEX[n.kind]||'#888';const g=E('g',{class:'nbox'});const root=n.id===CUR.root;
+  g.appendChild(E('rect',{x:n.x-w/2,y:n.y-h/2,width:w,height:h,rx:9,fill:c,stroke:root?'#2A2270':'none','stroke-width':root?3:0}));
+  g.appendChild(E('text',{class:'nlabel',x:n.x,y:n.y-(n.sub?2:-4),'text-anchor':'middle'},n.label||n.id));
+  if(n.sub)g.appendChild(E('text',{class:'nsub',x:n.x,y:n.y+12,'text-anchor':'middle'},n.sub));
+  g.addEventListener('click',ev=>{ev.stopPropagation();showDetail(n);highlight(n.id);});
+  g._node=n; vp.appendChild(g); n._g=g; return g;}
+function nodeSub(n){const m=n.meta||{};if(m.title)return(''+m.title).slice(0,20);return n.kind;}
+
+// ============================================================ VIEW: 2D traceability (layered lanes)
+function renderTrace(){ clearSvg(); document.getElementById('c').style.display='none'; svg.style.display='block';
+  const vp=E('g',{id:'viewport'}); svg.appendChild(vp);
+  const nodes=visibleNodes(), edges=visibleEdges();
+  const lanes=LANE_ORDER.filter(k=>showKind[k]!==false && nodes.some(n=>n.kind===k));
+  const L0=290; const laneX={},LW=210; lanes.forEach((k,i)=>laneX[k]=L0+i*LW);  // L0 clears the left rail
+  const W=Math.max(1100,L0+lanes.length*LW+40),topPad=54,rowH=64;
+  // lane backgrounds + headers
+  const H=Math.max(560, 120 + Math.max(...lanes.map(k=>nodes.filter(n=>n.kind===k).length))*rowH);
+  lanes.forEach((k,i)=>{vp.appendChild(E('rect',{class:i%2?'lanebg-b':'lanebg-a',x:laneX[k]-95,y:topPad-14,width:LW-10,height:H-topPad,rx:8}));
+    vp.appendChild(E('text',{class:'lane',x:laneX[k],y:topPad-24,'text-anchor':'middle'},KLABEL[k]||k));});
+  // place nodes per lane, sorted by depth then id
+  const byLane={}; lanes.forEach(k=>byLane[k]=[]);
+  nodes.forEach(n=>{if(byLane[n.kind])byLane[n.kind].push(n);});
+  lanes.forEach(k=>{byLane[k].sort((a,b)=>a.depth-b.depth||a.id.localeCompare(b.id));
+    byLane[k].forEach((n,i)=>{n.x=laneX[k];n.y=topPad+40+i*rowH;n.label=n.id;n.sub=nodeSub(n);});});
+  // edges first
+  const pos={}; nodes.forEach(n=>pos[n.id]=n);
+  edges.forEach(e=>{const A=pos[e.s],B=pos[e.t];if(!A||!B)return;
+    // ensure left→right ordering by lane index
+    const ai=lanes.indexOf(A.kind),bi=lanes.indexOf(B.kind);const L=ai<=bi?A:B,R=ai<=bi?B:A;
+    drawEdge(vp,L,R,e.rel,e.cls);});
+  // nodes
+  nodes.forEach(n=>drawNode(vp,n,n.id===CUR.root?128:112,n.id===CUR.root?46:40));
+  // gap markers: story/ac with no outgoing verified/test; test with no automation
+  markGaps(vp,nodes,edges);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); pan={x:0,y:0,s:1};
+  setSub(nodes.length,edges.length);
+}
+function markGaps(vp,nodes,edges){const out={};edges.forEach(e=>{(out[e.s]=out[e.s]||[]).push(e);});
+  nodes.forEach(n=>{let gap=false,txt='';
+    if(n.kind==='ac' && !(out[n.id]||[]).some(e=>nodeKind(e.t)==='test')){gap=true;txt='no test';}
+    if(n.kind==='test' && !(out[n.id]||[]).some(e=>nodeKind(e.t)==='playwright')){gap=true;txt='no automation';}
+    if(n.kind==='story' && !(out[n.id]||[]).some(e=>nodeKind(e.t)==='ac')){gap=true;txt='no ACs';}
+    if(gap){vp.appendChild(E('circle',{cx:n.x+ (n.id===CUR.root?70:62),cy:n.y,r:9,fill:'#F7E5E3',stroke:'#B4322A','stroke-width':1.5}));
+      vp.appendChild(E('text',{x:n.x+(n.id===CUR.root?70:62),y:n.y+3.5,'text-anchor':'middle','font-size':11,fill:'#B4322A','font-weight':700},'!'));}});
+}
+
+// ============================================================ VIEW: Workflow A (grouping lane)
+function renderWorkflowA(){ clearSvg(); document.getElementById('c').style.display='none'; svg.style.display='block';
+  if(WF_SOURCE==='none'){emptyWorkflow('grouping');return;}
+  const vp=E('g',{id:'viewport'}); svg.appendChild(vp);
+  // find which workflow(s) the current root belongs to; show those workflows and all their PBIs + chains (depth-limited)
+  const root=CUR.root; const wfs=Object.keys(RAW.wfGroups).filter(w=>RAW.wfGroups[w].has(root));
+  const useWfs = wfs.length?wfs:Object.keys(RAW.wfGroups).slice(0,3);
+  const lanes=['wf','story','ac','test','playwright']; const L0=290; const laneX={},LW=215; lanes.forEach((k,i)=>laneX[k]=L0+i*LW);
+  const topPad=54,rowH=60; let y=topPad+30; const placed={};
+  lanes.forEach((k,i)=>vp.appendChild(E('text',{class:'lane',x:laneX[k],y:topPad-20,'text-anchor':'middle'},k==='wf'?'Workflow':(KLABEL[k]||k))));
+  const rowsByLane={wf:[],story:[],ac:[],test:[],playwright:[]};
+  const nEdges=[];
+  useWfs.forEach(wf=>{ const pbis=[...RAW.wfGroups[wf]];
+    pbis.forEach(pb=>{ const sg=buildSubgraph(pb,Math.min(depth,4));
+      // collect nodes by kind
+      sg.nodes.forEach(n=>{ if(!showKind[n.kind])return; if(!rowsByLane[n.kind])return;
+        if(!placed[n.id]){placed[n.id]={id:n.id,kind:n.kind,meta:n.meta};rowsByLane[n.kind].push(placed[n.id]);}});
+      sg.edges.forEach(e=>nEdges.push(e));
+      nEdges.push({s:wf,t:pb,rel:'contains',cls:'structural'});
+    });
+    if(!placed[wf]){placed[wf]={id:wf,kind:'wf',meta:{title:(RAW.workflows[wf]&&RAW.workflows[wf].def&&(RAW.workflows[wf].def.title||RAW.workflows[wf].def.name))||''}};rowsByLane.wf.push(placed[wf]);}
+  });
+  const H=Math.max(560,120+Math.max(...lanes.map(k=>rowsByLane[k].length))*rowH);
+  lanes.forEach((k,i)=>vp.insertBefore(E('rect',{class:i%2?'lanebg-b':'lanebg-a',x:laneX[k]-98,y:topPad-14,width:LW-8,height:H-topPad,rx:8}),vp.firstChild));
+  lanes.forEach(k=>rowsByLane[k].forEach((n,i)=>{n.x=laneX[k];n.y=topPad+40+i*rowH;n.label=n.id;n.sub=nodeSub(n);}));
+  const pos={};Object.values(placed).forEach(n=>pos[n.id]=n);
+  const seen=new Set();
+  nEdges.forEach(e=>{const A=pos[e.s],B=pos[e.t];if(!A||!B)return;const kk=e.s+'|'+e.t;if(seen.has(kk))return;seen.add(kk);
+    if(!showEdge[e.cls||'structural'])return;
+    const li=lanes.indexOf(A.kind),ri=lanes.indexOf(B.kind);const L=li<=ri?A:B,R=li<=ri?B:A;drawEdge(vp,L,R,e.rel,e.cls||'structural');});
+  Object.values(placed).forEach(n=>{if(showKind[n.kind]!==false||n.kind==='wf')drawNode(vp,n,n.kind==='wf'?120:108,40);});
+  const W=L0+lanes.length*LW+40; svg.setAttribute('viewBox',`0 0 ${W} ${H}`); pan={x:0,y:0,s:1};
+  setSub(Object.keys(placed).length, seen.size, ' · grouping ('+WF_SOURCE+')');
+}
+
+// ============================================================ VIEW: Workflow B (sequence)
+function renderWorkflowB(){ clearSvg(); document.getElementById('c').style.display='none'; svg.style.display='block';
+  // sequence needs explicit steps: workflows[wf].def.steps=[{name,covers:[ids]}]
+  const root=CUR.root; const wfs=Object.keys(RAW.workflows).filter(w=>{const d=RAW.workflows[w].def||{};
+     const pbis=pick(d,['pbis','stories','members'])||[]; return (RAW.wfGroups[w]&&RAW.wfGroups[w].has(root))||pbis.includes(root);});
+  const wf = wfs[0] || Object.keys(RAW.workflows)[0];
+  const def = wf&&RAW.workflows[wf]&&RAW.workflows[wf].def;
+  const steps = def && (def.steps||def.sequence);
+  if(!steps||!steps.length){emptySequence();return;}
+  const vp=E('g',{id:'viewport'}); svg.appendChild(vp);
+  const topPad=70,stepW=170,gap=54,x0=90;
+  vp.appendChild(E('text',{class:'lane',x:x0,y:34},'Workflow sequence · '+(def.title||wf)));
+  let prev=null;
+  steps.forEach((st,i)=>{const x=x0+i*(stepW+gap)+stepW/2,y=topPad+30;
+    const covers=(pick(st,['covers','pbis','artifacts'])||[]);
+    // step box
+    const g=E('g',{class:'nbox'});
+    g.appendChild(E('rect',{x:x-stepW/2,y:y-24,width:stepW,height:48,rx:10,fill:'#8A5A00'}));
+    g.appendChild(E('text',{class:'nlabel',x:x,y:y-2,'text-anchor':'middle'},pick(st,['name','title','step'])||('Step '+(i+1))));
+    g.appendChild(E('text',{class:'nsub',x:x,y:y+13,'text-anchor':'middle'},covers.length+' covering artifacts'));
+    vp.appendChild(g);
+    if(prev){drawEdge(vp,{x:prev,y:y},{x:x,y:y},'','structural',stepW/2,stepW/2);} // arrow between steps
+    // coverage strength bar under step
+    const cov=covers.length; const barW=Math.min(stepW,20+cov*18); const col=cov===0?'#B4322A':cov<2?'#B07A1E':'#0F6E56';
+    vp.appendChild(E('rect',{x:x-stepW/2,y:y+40,width:stepW,height:8,rx:4,fill:'#EEF1F3'}));
+    vp.appendChild(E('rect',{x:x-stepW/2,y:y+40,width:barW,height:8,rx:4,fill:col}));
+    vp.appendChild(E('text',{class:'elabel',x:x,y:y+62,'text-anchor':'middle'},cov===0?'no coverage':cov+' artifacts'));
+    // list a few covering ids
+    covers.slice(0,4).forEach((id,j)=>{const yy=y+82+j*20;
+      const k=nodeKind(id,(RAW.meta[id]||{}).type);
+      const gg=E('g',{class:'nbox'});
+      gg.appendChild(E('rect',{x:x-stepW/2+8,y:yy-11,width:stepW-16,height:18,rx:5,fill:KHEX[k]||'#888',opacity:.9}));
+      gg.appendChild(E('text',{class:'nsub',x:x,y:yy+2,'text-anchor':'middle',fill:'#fff'},id));
+      gg.addEventListener('click',ev=>{ev.stopPropagation();const m=RAW.meta[id]||{};showDetail({id,kind:k,meta:m});});
+      vp.appendChild(gg);});
+    prev=x;
+  });
+  const W=x0+steps.length*(stepW+gap)+40, H=Math.max(420, topPad+220);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); pan={x:0,y:0,s:1};
+  document.getElementById('subInfo')&&0; setSub(steps.length,steps.length-1,' · sequence');
+}
+
+function emptyWorkflow(kind){ clearSvg(); const vp=E('g',{id:'viewport'});svg.appendChild(vp);
+  vp.appendChild(E('text',{x:60,y:120,'font-size':15,'font-weight':700,fill:'#14212B'},'No workflow '+kind+' data found'));
+  const lines=['Views A/B need PBIs linked to workflows. The tool looked for, in order:',
+   '1. a workflow file  (data/scenarios/workflows.json)  with {WF:{pbis:[...], steps:[...]}}',
+   '2. workflow-kind nodes with edges to PBIs  (WF-X --contains--> PBI-001)',
+   '3. a "workflow" / "module" / "epic" field on each PBI in pbis.json',
+   'None were present, so there is nothing to group. Add any one of the above and reload.'];
+  lines.forEach((t,i)=>vp.appendChild(E('text',{x:60,y:160+i*26,'font-size':12.5,fill:'#5B6B78','font-family':'monospace'},t)));
+  svg.setAttribute('viewBox','0 0 1000 400');}
+function emptySequence(){ clearSvg(); const vp=E('g',{id:'viewport'});svg.appendChild(vp);
+  vp.appendChild(E('text',{x:60,y:120,'font-size':15,'font-weight':700,fill:'#14212B'},'No workflow sequence data found'));
+  ['The sequence view needs ordered steps for a workflow:',
+   'data/scenarios/workflows.json  →  {"WF-ONBOARD":{"title":"Onboarding","steps":[',
+   '   {"name":"Customer","covers":["PBI-001"]}, {"name":"KYC","covers":["PBI-002","TC-003"]}, ... ]}}',
+   'Grouping (view A) can work from a simpler field; the sequence needs the ordered steps above.'
+  ].forEach((t,i)=>vp.appendChild(E('text',{x:60,y:160+i*26,'font-size':12.5,fill:'#5B6B78','font-family':'monospace'},t)));
+  svg.setAttribute('viewBox','0 0 1000 400');}
+
+// ============================================================ VIEW: 3D (force sphere)
+let three={};
+function render3D(){ svg.style.display='none'; const cv=document.getElementById('c'); cv.style.display='block'; init3D(); build3D(); }
+function init3D(){ if(three.renderer)return;
+  three.scene=new THREE.Scene(); three.scene.background=new THREE.Color(0xF2F4F3);
+  three.camera=new THREE.PerspectiveCamera(60,innerWidth/(innerHeight-52),0.1,4000);
+  three.renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
+  three.renderer.setSize(innerWidth,innerHeight-52); three.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  three.scene.add(new THREE.AmbientLight(0xffffff,0.9)); const dl=new THREE.DirectionalLight(0xffffff,0.5);dl.position.set(80,120,100);three.scene.add(dl);
+  three.ray=new THREE.Raycaster(); three.rot={x:0.35,y:0};three.dist=200;three.auto=true;three.drag=false;
+  const cvs=three.renderer.domElement;
+  cvs.addEventListener('pointerdown',e=>{three.drag=true;three.auto=false;three.moved=false;three.px=e.clientX;three.py=e.clientY;});
+  addEventListener('pointerup',e=>{if(view!=='three')return;three.drag=false;if(!three.moved){const mx=(e.clientX/innerWidth)*2-1,my=-((e.clientY-52)/(innerHeight-52))*2+1;
+    three.ray.setFromCamera({x:mx,y:my},three.camera);const h=three.ray.intersectObjects(three.meshes||[])[0];if(h)showDetail(h.object.userData);}});
+  addEventListener('pointermove',e=>{if(view!=='three'||!three.drag)return;three.moved=true;three.rot.y+=(e.clientX-three.px)*0.006;three.rot.x+=(e.clientY-three.py)*0.006;three.rot.x=Math.max(-1.4,Math.min(1.4,three.rot.x));three.px=e.clientX;three.py=e.clientY;});
+  cvs.addEventListener('wheel',e=>{if(view!=='three')return;three.dist=Math.max(70,Math.min(640,three.dist+e.deltaY*0.09));e.preventDefault();},{passive:false});
+  (function loop(){requestAnimationFrame(loop);if(view!=='three'||!three.renderer)return;if(three.auto)three.rot.y+=0.0016;
+    const d=three.dist;three.camera.position.set(Math.sin(three.rot.y)*Math.cos(three.rot.x)*d,Math.sin(three.rot.x)*d,Math.cos(three.rot.y)*Math.cos(three.rot.x)*d);three.camera.lookAt(0,0,0);three.renderer.render(three.scene,three.camera);})();
+}
+function build3D(){ const sc=three.scene; (three.meshes||[]).forEach(m=>sc.remove(m));(three.lines||[]).forEach(l=>sc.remove(l));sc.children.filter(c=>c.isSprite).forEach(s=>sc.remove(s));
+  three.meshes=[];three.lines=[]; const nodes=visibleNodes(),edges=visibleEdges(),nm={};
+  nodes.forEach((n,i)=>{const phi=Math.acos(-1+(2*i)/nodes.length),th=Math.sqrt(nodes.length*Math.PI)*phi,R=55;
+    n.p=new THREE.Vector3(R*Math.cos(th)*Math.sin(phi),R*Math.sin(th)*Math.sin(phi),R*Math.cos(phi));n.v=new THREE.Vector3();nm[n.id]=n;});
+  for(let it=0;it<300;it++){nodes.forEach(a=>{nodes.forEach(b=>{if(a===b)return;const d=new THREE.Vector3().subVectors(a.p,b.p);let L=d.length()||.1;if(L<.1)L=.1;d.multiplyScalar(Math.min(34/(L*L),2));a.v.add(d);});a.v.add(a.p.clone().multiplyScalar(-.02));});
+    edges.forEach(e=>{const a=nm[e.s],b=nm[e.t];if(!a||!b)return;const d=new THREE.Vector3().subVectors(b.p,a.p);const L=d.length();const rest=e.cls==='structural'?24:34;d.multiplyScalar((L-rest)*.02);a.v.add(d);b.v.sub(d);});
+    nodes.forEach(n=>{if(n.v.length()>8)n.v.setLength(8);n.p.add(n.v.clone().multiplyScalar(.5));n.v.multiplyScalar(.55);});}
+  const ctr=new THREE.Vector3();nodes.forEach(n=>ctr.add(n.p));ctr.multiplyScalar(1/nodes.length);nodes.forEach(n=>n.p.sub(ctr));
+  let mR=0;nodes.forEach(n=>mR=Math.max(mR,n.p.length()));const SC=62/(mR||1);nodes.forEach(n=>n.p.multiplyScalar(SC));
+  nodes.forEach(n=>{const root=n.id===CUR.root;const sz=n.kind==='story'?4.6:n.kind==='ac'?2.4:n.kind==='test'?3:n.kind==='playwright'?2.8:n.kind==='defect'?2.6:3;
+    const m=new THREE.Mesh(new THREE.SphereGeometry(root?sz*1.4:sz,24,24),new THREE.MeshStandardMaterial({color:KC[n.kind]||0x888888,roughness:.45,emissive:root?0x5B52C4:0,emissiveIntensity:root?.4:0}));
+    m.position.copy(n.p);m.userData=n;sc.add(m);three.meshes.push(m);
+    const cvv=document.createElement('canvas');cvv.width=380;cvv.height=48;const cx=cvv.getContext('2d');cx.font='bold 24px monospace';cx.fillStyle=root?'#5B52C4':'#14212B';cx.textAlign='center';cx.fillText((n.meta&&n.meta.title?n.id+'  '+(''+n.meta.title).slice(0,18):n.id).slice(0,30),190,32);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cvv),transparent:true}));sp.position.copy(n.p);sp.position.y+=sz+3;sp.scale.set(24,4.2,1);sc.add(sp);});
+  edges.forEach(e=>{const a=nm[e.s],b=nm[e.t];if(!a||!b)return;const col=e.cls==='stale'?0xB4322A:e.cls==='structural'?0x0F6E56:0xB07A1E;
+    const g=new THREE.BufferGeometry().setFromPoints([a.p,b.p]);let ln;
+    if(e.cls==='structural')ln=new THREE.Line(g,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.85}));
+    else{ln=new THREE.Line(g,new THREE.LineDashedMaterial({color:col,dashSize:2,gapSize:1.6,transparent:true,opacity:.7}));ln.computeLineDistances();}
+    sc.add(ln);three.lines.push(ln);});
+  setSub(nodes.length,edges.length,' · 3D');
+}
+
+// ============================================================ detail + highlight
+function showDetail(n){const d=document.getElementById('detail'),body=document.getElementById('db');
+  const outs=CUR.edges.filter(e=>e.s===n.id),ins=CUR.edges.filter(e=>e.t===n.id);
+  let h='<div class="dh"><b>'+n.id+'</b><span class="kind" style="background:'+(KHEX[n.kind]||'#888')+'">'+n.kind+'</span></div>';
+  const m=n.meta||{}; if(m.title)h+='<div class="mrow">'+m.title+'</div>';
+  if(m.workflow)h+='<div class="mrow"><b>workflow:</b> '+m.workflow+'</div>';
+  if(m.health)h+='<div class="mrow"><b>health:</b> '+m.health+'</div>';
+  if(m.flags&&[].concat(m.flags).length)h+='<div class="mrow">'+[].concat(m.flags).map(f=>'<span class="flag">'+f+'</span>').join('')+'</div>';
+  const conns=[...outs.map(e=>['→',e]),...ins.map(e=>['←',e])];
+  if(conns.length){h+='<div class="ml">Links ('+conns.length+')</div>';conns.slice(0,50).forEach(([dir,e])=>{const other=dir==='→'?e.t:e.s;const col=edgeColor(e.cls);
+    const tail=e.cls==='structural'?'':' <span style="color:'+col+'">('+(e.c!=null?e.c:e.cls)+')</span>';
+    h+='<div class="conn"><span class="rel" style="background:'+col+'">'+e.rel+'</span>'+dir+' '+other+tail+'</div>';});}
+  body.innerHTML=h; d.style.display='block';}
+function highlight(id){ if(view==='three')return; const keep=new Set([id]);
+  CUR.edges.forEach(e=>{if(e.s===id)keep.add(e.t);if(e.t===id)keep.add(e.s);});
+  svg.querySelectorAll('.nbox').forEach(g=>{const nid=g._node&&g._node.id;g.classList.toggle('dim',nid&&!keep.has(nid));});
+  svg.querySelectorAll('.eline').forEach(l=>l.classList.add('dim'));
+}
+svg.addEventListener('click',()=>{document.getElementById('detail').style.display='none';
+  svg.querySelectorAll('.nbox').forEach(g=>g.classList.remove('dim'));svg.querySelectorAll('.eline').forEach(l=>l.classList.remove('dim'));});
+
+// ============================================================ chrome: sub info, panning, controls
+function setSub(n,e,extra){document.getElementById('hint').textContent=CUR.root+' · '+n+' nodes · '+e+' edges'+(extra||'')+'  · scroll to zoom, drag to pan';}
+// pan/zoom for svg
+svg.addEventListener('wheel',ev=>{ev.preventDefault();const f=ev.deltaY<0?1.1:0.9;pan.s=Math.max(0.3,Math.min(3,pan.s*f));applyPan();},{passive:false});
+svg.addEventListener('pointerdown',ev=>{panning=true;psx=ev.clientX-pan.x;psy=ev.clientY-pan.y;});
+addEventListener('pointerup',()=>panning=false);
+addEventListener('pointermove',ev=>{if(panning){pan.x=ev.clientX-psx;pan.y=ev.clientY-psy;applyPan();}});
+document.getElementById('fitBtn').onclick=()=>{pan={x:0,y:0,s:1};applyPan();if(view==='three'){three.rot={x:.35,y:0};three.dist=200;three.auto=true;}};
+
+// kind filters UI
+(function(){const box=document.getElementById('kindFilters');
+  [['story','PBI / Story'],['ac','AC'],['test','Test'],['playwright','Automation'],['code','Code'],['defect','Defect']].forEach(([k,l])=>{
+    const d=document.createElement('div');d.className='chk';d.dataset.k=k;
+    d.innerHTML='<i style="background:'+KHEX[k]+'"></i>'+l+'<span class="cnt" id="cnt-'+k+'"></span>';
+    d.onclick=()=>{showKind[k]=!showKind[k];d.classList.toggle('off',!showKind[k]);rerender();};box.appendChild(d);});})();
+document.querySelectorAll('.filt').forEach(f=>f.onclick=()=>{const k=f.dataset.f;showEdge[k]=!showEdge[k];f.classList.toggle('off',!showEdge[k]);rerender();});
+document.getElementById('depth').oninput=e=>{depth=+e.target.value;document.getElementById('depthval').textContent=depth;recompute();};
+document.getElementById('tabs').onclick=e=>{if(!e.target.dataset.v)return;view=e.target.dataset.v;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===e.target));
+  document.getElementById('rail').style.display=(view==='wfB')?'none':'block'; rerender();};
+
+function updateCounts(){LANE_ORDER.forEach(k=>{const c=document.getElementById('cnt-'+k);if(c)c.textContent=CUR.nodes.filter(n=>n.kind===k).length||'';});}
+function recompute(){ if(!CUR.root)return; CUR=buildSubgraph(CUR.root,depth); updateCounts(); rerender(); }
+function rerender(){ if(view==='trace')renderTrace(); else if(view==='wfA')renderWorkflowA(); else if(view==='wfB')renderWorkflowB(); else render3D(); }
+
+function go(pbi){ if(!RAW.edges.length){document.getElementById('status').style.display='block';return;}
+  CUR=buildSubgraph(pbi,depth); if(CUR.nodes.length<=1){document.getElementById('statusMsg').innerHTML='<span class="err">No subgraph for "'+pbi+'".</span>';document.getElementById('status').style.display='block';return;}
+  document.getElementById('status').style.display='none'; updateCounts(); rerender();
+  // workflow availability banner
+  const b=document.getElementById('banner');
+  if((view==='wfA'||view==='wfB')&&WF_SOURCE==='none'){b.style.display='block';b.textContent='No workflow links in data — see the on-canvas note for how to add them.';}
+  else b.style.display='none';
+}
+document.getElementById('goBtn').onclick=()=>go(document.getElementById('pbiInput').value.trim());
+document.getElementById('pbiInput').addEventListener('keydown',e=>{if(e.key==='Enter')go(document.getElementById('pbiInput').value.trim());});
+addEventListener('resize',()=>{if(three.renderer){three.camera.aspect=innerWidth/(innerHeight-52);three.camera.updateProjectionMatrix();three.renderer.setSize(innerWidth,innerHeight-52);}});
+
+// manual files
+function handleFiles(files){let n=0;const jobs=[...files].map(f=>f.text().then(t=>{try{const j=JSON.parse(t);const fn=f.name.toLowerCase();
+  if(fn.includes('workflow'))ingestWorkflows(j); else if(looksLikeEdges(j)||fn.includes('relationship')||fn.includes('fabric')||fn.includes('edge'))ingestEdges(j); else ingestNodes(j);n++;}catch(e){}}));
+  Promise.all(jobs).then(()=>{buildAdjacency();detectWorkflows();document.getElementById('statusMsg').textContent='Loaded '+n+' file(s), '+RAW.edges.length+' edges.';if(RAW.edges.length)go(document.getElementById('pbiInput').value.trim());});}
+document.getElementById('fileIn').addEventListener('change',e=>handleFiles(e.target.files));
+const drop=document.getElementById('drop');
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.style.borderColor='#0F6E56';}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.style.borderColor='';}));
+drop.addEventListener('drop',e=>handleFiles(e.dataTransfer.files));
+
+// ============================================================ CHAT · deterministic query engine (no LLM)
+// helpers over the FULL graph (whole dataset, not just current subgraph)
+function allNodes(){const s=new Set();RAW.edges.forEach(e=>{s.add(e.from);s.add(e.to);});Object.keys(RAW.meta).forEach(id=>s.add(id));return [...s];}
+function kindOf(id){return nodeKind(id,(RAW.meta[id]||{}).type);}
+function outEdges(id){return (FULL.adj[id]||[]).filter(e=>e.from===id);}
+function inEdges(id){return (FULL.adj[id]||[]).filter(e=>e.to===id);}
+function hasOutRel(id,relTest){return outEdges(id).some(e=>relTest(e));}
+function titleOf(id){const m=RAW.meta[id]||{};return m.title?(''+m.title):'';}
+function metaField(id,keys){const m=(RAW.meta[id]||{}).meta||{};return pick(m,keys);}
+function isHigh(id){const p=(''+(metaField(id,['priority','Priority'])||'')).toLowerCase();return p.includes('high')||p.includes('critical');}
+function isCritical(id){const c=(''+(metaField(id,['business_criticality','criticality'])||'')).toLowerCase();return c.includes('critical');}
+const REL={ hasAC:e=>/has|contains_ac|has_ac/i.test(e.rel)&&kindOf(e.to)==='ac',
+  verified:e=>/verif|tested|covers_req|validated/i.test(e.rel),
+  automated:e=>/autom|playwright|script/i.test(e.rel),
+  depends:e=>/depend/i.test(e.rel) };
+
+// each query: {id,label,keywords,run:()=>({text,ids,num})}
+const QUERIES=[
+ {id:'gap',label:'Gap report (headline numbers)',keywords:['gap','headline','summary','overview','four numbers'],run:()=>{
+   const stories=allNodes().filter(n=>kindOf(n)==='story');
+   const noAC=stories.filter(s=>!hasOutRel(s,REL.hasAC));
+   const noTest=stories.filter(s=>hasOutRel(s,REL.hasAC)&&!hasOutRel(s,REL.verified));
+   const tests=allNodes().filter(n=>kindOf(n)==='test');
+   const orphanTests=tests.filter(t=>!inEdges(t).some(REL.verified)&&!outEdges(t).some(REL.verified));
+   const notTest=stories.filter(s=>{const f=[].concat((RAW.meta[s]||{}).flags||[]);return f.some(x=>/not_test|untest/i.test(x));});
+   return {text:`<b>Gap report</b><br>• <span class="num">${noAC.length}</span> stories with no ACs<br>• <span class="num">${notTest.length}</span> not testable as written<br>• <span class="num">${noTest.length}</span> have ACs but no test<br>• <span class="num">${orphanTests.length}</span> orphan tests (no story)`,
+     ids:[...new Set([...noAC,...noTest,...orphanTests,...notTest])]};}},
+
+ {id:'sc01',label:'Requirements with no test coverage',keywords:['no coverage','no test','uncovered','without test','no tests'],run:()=>{
+   const r=allNodes().filter(n=>kindOf(n)==='story'&&hasOutRel(n,REL.hasAC)&&!hasOutRel(n,REL.verified));
+   const r2=allNodes().filter(n=>kindOf(n)==='story'&&!hasOutRel(n,REL.verified));
+   const res=[...new Set(r2)];
+   return {text:`<b>${res.length}</b> requirements have no linked test at all.`,ids:res};}},
+
+ {id:'sc02',label:'Partial AC-level coverage',keywords:['partial','ac coverage','acceptance coverage','some acs','incomplete coverage'],run:()=>{
+   const stories=allNodes().filter(n=>kindOf(n)==='story');
+   const partial=[];const uncoveredACs=[];
+   stories.forEach(s=>{const acs=outEdges(s).filter(REL.hasAC).map(e=>e.to);if(!acs.length)return;
+     const cov=acs.filter(a=>hasOutRel(a,REL.verified)||inEdges(a).some(REL.verified));
+     if(cov.length>0&&cov.length<acs.length){partial.push(s);acs.filter(a=>!(hasOutRel(a,REL.verified)||inEdges(a).some(REL.verified))).forEach(a=>uncoveredACs.push(a));}});
+   return {text:`<b>${partial.length}</b> requirements are only partially covered at AC level (<b>${uncoveredACs.length}</b> ACs have no test).`,ids:[...partial,...uncoveredACs]};}},
+
+ {id:'sc03',label:'High-priority tests with no automation',keywords:['no automation','not automated','manual tests','high priority automation'],run:()=>{
+   const tests=allNodes().filter(n=>kindOf(n)==='test');
+   const r=tests.filter(t=>isHigh(t)&&!hasOutRel(t,REL.automated)&&!inEdges(t).some(REL.automated));
+   const anyManual=tests.filter(t=>!hasOutRel(t,REL.automated)&&!inEdges(t).some(REL.automated));
+   const res=r.length?r:anyManual;
+   return {text:`<b>${res.length}</b> ${r.length?'high-priority ':''}tests have no automation.`,ids:res};}},
+
+ {id:'sc04',label:'Automation to retire (obsolete/duplicate/broken)',keywords:['retire','obsolete','duplicate','broken automation','bad automation','cleanup'],run:()=>{
+   const pw=allNodes().filter(n=>kindOf(n)==='playwright');
+   const r=pw.filter(p=>{const h=(''+(metaField(p,['health'])||'')).toLowerCase();return /obsolete|duplicate|broken/.test(h);});
+   return {text:`<b>${r.length}</b> automation assets are obsolete, duplicated, or broken and should be retired or fixed.`,ids:r};}},
+
+ {id:'sc05',label:'Impact: if a code module changes',keywords:['code change','impact','regression','if code','module change','blast radius'],needsSeed:'code',run:(seed)=>{
+   const s=seed||allNodes().find(n=>kindOf(n)==='code');
+   if(!s)return{text:'No code node found. Try naming one, e.g. "impact code:svc/ExposureCalcService".',ids:[]};
+   const reached=reachBack(s);
+   const by=groupByKind(reached);
+   return {text:`If <b>${s}</b> changes, regression should consider: `+summary(by),ids:[s,...reached]};}},
+
+ {id:'sc06',label:'Impact: if an API/integration changes',keywords:['api change','integration change','if api','endpoint change'],needsSeed:'api',run:(seed)=>{
+   const s=seed||allNodes().find(n=>kindOf(n)==='api');
+   if(!s)return{text:'No API node found. Name one, e.g. "impact api POST /api/facilities".',ids:[]};
+   const reached=reachBack(s);return {text:`If <b>${s}</b> changes, impacted: `+summary(groupByKind(reached)),ids:[s,...reached]};}},
+
+ {id:'sc07',label:'Failure triage (defect vs automation vs env vs data)',keywords:['triage','failure','why failed','defect vs','nightly','failures'],run:()=>{
+   const def=allNodes().filter(n=>kindOf(n)==='defect');
+   const cat=k=>def.filter(d=>{const c=(''+(metaField(d,['category','root_cause','type'])||'')).toLowerCase();return c.includes(k);});
+   const app=cat('applic'),auto=cat('autom'),env=cat('environ'),data=cat('data');
+   return {text:`<b>Failure triage</b><br>• ${app.length} application defects<br>• ${auto.length} automation problems<br>• ${env.length} environment<br>• ${data.length} data`,ids:[...def]};}},
+
+ {id:'sc08',label:'Business-critical requirements weakly covered',keywords:['critical','business critical','weakly covered','important uncovered'],run:()=>{
+   const stories=allNodes().filter(n=>kindOf(n)==='story'&&isCritical(n));
+   const weak=stories.filter(s=>{const t=outEdges(s).filter(REL.verified).length;return t<=1;});
+   const res=weak.length?weak:stories.filter(s=>!hasOutRel(s,REL.verified));
+   return {text:`<b>${res.length}</b> business-critical requirements are weakly covered (≤1 test).`,ids:res};}},
+
+ {id:'sc09',label:'Tests no longer matching their requirement',keywords:['stale','no longer match','outdated test','out of date','mismatch requirement'],run:()=>{
+   const staleEdges=RAW.edges.filter(e=>e.cls==='stale'||/stale|supersed/i.test(e.status||''));
+   const tests=new Set(),pbis=new Set();
+   staleEdges.forEach(e=>{[e.from,e.to].forEach(x=>{if(kindOf(x)==='test')tests.add(x);if(kindOf(x)==='story')pbis.add(x);});});
+   return {text:`<b>${tests.size}</b> tests no longer match the current version of their requirement (<b>${pbis.size}</b> PBIs affected).`,ids:[...tests,...pbis]};}},
+
+ {id:'sc10',label:'Full traceability of a PBI',keywords:['trace','traceability','full chain','end to end','lineage'],needsSeed:'story',run:(seed)=>{
+   const s=seed||CUR.root||allNodes().find(n=>kindOf(n)==='story');
+   const sg=buildSubgraph(s,5);const by=groupByKind(sg.nodes.map(n=>n.id).filter(x=>x!==s));
+   return {text:`<b>${s}</b> — ${titleOf(s)}<br>traces to: `+summary(by),ids:sg.nodes.map(n=>n.id)};}},
+
+ {id:'sc11',label:'Workflow coverage & weakest step',keywords:['workflow','process coverage','onboarding','weakest step','end to end workflow'],run:()=>{
+   if(WF_SOURCE==='none')return{text:'No workflow links in the data. Add a workflow file or a "workflow" field on PBIs (see the Workflow tab note).',ids:[]};
+   let out='<b>Workflow coverage</b><br>';const ids=[];
+   Object.keys(RAW.wfGroups).forEach(wf=>{const pbis=[...RAW.wfGroups[wf]];ids.push(wf,...pbis);
+     const covered=pbis.filter(p=>hasOutRel(p,REL.verified)).length;
+     out+=`• ${wf}: ${covered}/${pbis.length} PBIs covered<br>`;});
+   return {text:out,ids};}},
+];
+
+// impact helpers
+function reachBack(seed){const seen=new Set([seed]),q=[seed];
+  while(q.length){const c=q.shift();(FULL.adj[c]||[]).forEach(e=>{const o=e.from===c?e.to:e.from;
+    // walk toward tests/pbis/defects (don't stop), but don't leave through other code shared nodes infinitely
+    if(!seen.has(o)){seen.add(o);q.push(o);}});}
+  seen.delete(seed);return [...seen];}
+function groupByKind(ids){const g={};ids.forEach(i=>{const k=kindOf(i);(g[k]=g[k]||[]).push(i);});return g;}
+function summary(by){return Object.keys(by).map(k=>`<b>${by[k].length}</b> ${KLABEL[k]||k}`).join(', ')||'nothing';}
+
+// keyword router (no LLM): score each query by keyword hits + explicit id seed
+function route(text){const t=text.toLowerCase();let best=null,score=0;
+  QUERIES.forEach(qd=>{let s=0;qd.keywords.forEach(k=>{if(t.includes(k))s+=k.split(' ').length;});
+    if(t.includes(qd.id))s+=3; if(s>score){score=s;best=qd;}});
+  // seed extraction: any token that looks like an id present in the graph
+  let seed=null;const tokens=text.split(/\s+/);
+  tokens.forEach(tok=>{const cand=tok.replace(/[.,;]/g,'');if(FULL.adj[cand]||RAW.meta[cand])seed=cand;
+    else{const hit=Object.keys(FULL.adj).find(k=>k.toUpperCase()===cand.toUpperCase());if(hit)seed=hit;}});
+  return {qd:best,score,seed};}
+
+// chat UI
+const chat=document.getElementById('chat'),chatBody=document.getElementById('chatBody');
+document.getElementById('chatToggle').onclick=()=>{chat.classList.add('open');document.getElementById('chatToggle').style.display='none';if(!chatBody.dataset.init){greet();chatBody.dataset.init='1';}};
+document.getElementById('chatX').onclick=()=>{chat.classList.remove('open');document.getElementById('chatToggle').style.display='block';};
+function addMsg(cls,html){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;chatBody.appendChild(d);chatBody.scrollTop=chatBody.scrollHeight;return d;}
+function greet(){addMsg('a','Ask about coverage, traceability, impact, automation health, or workflows. Click a query below or type keywords. Answers come straight from the graph — no LLM, fully auditable.');
+  const box=document.getElementById('chatChips');QUERIES.forEach(qd=>{const c=document.createElement('button');c.className='qchip';c.textContent=qd.label;c.onclick=()=>askQuery(qd,null);box.appendChild(c);});}
+function renderAnswer(res){ let html=res.text;
+  if(res.ids&&res.ids.length){const shown=res.ids.slice(0,40);
+    html+='<div class="ids">'+shown.map(id=>'<span class="idchip" data-id="'+id+'">'+id+'</span>').join('')+(res.ids.length>40?' …+'+(res.ids.length-40):'')+'</div>';
+    html+='<button class="hl" data-hl="1">◉ Highlight in graph ('+res.ids.length+')</button>';}
+  const d=addMsg('a',html);
+  d.querySelectorAll('.idchip').forEach(ch=>ch.onclick=()=>{const id=ch.dataset.id;const m=RAW.meta[id]||{};showDetail({id,kind:kindOf(id),meta:{title:m.title,flags:m.flags,health:m.health,workflow:m.workflow}});});
+  const hb=d.querySelector('.hl');if(hb)hb.onclick=()=>highlightSet(res.ids);}
+function askQuery(qd,seed){addMsg('u',qd.label);
+  try{const res=qd.run(seed);renderAnswer(res);}catch(e){addMsg('a','<span style="color:#B4322A">Could not run that query on the current data.</span>');}}
+function ask(text){if(!text.trim())return;addMsg('u',text);const {qd,score,seed}=route(text);
+  if(!qd||score===0){addMsg('a','I didn\'t match that to a known query. Try a keyword like <b>no coverage</b>, <b>trace PBI-014</b>, <b>retire</b>, <b>impact code:…</b>, or click one below.');return;}
+  try{const res=qd.run(seed);renderAnswer(res);}catch(e){addMsg('a','<span style="color:#B4322A">Could not run that query.</span>');}}
+document.getElementById('chatSend').onclick=()=>{const v=document.getElementById('chatIn').value;document.getElementById('chatIn').value='';ask(v);};
+document.getElementById('chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'){document.getElementById('chatSend').click();}});
+
+// highlight a result set across the current 2D view (switches to trace if in 3D)
+function highlightSet(ids){ const set=new Set(ids);
+  if(view==='three'){document.querySelector('[data-v=trace]').click();}
+  // if the current subgraph doesn't contain them, rebuild around the first story in the set
+  const present=CUR.nodes.some(n=>set.has(n.id));
+  if(!present){const firstStory=ids.find(i=>kindOf(i)==='story')||ids[0];if(firstStory){document.getElementById('pbiInput').value=firstStory;go(firstStory);}}
+  setTimeout(()=>{svg.querySelectorAll('.nbox').forEach(g=>{const nid=g._node&&g._node.id;g.classList.toggle('dim',!set.has(nid));g.classList.toggle('hit',set.has(nid));});
+    svg.querySelectorAll('.eline').forEach(l=>l.classList.add('dim'));},120);}
+
+autoLoad().then(ok=>{if(ok)go(document.getElementById('pbiInput').value.trim());});
+</script>
+</body>
+</html>

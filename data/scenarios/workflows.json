@@ -1,0 +1,358 @@
+{
+  "WF-ONBOARD": {
+    "id": "WF-ONBOARD",
+    "title": "Customer onboarding through to facility activation",
+    "modules": [
+      "M1",
+      "M2",
+      "M3",
+      "M4"
+    ],
+    "pbis": [
+      "PBI-001",
+      "PBI-003",
+      "PBI-015",
+      "PBI-031",
+      "PBI-043",
+      "PBI-044",
+      "PBI-049",
+      "PBI-050"
+    ],
+    "routes": [
+      "/customers/:id",
+      "/facilities/:id",
+      "/customers/:id/documents",
+      "/onboarding/:applicationId",
+      "/approvals"
+    ],
+    "apis": [
+      "POST /api/customers",
+      "POST /api/facilities",
+      "POST /api/customers/:id/documents",
+      "POST /api/applications/:id/submit",
+      "POST /api/approvals/:id/decision",
+      "POST /api/facilities/:id/activate"
+    ],
+    "steps": [
+      {
+        "name": "Capture borrower legal entity and registration details",
+        "pbi": "PBI-001",
+        "module": "M1",
+        "covers": [
+          "PBI-001",
+          "TC-001",
+          "TC-002"
+        ],
+        "test_cases": [
+          "TC-001",
+          "TC-002"
+        ],
+        "automation": []
+      },
+      {
+        "name": "Track KYC completeness per controlling party",
+        "pbi": "PBI-003",
+        "module": "M1",
+        "covers": [
+          "PBI-003",
+          "TC-005",
+          "TC-006",
+          "TC-007",
+          "PW-002",
+          "PW-003"
+        ],
+        "test_cases": [
+          "TC-005",
+          "TC-006",
+          "TC-007"
+        ],
+        "automation": [
+          "PW-002",
+          "PW-003"
+        ]
+      },
+      {
+        "name": "Create and configure a credit facility",
+        "pbi": "PBI-015",
+        "module": "M2",
+        "covers": [
+          "PBI-015",
+          "TC-029",
+          "TC-030",
+          "TC-031",
+          "PW-008",
+          "PW-009"
+        ],
+        "test_cases": [
+          "TC-029",
+          "TC-030",
+          "TC-031"
+        ],
+        "automation": [
+          "PW-008",
+          "PW-009"
+        ]
+      },
+      {
+        "name": "Mandatory document checklist per loan stage",
+        "pbi": "PBI-031",
+        "module": "M3",
+        "covers": [
+          "PBI-031",
+          "TC-078",
+          "TC-080",
+          "TC-269",
+          "PW-023"
+        ],
+        "test_cases": [
+          "TC-078",
+          "TC-080",
+          "TC-269"
+        ],
+        "automation": [
+          "PW-023"
+        ]
+      },
+      {
+        "name": "Multi-step onboarding wizard across screens",
+        "pbi": "PBI-043",
+        "module": "M4",
+        "covers": [
+          "PBI-043",
+          "TC-112",
+          "TC-113",
+          "TC-114",
+          "PW-037",
+          "PW-039"
+        ],
+        "test_cases": [
+          "TC-112",
+          "TC-113",
+          "TC-114"
+        ],
+        "automation": [
+          "PW-037",
+          "PW-039"
+        ]
+      },
+      {
+        "name": "Dual approval for high-exposure facilities",
+        "pbi": "PBI-044",
+        "module": "M4",
+        "covers": [
+          "PBI-044",
+          "TC-115",
+          "TC-116",
+          "TC-117",
+          "PW-038",
+          "PW-040"
+        ],
+        "test_cases": [
+          "TC-115",
+          "TC-116",
+          "TC-117"
+        ],
+        "automation": [
+          "PW-038",
+          "PW-040"
+        ]
+      },
+      {
+        "name": "Submit application for approval with pre-submission validation",
+        "pbi": "PBI-049",
+        "module": "M4",
+        "covers": [
+          "PBI-049",
+          "TC-129",
+          "TC-130",
+          "PW-045",
+          "PW-046"
+        ],
+        "test_cases": [
+          "TC-129",
+          "TC-130"
+        ],
+        "automation": [
+          "PW-045",
+          "PW-046"
+        ]
+      },
+      {
+        "name": "Facility activation after approval",
+        "pbi": "PBI-050",
+        "module": "M4",
+        "covers": [
+          "PBI-050",
+          "TC-131",
+          "TC-132",
+          "PW-047",
+          "PW-048"
+        ],
+        "test_cases": [
+          "TC-131",
+          "TC-132"
+        ],
+        "automation": [
+          "PW-047",
+          "PW-048"
+        ]
+      }
+    ]
+  },
+  "WF-COVENANT-BREACH": {
+    "id": "WF-COVENANT-BREACH",
+    "title": "Covenant test entry through breach, suspension, notification and report",
+    "modules": [
+      "M5",
+      "M2",
+      "M7",
+      "M6"
+    ],
+    "pbis": [
+      "PBI-058",
+      "PBI-059",
+      "PBI-020",
+      "PBI-066",
+      "PBI-090",
+      "PBI-073"
+    ],
+    "routes": [
+      "/facilities/:id/covenants",
+      "/facilities/:id",
+      "/monitoring/watchlist",
+      "/reports/:reportKey"
+    ],
+    "apis": [
+      "POST /api/covenants/:id/tests",
+      "POST /api/breaches/:id/waive",
+      "GET /api/facilities",
+      "POST /api/reports/:reportKey/run"
+    ],
+    "steps": [
+      {
+        "name": "Enter covenant test results in a data-entry grid",
+        "pbi": "PBI-058",
+        "module": "M5",
+        "covers": [
+          "PBI-058",
+          "TC-152",
+          "TC-153",
+          "TC-154",
+          "PW-055",
+          "PW-056"
+        ],
+        "test_cases": [
+          "TC-152",
+          "TC-153",
+          "TC-154"
+        ],
+        "automation": [
+          "PW-055",
+          "PW-056"
+        ]
+      },
+      {
+        "name": "Automatic breach detection and severity classification",
+        "pbi": "PBI-059",
+        "module": "M5",
+        "covers": [
+          "PBI-059",
+          "TC-155",
+          "TC-156",
+          "TC-157",
+          "TC-158",
+          "PW-057",
+          "PW-058",
+          "PW-059"
+        ],
+        "test_cases": [
+          "TC-155",
+          "TC-156",
+          "TC-157",
+          "TC-158"
+        ],
+        "automation": [
+          "PW-057",
+          "PW-058",
+          "PW-059"
+        ]
+      },
+      {
+        "name": "Suspend drawdown capability on covenant breach",
+        "pbi": "PBI-020",
+        "module": "M2",
+        "covers": [
+          "PBI-020",
+          "TC-042",
+          "TC-043",
+          "TC-044",
+          "PW-014"
+        ],
+        "test_cases": [
+          "TC-042",
+          "TC-043",
+          "TC-044"
+        ],
+        "automation": [
+          "PW-014"
+        ]
+      },
+      {
+        "name": "Breach notification to credit and relationship teams",
+        "pbi": "PBI-066",
+        "module": "M5",
+        "covers": [
+          "PBI-066",
+          "TC-173",
+          "TC-174",
+          "TC-175",
+          "PW-061",
+          "PW-067"
+        ],
+        "test_cases": [
+          "TC-173",
+          "TC-174",
+          "TC-175"
+        ],
+        "automation": [
+          "PW-061",
+          "PW-067"
+        ]
+      },
+      {
+        "name": "Notification list and read state",
+        "pbi": "PBI-090",
+        "module": "M7",
+        "covers": [
+          "PBI-090",
+          "TC-237",
+          "TC-238",
+          "TC-239",
+          "TC-262"
+        ],
+        "test_cases": [
+          "TC-237",
+          "TC-238",
+          "TC-239",
+          "TC-262"
+        ],
+        "automation": []
+      },
+      {
+        "name": "Covenant status report",
+        "pbi": "PBI-073",
+        "module": "M6",
+        "covers": [
+          "PBI-073",
+          "TC-191",
+          "TC-192"
+        ],
+        "test_cases": [
+          "TC-191",
+          "TC-192"
+        ],
+        "automation": []
+      }
+    ]
+  }
+}

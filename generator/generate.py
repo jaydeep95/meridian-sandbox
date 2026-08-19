@@ -29,6 +29,7 @@ from pathlib import Path
 
 from . import build_code_graph, build_defects, build_history, build_ground_truth
 from . import build_pbis, build_playwright, build_relationships, build_scenarios
+from . import build_workflows
 from . import imperfections, sqlite_load
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -124,6 +125,7 @@ def generate(args):
 
     truth = build_ground_truth.build_ground_truth(world, deviations, args.seed, ratios)
     scenarios = build_scenarios.build_scenarios(world, truth, key_to_id)
+    workflows = build_workflows.build_workflows(world, key_to_id)
 
     # --- Emit -----------------------------------------------------------------
     clean_pbis = build_pbis.strip_internal(world["pbis"])
@@ -141,6 +143,7 @@ def generate(args):
     write_json(out_dir / "fabric" / "metadata_relationships.json", relationships)
     write_json(out_dir / "ground_truth" / "ground_truth.json", truth)
     write_json(out_dir / "scenarios" / "eval_scenarios.json", scenarios)
+    write_json(out_dir / "scenarios" / "workflows.json", workflows)
 
     if args.sqlite:
         sqlite_load.load_sqlite(
@@ -160,6 +163,7 @@ def generate(args):
         "relationships": relationships,
         "truth": truth,
         "scenarios": scenarios,
+        "workflows": workflows,
         "deviations": deviations.records,
     }
 
@@ -214,6 +218,7 @@ def realism_report(result):
     add(f"history entries     {len(result['history'])}")
     add(f"relationships       {len(result['relationships'])}")
     add(f"eval scenarios      {len(result['scenarios'])}")
+    add(f"workflows           {len(result['workflows'])}")
     add("")
     add("-- AC distribution (per PBI) --")
     for size in sorted(ac_counts):

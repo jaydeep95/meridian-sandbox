@@ -1,0 +1,2122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QCF · Fabric Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --teal-900:#0A3F3A; --teal-800:#0D4F48; --teal-700:#0F6156; --teal-600:#137A6B; --teal-50:#EAF4F1;
+  --bg:#F5F7F7; --surface:#FFFFFF; --border:#E2E7E6; --border-strong:#CBD3D1;
+  --text-900:#152321; --text-700:#3A4643; --text-600:#4C5956; --text-500:#657370; --text-400:#93A19E;
+
+  --purple:#6D5BD0;      /* story / PBI          */
+  --navy:#26324A;        /* acceptance criteria  */
+  --orange:#C97A1F;      /* test case            */
+  --amber:#9A6410;       /* automation           */
+  --green:#12946E;       /* code                 */
+  --gray-node:#8A94A6;   /* defect               */
+  --api:#B4463A;         /* surface / api        */
+  --red:#B4322A;         /* stale                */
+
+  --radius-s:6px; --radius-m:10px;
+  --shadow-card:0 1px 2px rgba(10,30,27,.06), 0 1px 1px rgba(10,30,27,.04);
+  --shadow-pop:0 8px 24px rgba(10,30,27,.14), 0 2px 6px rgba(10,30,27,.08);
+  --mono:'IBM Plex Mono', ui-monospace, monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:'IBM Plex Sans',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text-900);
+  background:var(--bg);-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font-family:inherit}
+
+.screen{display:none;min-height:100vh}
+.screen.active{display:flex}
+
+/* ============================ LOGIN ============================ */
+#login-screen{width:100%}
+.login-form-panel{flex:0 0 44%;display:flex;align-items:center;justify-content:center;background:var(--surface);padding:40px}
+.login-form-inner{width:100%;max-width:340px}
+.login-logo{display:flex;align-items:center;gap:10px;margin-bottom:44px}
+.login-logo .mark{width:30px;height:30px;border-radius:7px;background:var(--teal-700);display:flex;align-items:center;
+  justify-content:center;color:#fff;font-weight:600;font-size:13px;font-family:var(--mono)}
+.login-logo .name{font-weight:600;font-size:16px;letter-spacing:-.01em}
+.login-logo .name span{color:var(--text-500);font-weight:500}
+.login-form-inner h1{font-size:22px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+.login-form-inner p.sub{margin:0 0 32px;color:var(--text-500);font-size:14px;line-height:1.5}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:12.5px;font-weight:600;color:var(--text-700);margin-bottom:6px;letter-spacing:.01em}
+.field input,.field select{width:100%;padding:10px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-s);
+  font-size:14px;color:var(--text-900);background:#fff;outline:none;transition:border-color .15s,box-shadow .15s}
+.field input:focus,.field select:focus{border-color:var(--teal-600);box-shadow:0 0 0 3px var(--teal-50)}
+.row-between{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.checkbox-line{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text-600)}
+.checkbox-line input{accent-color:var(--teal-700)}
+.link{font-size:13px;color:var(--teal-700);text-decoration:none;font-weight:500}
+.link:hover{text-decoration:underline}
+.btn-primary{width:100%;padding:11px 14px;border:none;border-radius:var(--radius-s);background:var(--teal-700);
+  color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}
+.btn-primary:hover{background:var(--teal-800)}
+.login-foot{margin-top:28px;padding-top:20px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-400)}
+.login-foot b{color:var(--teal-700);font-family:var(--mono);font-weight:600}
+.login-brand-panel{flex:1;position:relative;background:linear-gradient(160deg,var(--teal-900) 0%,var(--teal-700) 100%);
+  display:flex;flex-direction:column;justify-content:space-between;padding:48px;overflow:hidden;color:#EAF4F1}
+.login-brand-panel .tag{position:relative;z-index:2;max-width:380px}
+.login-brand-panel .tag .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+  color:#8FCBBE;margin-bottom:14px}
+.login-brand-panel .tag h2{font-size:28px;line-height:1.3;font-weight:600;margin:0;letter-spacing:-.01em}
+.login-brand-panel .tag p{margin-top:14px;font-size:14.5px;line-height:1.6;color:#C6E3DB;max-width:340px}
+.login-brand-panel .footline{position:relative;z-index:2;font-size:12.5px;color:#7FB5A9;font-family:var(--mono)}
+.brand-graph{position:absolute;inset:0;opacity:.55}
+
+/* ============================ APP SHELL ============================ */
+#app-screen{width:100%;flex-direction:column;height:100vh}
+.topbar{height:56px;flex:0 0 56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;
+  background:var(--surface);border-bottom:1px solid var(--border);position:relative;z-index:20}
+.topbar-left,.topbar-center,.topbar-right{display:flex;align-items:center;gap:10px}
+.brand-mini{display:flex;align-items:center;gap:9px;position:relative;cursor:pointer;padding:5px 6px;border-radius:var(--radius-s)}
+.brand-mini:hover{background:var(--bg)}
+.brand-mini .mark{width:26px;height:26px;border-radius:6px;background:var(--teal-700);display:flex;align-items:center;
+  justify-content:center;color:#fff;font-weight:600;font-size:11px;font-family:var(--mono)}
+.brand-mini .name{font-weight:600;font-size:14.5px;letter-spacing:-.01em}
+.brand-mini .menu-chev{color:var(--text-400);font-size:9px;margin-left:2px}
+.divider-v{width:1px;height:22px;background:var(--border);margin:0 4px}
+.switcher{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-s);
+  background:#fff;cursor:pointer;font-size:13px;font-weight:500;color:var(--text-900);position:relative;white-space:nowrap}
+.switcher:hover{border-color:var(--border-strong)}
+.switcher .dot-proj{width:7px;height:7px;border-radius:50%;background:var(--teal-600)}
+.switcher .chev{color:var(--text-400);font-size:10px;margin-left:2px}
+.dropdown-panel{position:absolute;top:calc(100% + 6px);left:0;min-width:220px;background:#fff;border:1px solid var(--border);
+  border-radius:var(--radius-m);box-shadow:var(--shadow-pop);padding:6px;display:none;z-index:50}
+.dropdown-panel.open{display:block}
+.dropdown-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--radius-s);font-size:13px;
+  cursor:pointer;color:var(--text-700)}
+.dropdown-item:hover{background:var(--bg)}
+.dropdown-item.selected{color:var(--text-900);font-weight:600}
+.dropdown-item.selected::after{content:"✓";color:var(--teal-700);font-weight:700;margin-left:auto}
+.dropdown-item .meta{font-size:11.5px;color:var(--text-400);font-family:var(--mono);margin-left:auto}
+.dropdown-item .dd-lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dropdown-section-label{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-400);padding:8px 10px 4px}
+.dd-list{max-height:300px;overflow-y:auto}
+.dd-search{padding:4px 4px 8px}
+.dd-search input{width:100%;padding:7px 9px;border:1px solid var(--border-strong);border-radius:var(--radius-s);
+  font-size:12.5px;outline:none}
+.dd-search input:focus{border-color:var(--teal-600);box-shadow:0 0 0 3px var(--teal-50)}
+.icon-btn{width:30px;height:30px;border-radius:var(--radius-s);border:1px solid var(--border);background:#fff;display:flex;
+  align-items:center;justify-content:center;cursor:pointer;color:var(--text-700);flex:0 0 auto}
+.icon-btn:hover{border-color:var(--border-strong);background:var(--bg)}
+.icon-btn svg{width:15px;height:15px}
+.status-pill{display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--border);border-radius:999px;
+  font-size:12px;color:var(--text-600);background:#fff;white-space:nowrap}
+.status-pill .sdot{width:7px;height:7px;border-radius:50%;background:var(--text-400)}
+.status-pill.online .sdot{background:var(--green)}
+.status-pill.online{color:var(--text-700)}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;
+  justify-content:center;font-size:12px;font-weight:600;cursor:pointer;font-family:var(--mono)}
+.app-menu-panel{min-width:180px;padding:6px}
+.menu-row{position:relative;display:flex;align-items:center;justify-content:space-between;padding:8px 10px;
+  border-radius:var(--radius-s);font-size:13px;color:var(--text-700);cursor:pointer}
+.menu-row:hover{background:var(--bg);color:var(--text-900)}
+.menu-row.primary{color:var(--teal-700);font-weight:600}
+.menu-row .care-r{font-size:11px;color:var(--text-400)}
+.menu-flyout{display:none;position:absolute;left:calc(100% + 6px);top:-6px;min-width:190px;background:#fff;
+  border:1px solid var(--border);border-radius:var(--radius-m);box-shadow:var(--shadow-pop);padding:6px;z-index:60}
+.menu-row:hover .menu-flyout{display:block}
+.menu-divider{height:1px;background:var(--border);margin:5px 2px}
+
+.app-body{flex:1;display:flex;min-height:0}
+
+/* ============================ SIDEBAR ============================ */
+.sidebar{width:272px;flex:0 0 272px;background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;
+  padding:18px 16px 24px;position:relative;transition:width .18s ease,flex-basis .18s ease,padding .18s ease}
+.sidebar.collapsed{width:52px;flex:0 0 52px;padding:18px 8px;overflow:visible}
+.sidebar.collapsed .sidebar-full{display:none}
+.sidebar-collapsed-rail{display:none;flex-direction:column;align-items:center;gap:16px}
+.sidebar.collapsed .sidebar-collapsed-rail{display:flex}
+.sidebar-toggle{position:absolute;top:16px;right:-13px;width:26px;height:26px;border-radius:50%;background:#fff;
+  border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:30;
+  color:var(--text-600);box-shadow:var(--shadow-card)}
+.sidebar-toggle:hover{color:var(--teal-700);border-color:var(--teal-600)}
+.sidebar-toggle svg{width:12px;height:12px;transition:transform .18s ease}
+.sidebar.collapsed .sidebar-toggle svg{transform:rotate(180deg)}
+.rail-icon{width:32px;height:32px;border-radius:var(--radius-s);display:flex;align-items:center;justify-content:center;
+  color:var(--text-500);cursor:pointer;border:1px solid transparent;position:relative}
+.rail-icon:hover{background:var(--bg);border-color:var(--border);color:var(--text-900)}
+.rail-icon svg{width:16px;height:16px}
+.rail-icon .rail-dot{position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;background:var(--teal-600)}
+.side-block{margin-bottom:22px}
+.side-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-400);margin-bottom:8px}
+.select-field{width:100%;display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--border-strong);
+  border-radius:var(--radius-s);background:#fff;font-size:13px;cursor:pointer;margin-bottom:8px;position:relative}
+.select-field:hover{border-color:var(--teal-600)}
+.select-field .label-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.select-field .id-tag,.dropdown-item .id-tag{font-family:var(--mono);font-size:11.5px;color:var(--teal-700);
+  background:var(--teal-50);padding:1px 6px;border-radius:4px;flex:0 0 auto}
+.select-field .chev{color:var(--text-400);font-size:10px;flex:0 0 auto}
+.select-field .dropdown-panel{min-width:100%;left:0}
+.depth-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.depth-input{width:56px;padding:7px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-s);
+  font-family:var(--mono);font-size:13px;text-align:center}
+.depth-slider{flex:1;accent-color:var(--teal-700)}
+.depth-hint{font-size:11.5px;color:var(--text-400);line-height:1.4}
+details.accordion{border:1px solid var(--border);border-radius:var(--radius-m);overflow:hidden;margin-bottom:8px}
+details.accordion summary{list-style:none;cursor:pointer;padding:10px 12px;font-size:12.5px;font-weight:600;
+  color:var(--text-700);display:flex;justify-content:space-between;align-items:center;background:var(--bg)}
+details.accordion summary::-webkit-details-marker{display:none}
+details.accordion summary .care{color:var(--text-400);transition:transform .15s;font-size:10px}
+details.accordion[open] summary .care{transform:rotate(90deg)}
+.accordion-body{padding:10px 12px}
+.legend-row{display:flex;align-items:center;justify-content:space-between;padding:5px 0;font-size:13px;cursor:pointer;
+  border-radius:4px;user-select:none}
+.legend-row:hover{background:var(--bg)}
+.legend-row.off{opacity:.38}
+.legend-left{display:flex;align-items:center;gap:8px;color:var(--text-700)}
+.legend-swatch{width:9px;height:9px;border-radius:3px;flex:0 0 auto}
+.legend-count{font-family:var(--mono);font-size:12px;color:var(--text-400)}
+.prov-row{padding:6px 0;cursor:pointer;border-radius:4px;user-select:none}
+.prov-row:hover{background:var(--bg)}
+.prov-row.off{opacity:.38}
+.prov-title{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--text-700)}
+.prov-line{width:16px;height:0;border-top:2px solid var(--green)}
+.prov-line.dashed{border-top:2px dashed var(--orange)}
+.prov-line.stale{border-top:2px dashed var(--red)}
+.prov-desc{font-size:11.5px;color:var(--text-400);margin-left:24px;margin-top:2px}
+
+/* ============================ CANVAS ============================ */
+.canvas-wrap{flex:1;position:relative;overflow:hidden;min-width:0}
+.canvas-area{position:absolute;inset:0;background-color:var(--bg);
+  background-image:radial-gradient(var(--border-strong) 1px,transparent 1px);background-size:20px 20px}
+.canvas-area svg,.canvas-area canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.statusbar{position:absolute;left:0;right:0;bottom:0;height:30px;display:flex;align-items:center;gap:8px;padding:0 14px;
+  background:rgba(255,255,255,.92);backdrop-filter:blur(4px);border-top:1px solid var(--border);font-size:11.5px;
+  color:var(--text-500);font-family:var(--mono);z-index:6;pointer-events:none}
+.statusbar b{color:var(--text-700);font-weight:600}
+.banner{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:7;background:#FFF8E8;border:1px solid #E8D6A8;
+  color:#7A5A12;font-size:12px;padding:7px 14px;border-radius:999px;display:none;max-width:76%;text-align:center;
+  box-shadow:var(--shadow-card)}
+.banner.err{background:#FDECEB;border-color:#F0C4C0;color:var(--red)}
+
+/* graph primitives */
+.nbox{cursor:pointer}
+.nbox.dim{opacity:.13}
+.eline.dim{opacity:.06}
+.nbox.hit rect{stroke:#152321;stroke-width:2.5}
+.nlabel{font-family:var(--mono);font-size:11px;fill:#fff;font-weight:600;pointer-events:none}
+.nsub{font-family:'IBM Plex Sans',sans-serif;font-size:9.5px;fill:rgba(255,255,255,.82);pointer-events:none}
+.lane{font-family:var(--mono);font-size:11px;fill:var(--text-400);letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
+.elabel{font-family:var(--mono);font-size:8.5px;fill:var(--text-400);pointer-events:none}
+.lanebg-a{fill:rgba(255,255,255,.55)}
+.lanebg-b{fill:rgba(255,255,255,.25)}
+
+/* ============================ DETAIL PANEL ============================ */
+#detail{position:absolute;right:14px;top:14px;bottom:44px;width:340px;z-index:8;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius-m);box-shadow:var(--shadow-pop);display:none;
+  flex-direction:column;overflow:hidden}
+#detail.open{display:flex}
+.detail-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border)}
+.detail-head b{font-family:var(--mono);font-size:13px}
+.detail-head .kind{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.06em;color:#fff;
+  padding:2px 8px;border-radius:999px}
+.detail-head .x{margin-left:auto;border:none;background:none;font-size:18px;color:var(--text-400);cursor:pointer;line-height:1}
+.detail-head .x:hover{color:var(--text-900)}
+#db{flex:1;overflow-y:auto;padding:12px 14px 18px}
+.mrow{font-size:12.5px;color:var(--text-900);margin:4px 0;line-height:1.45;word-break:break-word}
+.mrow b{color:var(--text-700)}
+.ml{font-family:var(--mono);font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--text-400);
+  margin:14px 0 6px;padding-top:8px;border-top:1px solid var(--border)}
+.ml:first-child{border-top:none;padding-top:0;margin-top:0}
+.conn{font-size:11.5px;margin:3px 0;display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:4px}
+.conn.expandable{cursor:pointer}
+.conn.expandable:hover{background:var(--bg)}
+.rel{font-family:var(--mono);font-size:9px;color:#fff;padding:1px 6px;border-radius:999px;white-space:nowrap;flex:0 0 auto}
+.flag{display:inline-block;font-family:var(--mono);font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:999px;
+  margin:2px 3px 0 0;background:#FDECEB;color:var(--red)}
+.jsonb{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-family:var(--mono);
+  font-size:10px;overflow:auto;max-height:200px;white-space:pre-wrap;margin:3px 0}
+.hl{margin-top:8px;font-family:var(--mono);font-size:11px;font-weight:600;color:#fff;background:var(--teal-700);
+  border:none;border-radius:6px;padding:6px 10px;cursor:pointer}
+.hl:hover{background:var(--teal-800)}
+/* hierarchy tree rows inside the detail panel */
+.htree{margin:2px 0}
+.hrow{display:flex;align-items:center;gap:6px;font-size:11.5px;padding:3px 4px;border-radius:4px;cursor:pointer;
+  white-space:nowrap;overflow:hidden}
+.hrow:hover{background:var(--bg)}
+.hrow .guide{color:var(--text-400);font-family:var(--mono);flex:0 0 auto}
+.hrow .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+.hrow .hid{font-family:var(--mono);font-size:11px;color:var(--text-900);flex:0 0 auto}
+.hrow .htitle{color:var(--text-500);overflow:hidden;text-overflow:ellipsis}
+.hrow.self{background:var(--teal-50)}
+.hcap{font-size:11px;color:var(--text-400);padding:4px}
+
+/* ============================ CHAT ============================ */
+.chatToggle{position:absolute;right:18px;bottom:44px;z-index:9;width:44px;height:44px;border-radius:50%;
+  background:var(--teal-700);color:#fff;border:none;font-size:19px;cursor:pointer;box-shadow:var(--shadow-pop)}
+.chatToggle:hover{background:var(--teal-800)}
+.chat{position:absolute;right:14px;bottom:40px;width:380px;max-height:74%;z-index:10;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius-m);box-shadow:var(--shadow-pop);display:none;flex-direction:column;
+  overflow:hidden}
+.chat.open{display:flex}
+.chat .ch{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid var(--border)}
+.chat .ch b{font-size:13px}
+.chat .ch .tag{font-family:var(--mono);font-size:9.5px;color:var(--teal-700);background:var(--teal-50);padding:2px 7px;
+  border-radius:999px}
+.chat .ch .x{margin-left:auto;border:none;background:none;font-size:18px;color:var(--text-400);cursor:pointer;line-height:1}
+.chat .body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:9px;min-height:120px}
+.msg{max-width:92%;font-size:12.5px;line-height:1.5;padding:9px 11px;border-radius:10px}
+.msg.u{align-self:flex-end;background:var(--teal-700);color:#fff;border-bottom-right-radius:3px}
+.msg.a{align-self:flex-start;background:var(--bg);border:1px solid var(--border);border-bottom-left-radius:3px}
+.msg .ids{font-family:var(--mono);font-size:11px;color:var(--text-500);margin-top:6px;line-height:1.8;word-break:break-all}
+.msg .idchip{display:inline-block;background:#fff;border:1px solid var(--border-strong);border-radius:6px;padding:1px 6px;
+  margin:2px 3px 0 0;cursor:pointer;color:var(--text-700)}
+.msg .idchip:hover{border-color:var(--teal-600);color:var(--teal-700);background:var(--teal-50)}
+.msg .num{font-size:21px;font-weight:700;color:var(--teal-700);font-family:var(--mono)}
+.msg .ml{margin-top:8px}
+.chips{flex:0 0 auto;padding:8px 12px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:5px;
+  max-height:110px;overflow:auto}
+.qchip{font-size:11px;border:1px solid var(--border);background:#fff;border-radius:999px;padding:5px 9px;cursor:pointer;
+  color:var(--text-700)}
+.qchip:hover{border-color:var(--teal-600);color:var(--teal-700)}
+.chat .inrow{flex:0 0 auto;display:flex;gap:7px;padding:10px 12px;border-top:1px solid var(--border)}
+.chat .inrow input{flex:1;font-size:12.5px;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;outline:none}
+.chat .inrow input:focus{border-color:var(--teal-600);box-shadow:0 0 0 3px var(--teal-50)}
+.chat .inrow button{border:none;background:var(--teal-700);color:#fff;border-radius:8px;padding:8px 13px;font-weight:600;
+  cursor:pointer;font-size:12.5px}
+
+/* ============================ IMPORT MODAL ============================ */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(11,25,23,.45);align-items:center;justify-content:center;
+  z-index:100;backdrop-filter:blur(1px)}
+.modal-overlay.open{display:flex}
+.modal-import{width:900px;max-width:92vw;height:600px;max-height:86vh;background:#fff;border-radius:var(--radius-m);
+  box-shadow:var(--shadow-pop);display:flex;flex-direction:column;overflow:hidden}
+.modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 20px;
+  border-bottom:1px solid var(--border);flex:0 0 auto}
+.modal-header h3{margin:0 0 4px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.modal-header p{margin:0;font-size:12.5px;color:var(--text-500);max-width:520px;line-height:1.5}
+.modal-body{flex:1;display:flex;min-height:0}
+.connector-list{width:250px;flex:0 0 250px;border-right:1px solid var(--border);overflow-y:auto;padding:12px}
+.connector-search input{width:100%;padding:8px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-s);
+  font-size:12.5px;margin-bottom:12px;outline:none}
+.connector-search input:focus{border-color:var(--teal-600);box-shadow:0 0 0 3px var(--teal-50)}
+.connector-group-label{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-400);
+  padding:10px 6px 6px}
+.connector-item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:var(--radius-s);cursor:pointer;
+  border:1px solid transparent}
+.connector-item:hover{background:var(--bg)}
+.connector-item.selected{background:var(--teal-50);border-color:#BFE0D8}
+.connector-item .c-tag{flex:0 0 auto;width:38px;height:26px;border-radius:6px;background:var(--navy);color:#fff;display:flex;
+  align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;font-weight:600}
+.connector-item .c-name{font-size:13px;font-weight:500;color:var(--text-900);flex:1}
+.connector-item .c-badge{font-size:10px;font-weight:600;color:var(--teal-700);background:var(--teal-50);padding:2px 6px;
+  border-radius:999px;flex:0 0 auto}
+.connector-config{flex:1;display:flex;flex-direction:column;min-width:0}
+.cc-header{padding:18px 22px 6px;flex:0 0 auto}
+.cc-header .cc-tag-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.cc-header .c-tag{width:34px;height:24px;border-radius:6px;background:var(--navy);color:#fff;display:flex;align-items:center;
+  justify-content:center;font-family:var(--mono);font-size:10px;font-weight:600}
+.cc-header h4{margin:0;font-size:15px;font-weight:600}
+.cc-header p{margin:0;font-size:12.5px;color:var(--text-500);line-height:1.5}
+.cc-fields{flex:1;overflow-y:auto;padding:10px 22px 18px}
+.cc-footer{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 22px;
+  border-top:1px solid var(--border)}
+.btn-secondary{padding:9px 14px;border:1px solid var(--border-strong);border-radius:var(--radius-s);background:#fff;
+  color:var(--text-700);font-size:13px;font-weight:600;cursor:pointer}
+.btn-secondary:hover{background:var(--bg)}
+.btn-primary-inline{padding:9px 16px;border:none;border-radius:var(--radius-s);background:var(--teal-700);color:#fff;
+  font-size:13px;font-weight:600;cursor:pointer}
+.btn-primary-inline:hover{background:var(--teal-800)}
+.dropzone{border:1.5px dashed var(--border-strong);border-radius:var(--radius-m);padding:26px;text-align:center;
+  font-size:12.5px;color:var(--text-500);margin-top:6px}
+.dropzone.hot{border-color:var(--teal-600);background:var(--teal-50)}
+
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:6px}
+::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+
+<!-- ============================ LOGIN ============================ -->
+<div class="screen active" id="login-screen">
+  <div class="login-form-panel">
+    <div class="login-form-inner">
+      <div class="login-logo">
+        <div class="mark">QC</div>
+        <div class="name">QCF <span>Quality Context Fabric</span></div>
+      </div>
+      <h1>Sign in</h1>
+      <p class="sub">Use your Waynautic workspace credentials to access the fabric.</p>
+      <form id="login-form">
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" placeholder="you@waynautic.com" value="raghav@waynautic.com" required />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" placeholder="password" value="meridian" required />
+        </div>
+        <div class="row-between">
+          <label class="checkbox-line"><input type="checkbox" checked /> Stay signed in</label>
+          <a class="link" href="#">Forgot password?</a>
+        </div>
+        <button type="submit" class="btn-primary">Sign in</button>
+      </form>
+      <div class="login-foot" id="loginFoot">Access is provisioned per workspace. Contact your admin for an invite.</div>
+    </div>
+  </div>
+
+  <div class="login-brand-panel">
+    <svg class="brand-graph" viewBox="0 0 500 700" preserveAspectRatio="xMidYMid slice">
+      <g stroke="#2E8C7C" stroke-width="1" opacity="0.5" id="brand-edges"></g>
+      <g id="brand-nodes"></g>
+    </svg>
+    <div class="tag">
+      <div class="eyebrow">Fabric Explorer</div>
+      <h2>Trace every requirement to the code that satisfies it.</h2>
+      <p>One shared fabric across PBIs, acceptance criteria, tests, and commits — indexed, not copied.</p>
+    </div>
+    <div class="footline">reasoning service · deterministic-first · v0.4</div>
+  </div>
+</div>
+
+<!-- ============================ APP ============================ -->
+<div class="screen" id="app-screen">
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mini" onclick="toggleDropdown(event,'app-menu-dd')">
+        <div class="mark">QC</div>
+        <div class="name">QCF</div>
+        <span class="menu-chev">▾</span>
+        <div class="dropdown-panel app-menu-panel" id="app-menu-dd">
+          <div class="menu-row">
+            <span>File</span><span class="care-r">›</span>
+            <div class="menu-flyout">
+              <div class="dropdown-item" onclick="reloadData(event)"><span class="dd-lab">Reload data</span></div>
+              <div class="dropdown-item" onclick="openImportModal(event)"><span class="dd-lab">Open local files…</span></div>
+            </div>
+          </div>
+          <div class="menu-row">
+            <span>View</span><span class="care-r">›</span>
+            <div class="menu-flyout" id="view-menu-flyout"></div>
+          </div>
+          <div class="menu-row">
+            <span>Project</span><span class="care-r">›</span>
+            <div class="menu-flyout">
+              <div class="dropdown-item"><span class="dd-lab">Settings</span></div>
+              <div class="dropdown-item"><span class="dd-lab">Members</span></div>
+            </div>
+          </div>
+          <div class="menu-divider"></div>
+          <div class="menu-row primary" onclick="openImportModal(event)"><span>Import…</span></div>
+          <div class="menu-row">
+            <span>Export</span><span class="care-r">›</span>
+            <div class="menu-flyout">
+              <div class="dropdown-item" onclick="exportJson(event)"><span class="dd-lab">Export view as JSON</span></div>
+              <div class="dropdown-item" onclick="exportSvg(event)"><span class="dd-lab">Export view as SVG</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="divider-v"></div>
+      <div class="switcher" onclick="toggleDropdown(event,'project-dd')">
+        <span class="dot-proj"></span>
+        <span>Meridian</span>
+        <span class="chev">▾</span>
+        <div class="dropdown-panel" id="project-dd">
+          <div class="dropdown-section-label">Projects</div>
+          <div class="dropdown-item selected"><span class="dd-lab">Meridian</span><span class="meta">sandbox</span></div>
+          <div class="dropdown-item"><span class="dd-lab">Atlas QA</span><span class="meta">planned</span></div>
+          <div class="dropdown-item"><span class="dd-lab">Northwind</span><span class="meta">planned</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="switcher" id="view-switcher" onclick="toggleDropdown(event,'view-dd')">
+        <span id="view-switcher-label">View: Traceability</span>
+        <span class="chev">▾</span>
+        <div class="dropdown-panel" id="view-dd" style="min-width:210px"></div>
+      </div>
+      <div class="icon-btn" title="Zoom to fit" onclick="fitView()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v4H5M15 4v4h4M9 20v-4H5M15 20v-4h4"/></svg>
+      </div>
+      <div class="icon-btn" title="Zoom in" onclick="zoomBy(1.2)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>
+      </div>
+      <div class="icon-btn" title="Zoom out" onclick="zoomBy(0.833)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="status-pill" id="status-pill">
+        <span class="sdot"></span>
+        <span id="svc-text">Reasoning service · offline</span>
+      </div>
+      <div class="avatar" title="Sign out" onclick="logout()">RS</div>
+    </div>
+  </div>
+
+  <div class="app-body">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-toggle" onclick="toggleSidebar()" title="Collapse panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 6l-6 6 6 6"/></svg>
+      </div>
+
+      <div class="sidebar-full">
+        <div class="side-block">
+          <div class="side-label">Scope</div>
+          <div class="select-field" id="dd-scope">
+            <span class="label-text">All PBIs</span><span class="chev">▾</span>
+            <div class="dropdown-panel"></div>
+          </div>
+
+          <div id="groupWrap" style="display:none">
+            <div class="side-label" style="margin-top:14px" id="groupLabel">Module</div>
+            <div class="select-field" id="dd-group">
+              <span class="id-tag"></span><span class="label-text">—</span><span class="chev">▾</span>
+              <div class="dropdown-panel"></div>
+            </div>
+          </div>
+
+          <div class="side-label" style="margin-top:14px">PBI</div>
+          <div class="select-field" id="dd-pbi">
+            <span class="id-tag">ALL</span><span class="label-text">All PBIs in this scope</span><span class="chev">▾</span>
+            <div class="dropdown-panel" style="min-width:300px"></div>
+          </div>
+        </div>
+
+        <div class="side-block">
+          <div class="side-label">Depth (hops from PBI)</div>
+          <div class="depth-row">
+            <input type="number" class="depth-input" id="depth-input" value="4" min="1" max="12" />
+            <input type="range" class="depth-slider" id="depth-slider" value="4" min="1" max="12" />
+          </div>
+          <div class="depth-hint" id="depth-hint">Depth 4 — hops out from the PBI root.</div>
+        </div>
+
+        <div class="side-block">
+          <details class="accordion" open>
+            <summary>Node types <span class="care">›</span></summary>
+            <div class="accordion-body" id="kindFilters"></div>
+          </details>
+
+          <details class="accordion">
+            <summary>Edge provenance <span class="care">›</span></summary>
+            <div class="accordion-body">
+              <div class="prov-row" data-f="structural">
+                <div class="prov-title"><span class="prov-line"></span>Structural · fact</div>
+                <div class="prov-desc">recorded / parsed · conf 1.0</div>
+              </div>
+              <div class="prov-row" data-f="derived">
+                <div class="prov-title"><span class="prov-line dashed"></span>Derived · inferred</div>
+                <div class="prov-desc">id-pattern, commit-mining · &lt;1</div>
+              </div>
+              <div class="prov-row" data-f="stale">
+                <div class="prov-title"><span class="prov-line stale"></span>Stale / low-confidence</div>
+                <div class="prov-desc">status=stale or conf &lt; 0.8</div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="sidebar-collapsed-rail">
+        <div class="rail-icon" onclick="toggleSidebar()" title="Scope">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg>
+        </div>
+        <div class="rail-icon" onclick="toggleSidebar()" title="PBI selection">
+          <span class="rail-dot"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+        </div>
+        <div class="rail-icon" onclick="toggleSidebar()" title="Depth">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h10M4 18h6"/></svg>
+        </div>
+        <div class="rail-icon" onclick="toggleSidebar()" title="Legend">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <div class="canvas-area" id="canvasArea">
+        <svg id="graph-svg"></svg>
+        <canvas id="c" style="display:none"></canvas>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div id="detail">
+        <div class="detail-head" id="detailHead"></div>
+        <div id="db"></div>
+      </div>
+
+      <button class="chatToggle" id="chatToggle" title="Ask the fabric">✦</button>
+      <div class="chat" id="chat">
+        <div class="ch"><b>Ask the fabric</b><span class="tag">deterministic</span><button class="x" id="chatX">×</button></div>
+        <div class="body" id="chatBody"></div>
+        <div class="chips" id="chatChips"></div>
+        <div class="inrow">
+          <input id="chatIn" placeholder="Ask, or click a query above… (e.g. 'no coverage')">
+          <button id="chatSend">Ask</button>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <span><b id="status-scope">—</b></span><span>·</span>
+        <span><b id="status-nodes">0</b> nodes</span><span>·</span>
+        <span><b id="status-edges">0</b> edges</span><span>·</span>
+        <span id="status-extra">scroll to zoom, drag to pan</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ IMPORT MODAL ============================ -->
+<div class="modal-overlay" id="import-modal-overlay" onclick="if(event.target===this) closeImportModal()">
+  <div class="modal-import">
+    <div class="modal-header">
+      <div>
+        <h3>Import data source</h3>
+        <p>Connect an external system to index into the fabric. Artifacts stay where they live — QCF stores metadata and links only.</p>
+      </div>
+      <div class="icon-btn" onclick="closeImportModal()" title="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="connector-list" id="connector-list">
+        <div class="connector-search"><input type="text" placeholder="Search connectors" oninput="filterConnectors(this.value)"/></div>
+
+        <div class="connector-group-label">This workspace</div>
+        <div class="connector-item selected" data-key="local" onclick="selectConnector('local')">
+          <div class="c-tag" style="background:var(--teal-700)">LOCAL</div><div class="c-name">Local JSON files</div><div class="c-badge">Live</div>
+        </div>
+
+        <div class="connector-group-label">Recommended for QCF</div>
+        <div class="connector-item" data-key="ado" onclick="selectConnector('ado')">
+          <div class="c-tag">ADO</div><div class="c-name">Azure DevOps</div><div class="c-badge">In use</div>
+        </div>
+        <div class="connector-item" data-key="github" onclick="selectConnector('github')">
+          <div class="c-tag">GH</div><div class="c-name">GitHub repo</div><div class="c-badge">In use</div>
+        </div>
+
+        <div class="connector-group-label">Requirements &amp; docs</div>
+        <div class="connector-item" data-key="jira" onclick="selectConnector('jira')">
+          <div class="c-tag">JIRA</div><div class="c-name">Jira</div>
+        </div>
+        <div class="connector-item" data-key="confluence" onclick="selectConnector('confluence')">
+          <div class="c-tag">CONF</div><div class="c-name">Confluence</div>
+        </div>
+
+        <div class="connector-group-label">Design &amp; QA</div>
+        <div class="connector-item" data-key="figma" onclick="selectConnector('figma')">
+          <div class="c-tag">FIG</div><div class="c-name">Wireframes (Figma)</div>
+        </div>
+        <div class="connector-item" data-key="cicd" onclick="selectConnector('cicd')">
+          <div class="c-tag">CI</div><div class="c-name">CI/CD pipeline</div>
+        </div>
+        <div class="connector-item" data-key="automation" onclick="selectConnector('automation')">
+          <div class="c-tag">AUTO</div><div class="c-name">Test automation</div>
+        </div>
+        <div class="connector-item" data-key="url" onclick="selectConnector('url')">
+          <div class="c-tag">URL</div><div class="c-name">Website URL</div>
+        </div>
+      </div>
+      <div class="connector-config" id="connector-config"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===========================================================================
+// constants
+// ===========================================================================
+const KHEX={story:'#6D5BD0',ac:'#26324A',test:'#C97A1F',playwright:'#9A6410',code:'#12946E',
+            defect:'#8A94A6',api:'#B4463A',wf:'#0F6156'};
+const KC={};for(const k in KHEX)KC[k]=parseInt(KHEX[k].slice(1),16);
+const KLABEL={story:'PBI / Story',ac:'Acceptance Criteria',test:'Test Cases',playwright:'Automation',
+              code:'Code / Service',defect:'Defects',api:'Surface / API',wf:'End to End Testcases'};
+const E2E_LABEL='End to End Testcases';
+const LANE_ORDER=['story','ac','test','playwright','code','defect'];
+const NS='http://www.w3.org/2000/svg';
+const EC={structural:'#12946E',derived:'#C97A1F',stale:'#B4322A'};
+
+function dispKind(k){return KLABEL[k]||k;}
+function dispType(t){if(t==null)return t;const s=(''+t).toLowerCase();
+  if(s==='workflow'||s==='e2e'||s.includes('end to end')||s.includes('end-to-end'))return E2E_LABEL;return t;}
+function edgeColor(cls){return EC[cls]||EC.derived;}
+function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+// ===========================================================================
+// schema adapter — unchanged semantics, tolerant of field-name variation
+// ===========================================================================
+function pick(o,ks){for(const k of ks){if(o&&o[k]!=null)return o[k];}return undefined;}
+const eF=e=>pick(e,['from','source','s','from_id','src']);
+const eT=e=>pick(e,['to','target','t','to_id','dst']);
+const eR=e=>pick(e,['rel','type','relationship','kind'])||'related';
+const eP=e=>(pick(e,['provenance','prov','source_system','origin'])||'').toString();
+const eC=e=>{const c=pick(e,['confidence','conf','c','score']);return c==null?null:Number(c);};
+const eS=e=>(pick(e,['status','state'])||'active').toString();
+
+function edgeClass(e){const st=eS(e).toLowerCase(),cf=eC(e);
+  if(st==='stale'||st==='superseded'||(cf!=null&&cf<0.8))return 'stale';
+  const p=eP(e).toLowerCase();
+  if(['ado','git','structural','human','automation-map','automation_map','parsed','ado-link','ado_link'].some(x=>p.includes(x)))return 'structural';
+  if(cf!=null&&cf>=1.0)return 'structural';return 'derived';}
+
+function nodeKind(id,t){
+  // ID PREFIX FIRST. A TC-* is a test regardless of its test_type: test_type is a
+  // SUBTYPE (Functional/Boundary/Workflow/API), not the node kind.
+  const s=(''+id).toUpperCase();
+  // 'code:' is unambiguous and MUST be tested before the workflow check: code nodes
+  // live under src/**/workflow/** and would otherwise match .includes('WORKFLOW').
+  if((''+id).startsWith('code:'))return 'code';
+  if(s.startsWith('WF-')||s.startsWith('WF_'))return 'wf';
+  if(s.includes('-AC')||s.includes(':AC')||/^AC[-_:]?\d/.test(s))return 'ac';
+  if(s.startsWith('PBI')||s.startsWith('US')||s.includes('WORKITEM'))return 'story';
+  if(s.startsWith('TC')||s.startsWith('TEST'))return 'test';
+  if(s.startsWith('PW')||s.includes('.SPEC'))return 'playwright';
+  if(s.startsWith('DEF')||s.startsWith('BUG'))return 'defect';
+  if(/^(GET|POST|PUT|DELETE|PATCH)\s+\//.test(''+id))return 'api';
+  if((''+id).startsWith('/'))return 'api';
+  if(t){t=(''+t).toLowerCase();
+    if(t.includes('stor')||t.includes('pbi'))return 'story';
+    if(t==='ac'||t.includes('criter')||t.includes('accept'))return 'ac';
+    if(t.includes('test'))return 'test';
+    if(t.includes('play')||t.includes('auto'))return 'playwright';
+    if(t.includes('defect')||t.includes('bug'))return 'defect';
+    if(t.includes('workflow')||t.includes('process'))return 'wf';
+    if(t.includes('code')||t.includes('service')||t.includes('module'))return 'code';}
+  if(s.startsWith('CODE')||s.includes('SERVICE')||s.includes('/'))return 'code';
+  return 'code';}
+
+// ===========================================================================
+// state
+// ===========================================================================
+let RAW={edges:[],meta:{},workflows:{},wfGroups:{}};
+let FULL={adj:{}};
+let CUR={root:null,nodes:[],edges:[]};
+const showEdge={structural:true,derived:true,stale:true};
+const showKind={story:true,ac:true,test:true,playwright:true,code:true,defect:true,api:true,wf:true};
+let depth=4, view='trace', WF_SOURCE='none';
+let SELECTED=null;                     // currently selected node id
+let VIEWBOX={w:1200,h:800};            // current SVG extent, for centring
+const MULTI_CAP=600;                   // node ceiling for the All-PBIs overview
+let PBI_INDEX=[];                      // [{id,title,module}]
+
+const VIEWS=[
+  {id:'trace', label:'Traceability'},
+  {id:'wfA',   label:'E2E groups'},
+  {id:'hier',  label:'Hierarchy'},
+  {id:'three', label:'3D'}
+];
+
+// ===========================================================================
+// loading
+// ===========================================================================
+const PATHS={
+  edges:['data/fabric/metadata_relationships.json','fabric/metadata_relationships.json','metadata_relationships.json'],
+  nodes:['data/ado/pbis.json','data/ado/test_cases.json','data/ado/defects.json','data/git/code_nodes.json',
+         'data/playwright/automation_inventory.json','ado/pbis.json','ado/test_cases.json','ado/defects.json',
+         'git/code_nodes.json','playwright/automation_inventory.json'],
+  wf:['data/scenarios/workflows.json','data/fabric/workflows.json','workflows.json']};
+
+async function tryFetch(ps){for(const p of ps){try{const r=await fetch(p);if(r.ok)return{path:p,data:await r.json()};}catch(e){}}return null;}
+
+async function autoLoad(){
+  const er=await tryFetch(PATHS.edges);
+  if(!er)return false;
+  ingestEdges(er.data);
+  for(const p of PATHS.nodes){const r=await tryFetch([p]);if(r)ingestNodes(r.data);}
+  const wf=await tryFetch(PATHS.wf); if(wf)ingestWorkflows(wf.data);
+  buildAdjacency(); detectWorkflows(); buildPbiIndex();
+  return true;}
+
+function ingestEdges(arr){if(!Array.isArray(arr))arr=arr.edges||arr.relationships||arr.data||[];
+  RAW.edges=arr.map(e=>({from:eF(e),to:eT(e),rel:eR(e),prov:eP(e),conf:eC(e),status:eS(e),cls:edgeClass(e)}))
+               .filter(e=>e.from&&e.to);}
+function ingestNodes(arr){if(!Array.isArray(arr))arr=arr.items||arr.data||Object.values(arr);if(!Array.isArray(arr))return;
+  arr.forEach(o=>{const id=pick(o,['id','ID','key','pbi_id','tc_id']);if(!id)return;
+    RAW.meta[id]=Object.assign(RAW.meta[id]||{},{title:pick(o,['title','name','objective','Title']),
+      type:pick(o,['type','entity_type','work_item_type','test_type']),flags:pick(o,['quality_flags','flags']),
+      health:pick(o,['health']),workflow:pick(o,['workflow','process','module','epic']),meta:o});});}
+function ingestWorkflows(data){
+  if(Array.isArray(data))data.forEach(w=>{const id=pick(w,['id','name']);if(id)RAW.workflows[id]={def:w};});
+  else for(const k in data)RAW.workflows[k]={def:data[k]};}
+function looksLikeEdges(j){let a=Array.isArray(j)?j:(j.edges||j.relationships||j.data);
+  return Array.isArray(a)&&a.length&&!!(eF(a[0])&&eT(a[0]));}
+
+function buildAdjacency(){FULL.adj={};
+  RAW.edges.forEach(e=>{(FULL.adj[e.from]=FULL.adj[e.from]||[]).push(e);(FULL.adj[e.to]=FULL.adj[e.to]||[]).push(e);});}
+
+function detectWorkflows(){RAW.wfGroups={};let any=false;
+  for(const k in RAW.workflows){const d=RAW.workflows[k].def||{};const pbis=pick(d,['pbis','stories','members'])||[];
+    if(pbis.length){RAW.wfGroups[k]=new Set(pbis);any=true;}}
+  if(any){WF_SOURCE='file';return;}
+  RAW.edges.forEach(e=>{
+    if(nodeKind(e.from,(RAW.meta[e.from]||{}).type)==='wf'){(RAW.wfGroups[e.from]=RAW.wfGroups[e.from]||new Set()).add(e.to);any=true;}
+    if(nodeKind(e.to,(RAW.meta[e.to]||{}).type)==='wf'){(RAW.wfGroups[e.to]=RAW.wfGroups[e.to]||new Set()).add(e.from);any=true;}});
+  if(any){WF_SOURCE='edges';return;}
+  for(const id in RAW.meta){const w=RAW.meta[id].workflow;
+    if(w&&nodeKind(id,RAW.meta[id].type)==='story'){(RAW.wfGroups[w]=RAW.wfGroups[w]||new Set()).add(id);any=true;}}
+  WF_SOURCE=any?'field':'none';}
+
+function kindOf(id){return nodeKind(id,(RAW.meta[id]||{}).type);}
+function titleOf(id){const m=RAW.meta[id]||{};return m.title?(''+m.title):'';}
+
+// ===========================================================================
+// subgraph (depth-limited BFS, code stop-rule)
+// ===========================================================================
+function resolveId(root){if(FULL.adj[root])return root;
+  const hit=Object.keys(FULL.adj).find(k=>k.toUpperCase()===String(root).toUpperCase()
+    ||k.toUpperCase().endsWith(':'+String(root).toUpperCase())
+    ||k.toUpperCase().includes(String(root).toUpperCase()));
+  return hit||root;}
+
+function buildSubgraph(root,maxDepth){root=resolveId(root);
+  const seen=new Map([[root,0]]),q=[root],used=new Set(),edges=[];
+  while(q.length){const cur=q.shift();const d=seen.get(cur);const ck=kindOf(cur);
+    if(d>=maxDepth)continue;
+    (FULL.adj[cur]||[]).forEach(e=>{const other=e.from===cur?e.to:e.from;const ok=kindOf(other);
+      const rec=()=>{const k=e.from+'|'+e.to+'|'+e.rel;if(!used.has(k)){used.add(k);edges.push(e);}};
+      // code stop-rule: record the edge but do not expand out of code into non-code
+      if(ck==='code'&&other!==root&&ok!=='code'&&!seen.has(other)){rec();return;}
+      rec();if(!seen.has(other)){seen.set(other,d+1);q.push(other);}});}
+  const nodes=[...seen.keys()].map(id=>{const m=RAW.meta[id]||{};
+    return{id,kind:kindOf(id),depth:seen.get(id),meta:{title:m.title,flags:m.flags,health:m.health,workflow:m.workflow,meta:m.meta}};});
+  const eList=edges.filter(e=>seen.has(e.from)&&seen.has(e.to))
+    .map(e=>({s:e.from,t:e.to,rel:e.rel,prov:e.prov,c:e.conf,cls:e.cls,status:e.status}));
+  return{root,nodes,edges:eList};}
+
+function buildOverview(pbiIds,maxDepth){
+  const nodes=new Map(),edgeKeys=new Set(),edges=[];let capped=false;
+  for(const root of pbiIds){
+    const sub=buildSubgraph(root,maxDepth);
+    for(const n of sub.nodes)if(!nodes.has(n.id))nodes.set(n.id,n);
+    for(const e of sub.edges){const k=e.s+'|'+e.t+'|'+e.rel;if(!edgeKeys.has(k)){edgeKeys.add(k);edges.push(e);}}
+    if(nodes.size>MULTI_CAP){capped=true;break;}}
+  return{root:pbiIds[0]||'',nodes:[...nodes.values()],edges,capped};}
+
+function visibleNodes(){return CUR.nodes.filter(n=>showKind[n.kind]!==false);}
+function visibleEdges(){const vis=new Set(visibleNodes().map(n=>n.id));
+  // `cls||'structural'` guards synthetic edges that carry no provenance
+  return CUR.edges.filter(e=>vis.has(e.s)&&vis.has(e.t)&&showEdge[e.cls||'structural']);}
+
+// ===========================================================================
+// upstream / downstream closure — the basis of click-to-highlight
+//   downstream = follow edges in their from -> to direction
+//   upstream   = follow them backwards
+// Computed over the FULL graph so the detail panel can show links the current
+// depth setting has cropped out of the canvas.
+// ===========================================================================
+function walkDir(start,dir){
+  const acc=new Set(),seen=new Set([start]),q=[start];
+  while(q.length){const c=q.shift();
+    (FULL.adj[c]||[]).forEach(e=>{
+      const isOut=e.from===c;
+      if(dir==='down'&&!isOut)return;
+      if(dir==='up'&&isOut)return;
+      const other=isOut?e.to:e.from;
+      if(seen.has(other))return;
+      seen.add(other);acc.add(other);q.push(other);});}
+  return acc;}
+
+function relatedSets(id){
+  const down=walkDir(id,'down'),up=walkDir(id,'up');
+  const all=new Set([id]);down.forEach(x=>all.add(x));up.forEach(x=>all.add(x));
+  return{up,down,all};}
+
+function nearestStory(id){
+  if(kindOf(id)==='story')return id;
+  const seen=new Set([id]),q=[id];
+  while(q.length){const c=q.shift();
+    for(const e of (FULL.adj[c]||[])){const o=e.from===c?e.to:e.from;
+      if(seen.has(o))continue;
+      if(kindOf(o)==='story')return o;
+      seen.add(o);q.push(o);}}
+  return null;}
+
+// ===========================================================================
+// SVG helpers
+// ===========================================================================
+const svg=document.getElementById('graph-svg');
+function E(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);
+  if(txt!=null)e.textContent=txt;return e;}
+function clearSvg(){while(svg.firstChild)svg.removeChild(svg.firstChild);}
+let pan={x:0,y:0,s:1},panning=false,psx,psy,panMoved=false;
+function applyPan(){const vp=svg.querySelector('#viewport');
+  if(vp)vp.setAttribute('transform','translate('+pan.x+','+pan.y+') scale('+pan.s+')');}
+
+function drawEdge(vp,A,B,rel,cls,x1o,x2o){
+  const col=edgeColor(cls),mx=(A.x+B.x)/2;
+  const p=E('path',{d:'M'+(A.x+(x1o||56))+','+A.y+' C '+mx+','+A.y+' '+mx+','+B.y+' '+(B.x-(x2o||56))+','+B.y,
+    fill:'none',stroke:col,'stroke-width':1.8,opacity:.82,class:'eline'});
+  if(cls!=='structural')p.setAttribute('stroke-dasharray','5,4');
+  vp.appendChild(p);
+  if(rel)vp.appendChild(E('text',{class:'elabel',x:mx,y:(A.y+B.y)/2-4,'text-anchor':'middle'},rel));
+  p._e={s:A.id,t:B.id};return p;}
+
+function drawNode(vp,n,w,h){
+  const c=KHEX[n.kind]||'#8A94A6',g=E('g',{class:'nbox'}),root=n.id===CUR.root;
+  g.appendChild(E('rect',{x:n.x-w/2,y:n.y-h/2,width:w,height:h,rx:8,fill:c,
+    stroke:root?'#152321':'none','stroke-width':root?2.5:0}));
+  g.appendChild(E('text',{class:'nlabel',x:n.x,y:n.y-(n.sub?2:-4),'text-anchor':'middle'},n.label||n.id));
+  if(n.sub)g.appendChild(E('text',{class:'nsub',x:n.x,y:n.y+12,'text-anchor':'middle'},n.sub));
+  g.addEventListener('click',ev=>{ev.stopPropagation();selectNode(n.id);});
+  g._node=n;vp.appendChild(g);n._g=g;return g;}
+
+function nodeSub(n){const m=n.meta||{};if(m.title)return(''+m.title).slice(0,20);return dispKind(n.kind);}
+function setViewBox(w,h){VIEWBOX={w:w,h:h};svg.setAttribute('viewBox','0 0 '+w+' '+h);}
+
+// ===========================================================================
+// VIEW: traceability (layered lanes)
+// ===========================================================================
+function renderTrace(){
+  clearSvg();showCanvas(false);
+  const vp=E('g',{id:'viewport'});svg.appendChild(vp);
+  const nodes=visibleNodes(),edges=visibleEdges();
+  const lanes=LANE_ORDER.filter(k=>showKind[k]!==false&&nodes.some(n=>n.kind===k));
+  if(!lanes.length){setViewBox(1000,400);setSub(0,0);return;}
+  const L0=140,LW=210,laneX={};lanes.forEach((k,i)=>laneX[k]=L0+i*LW);
+  const topPad=54,rowH=64;
+  const H=Math.max(560,120+Math.max(...lanes.map(k=>nodes.filter(n=>n.kind===k).length))*rowH);
+  const W=Math.max(1000,L0+lanes.length*LW+60);
+  lanes.forEach((k,i)=>{
+    vp.appendChild(E('rect',{class:i%2?'lanebg-b':'lanebg-a',x:laneX[k]-95,y:topPad-14,width:LW-10,height:H-topPad,rx:8}));
+    vp.appendChild(E('text',{class:'lane',x:laneX[k],y:topPad-24,'text-anchor':'middle'},KLABEL[k]||k));});
+  const byLane={};lanes.forEach(k=>byLane[k]=[]);
+  nodes.forEach(n=>{if(byLane[n.kind])byLane[n.kind].push(n);});
+  lanes.forEach(k=>{byLane[k].sort((a,b)=>a.depth-b.depth||a.id.localeCompare(b.id));
+    byLane[k].forEach((n,i)=>{n.x=laneX[k];n.y=topPad+40+i*rowH;n.label=n.id;n.sub=nodeSub(n);});});
+  const pos={};nodes.forEach(n=>pos[n.id]=n);
+  edges.forEach(e=>{const A=pos[e.s],B=pos[e.t];if(!A||!B)return;
+    const ai=lanes.indexOf(A.kind),bi=lanes.indexOf(B.kind);const L=ai<=bi?A:B,R=ai<=bi?B:A;
+    drawEdge(vp,L,R,e.rel,e.cls);});
+  nodes.forEach(n=>drawNode(vp,n,n.id===CUR.root?128:112,n.id===CUR.root?46:40));
+  markGaps(vp,nodes,edges);
+  setViewBox(W,H);pan={x:0,y:0,s:1};applyPan();
+  setSub(nodes.length,edges.length);}
+
+function markGaps(vp,nodes,edges){
+  const out={};edges.forEach(e=>{(out[e.s]=out[e.s]||[]).push(e);});
+  nodes.forEach(n=>{let gap=false;
+    if(n.kind==='ac'&&!(out[n.id]||[]).some(e=>kindOf(e.t)==='test'))gap=true;
+    if(n.kind==='test'&&!(out[n.id]||[]).some(e=>kindOf(e.t)==='playwright'))gap=true;
+    if(n.kind==='story'&&!(out[n.id]||[]).some(e=>kindOf(e.t)==='ac'))gap=true;
+    if(gap){const cx=n.x+(n.id===CUR.root?70:62);
+      vp.appendChild(E('circle',{cx:cx,cy:n.y,r:9,fill:'#FDECEB',stroke:'#B4322A','stroke-width':1.5}));
+      vp.appendChild(E('text',{x:cx,y:n.y+3.5,'text-anchor':'middle','font-size':11,fill:'#B4322A','font-weight':700},'!'));}});}
+
+// ===========================================================================
+// VIEW: E2E groups
+// ===========================================================================
+function renderWorkflowA(){
+  clearSvg();showCanvas(false);
+  if(WF_SOURCE==='none'){emptyWorkflow();return;}
+  const vp=E('g',{id:'viewport'});svg.appendChild(vp);
+  const root=CUR.root;
+  const wfs=Object.keys(RAW.wfGroups).filter(w=>RAW.wfGroups[w].has(root));
+  const useWfs=wfs.length?wfs:Object.keys(RAW.wfGroups).slice(0,3);
+  const lanes=['wf','story','ac','test','playwright'];
+  const L0=140,LW=215,laneX={};lanes.forEach((k,i)=>laneX[k]=L0+i*LW);
+  const topPad=54,rowH=60,placed={},rowsByLane={};
+  lanes.forEach(k=>rowsByLane[k]=[]);
+  lanes.forEach(k=>vp.appendChild(E('text',{class:'lane',x:laneX[k],y:topPad-20,'text-anchor':'middle'},
+    k==='wf'?E2E_LABEL:(KLABEL[k]||k))));
+  const nEdges=[];
+  useWfs.forEach(wf=>{
+    const pbis=[...RAW.wfGroups[wf]];
+    pbis.forEach(pb=>{
+      const sg=buildSubgraph(pb,Math.min(depth,4));
+      sg.nodes.forEach(n=>{if(!showKind[n.kind])return;if(!rowsByLane[n.kind])return;
+        if(!placed[n.id]){placed[n.id]={id:n.id,kind:n.kind,meta:n.meta};rowsByLane[n.kind].push(placed[n.id]);}});
+      sg.edges.forEach(e=>nEdges.push(e));
+      nEdges.push({s:wf,t:pb,rel:'contains',cls:'structural'});});
+    if(!placed[wf]){const d=(RAW.workflows[wf]&&RAW.workflows[wf].def)||{};
+      placed[wf]={id:wf,kind:'wf',meta:{title:d.title||d.name||''}};rowsByLane.wf.push(placed[wf]);}});
+  const H=Math.max(560,120+Math.max(...lanes.map(k=>rowsByLane[k].length))*rowH);
+  lanes.forEach((k,i)=>vp.insertBefore(E('rect',{class:i%2?'lanebg-b':'lanebg-a',x:laneX[k]-98,y:topPad-14,
+    width:LW-8,height:H-topPad,rx:8}),vp.firstChild));
+  lanes.forEach(k=>rowsByLane[k].forEach((n,i)=>{n.x=laneX[k];n.y=topPad+40+i*rowH;n.label=n.id;n.sub=nodeSub(n);}));
+  const pos={};Object.values(placed).forEach(n=>pos[n.id]=n);
+  const seen=new Set();
+  nEdges.forEach(e=>{const A=pos[e.s],B=pos[e.t];if(!A||!B)return;
+    const kk=e.s+'|'+e.t;if(seen.has(kk))return;seen.add(kk);
+    if(!showEdge[e.cls||'structural'])return;
+    const li=lanes.indexOf(A.kind),ri=lanes.indexOf(B.kind);const L=li<=ri?A:B,R=li<=ri?B:A;
+    drawEdge(vp,L,R,e.rel,e.cls||'structural');});
+  Object.values(placed).forEach(n=>{if(showKind[n.kind]!==false||n.kind==='wf')drawNode(vp,n,n.kind==='wf'?120:108,40);});
+  const W=L0+lanes.length*LW+60;
+  setViewBox(W,H);pan={x:0,y:0,s:1};applyPan();
+  setSub(Object.keys(placed).length,seen.size,'grouping ('+WF_SOURCE+')');}
+
+function emptyWorkflow(){
+  clearSvg();const vp=E('g',{id:'viewport'});svg.appendChild(vp);
+  vp.appendChild(E('text',{x:60,y:110,'font-size':15,'font-weight':700,fill:'#152321'},'No End to End Testcase links in the data'));
+  ['Views need PBIs linked to workflows. The tool looked for, in order:',
+   '1. a workflow file  (data/scenarios/workflows.json)  with {WF:{pbis:[...], steps:[...]}}',
+   '2. workflow-kind nodes with edges to PBIs  (WF-X --contains--> PBI-001)',
+   '3. a "workflow" / "module" / "epic" field on each PBI in pbis.json'
+  ].forEach((t,i)=>vp.appendChild(E('text',{x:60,y:150+i*26,'font-size':12.5,fill:'#657370','font-family':'monospace'},t)));
+  setViewBox(1000,400);setSub(0,0);}
+
+// ===========================================================================
+// VIEW: hierarchy (rooted tree) — replaces the old E2E sequence view
+// A BFS spanning tree over the current subgraph, laid out top-down with each
+// parent centred over its children. Edges that are not tree edges are still
+// drawn, faintly, so nothing in the subgraph silently disappears.
+// ===========================================================================
+const VROOT='__ALL__';
+function renderHierarchy(){
+  clearSvg();showCanvas(false);
+  const vp=E('g',{id:'viewport'});svg.appendChild(vp);
+  const nodes=visibleNodes(),edges=visibleEdges();
+  if(!nodes.length){setViewBox(1000,400);setSub(0,0);return;}
+  const byId={};nodes.forEach(n=>byId[n.id]=n);
+
+  const out={},inn={};
+  edges.forEach(e=>{(out[e.s]=out[e.s]||[]).push(e);(inn[e.t]=inn[e.t]||[]).push(e);});
+
+  // roots: the focused PBI if it is on canvas, else every story (virtual parent)
+  let roots;
+  if(byId[CUR.root])roots=[CUR.root];
+  else{const stories=nodes.filter(n=>n.kind==='story').map(n=>n.id);
+       roots=stories.length?stories:[nodes[0].id];}
+  const virtual=roots.length>1;
+
+  const children={},level={},treeRel={},seen=new Set();
+  const q=[];
+  if(virtual){children[VROOT]=[];level[VROOT]=0;
+    roots.forEach(r=>{seen.add(r);level[r]=1;children[VROOT].push(r);q.push(r);});}
+  else{roots.forEach(r=>{seen.add(r);level[r]=0;q.push(r);});}
+  while(q.length){const c=q.shift();
+    const nexts=[].concat((out[c]||[]).map(e=>({id:e.t,rel:e.rel,cls:e.cls})),
+                          (inn[c]||[]).map(e=>({id:e.s,rel:e.rel,cls:e.cls})));
+    nexts.forEach(nx=>{if(seen.has(nx.id))return;seen.add(nx.id);
+      (children[c]=children[c]||[]).push(nx.id);
+      level[nx.id]=level[c]+1;treeRel[nx.id]=nx;q.push(nx.id);});}
+
+  // unreached nodes (filtered kinds can disconnect the tree) hang off the root
+  const orphan=nodes.filter(n=>!seen.has(n.id)).map(n=>n.id);
+  if(orphan.length){const host=virtual?VROOT:roots[0];
+    orphan.forEach(o=>{seen.add(o);(children[host]=children[host]||[]).push(o);level[o]=level[host]+1;});}
+
+  const NW=152,NH=44,GAPX=18,GAPY=104;
+  const xOf={};let cursor=0;
+  (function place(id){
+    const ch=children[id]||[];
+    if(!ch.length){xOf[id]=cursor*(NW+GAPX);cursor++;return xOf[id];}
+    const xs=ch.map(place);
+    xOf[id]=(xs[0]+xs[xs.length-1])/2;return xOf[id];
+  })(virtual?VROOT:roots[0]);
+
+  const pad=90;
+  const pos={};
+  Object.keys(xOf).forEach(id=>{pos[id]={id:id,x:xOf[id]+pad,y:pad+level[id]*GAPY};});
+  const maxLevel=Math.max(...Object.keys(level).map(k=>level[k]));
+  const W=cursor*(NW+GAPX)+pad*2, H=pad*2+maxLevel*GAPY+NH;
+
+  // non-tree edges first, faint
+  edges.forEach(e=>{const A=pos[e.s],B=pos[e.t];if(!A||!B)return;
+    if(treeRel[e.t]&&(children[e.s]||[]).indexOf(e.t)>=0)return;
+    if(treeRel[e.s]&&(children[e.t]||[]).indexOf(e.s)>=0)return;
+    const p=E('path',{d:'M'+A.x+','+A.y+' Q '+((A.x+B.x)/2)+','+((A.y+B.y)/2+40)+' '+B.x+','+B.y,
+      fill:'none',stroke:edgeColor(e.cls),'stroke-width':1.1,opacity:.20,class:'eline','stroke-dasharray':'3,4'});
+    p._e={s:e.s,t:e.t};vp.appendChild(p);});
+
+  // tree edges
+  Object.keys(children).forEach(pid=>{const A=pos[pid];if(!A)return;
+    children[pid].forEach(cid=>{const B=pos[cid];if(!B)return;
+      const rel=treeRel[cid]||{rel:'',cls:'structural'};
+      const my=(A.y+NH/2+B.y-NH/2)/2;
+      const p=E('path',{d:'M'+A.x+','+(A.y+NH/2)+' C '+A.x+','+my+' '+B.x+','+my+' '+B.x+','+(B.y-NH/2),
+        fill:'none',stroke:edgeColor(rel.cls||'structural'),'stroke-width':1.7,opacity:.8,class:'eline'});
+      if((rel.cls||'structural')!=='structural')p.setAttribute('stroke-dasharray','5,4');
+      p._e={s:pid,t:cid};vp.appendChild(p);
+      if(rel.rel)vp.appendChild(E('text',{class:'elabel',x:(A.x+B.x)/2,y:my-2,'text-anchor':'middle'},rel.rel));});});
+
+  // nodes
+  Object.keys(pos).forEach(id=>{
+    const p=pos[id];
+    if(id===VROOT){
+      const g=E('g',{class:'nbox'});
+      g.appendChild(E('rect',{x:p.x-NW/2,y:p.y-NH/2,width:NW,height:NH,rx:8,fill:'#0F6156'}));
+      g.appendChild(E('text',{class:'nlabel',x:p.x,y:p.y-2,'text-anchor':'middle'},'ALL PBIs'));
+      g.appendChild(E('text',{class:'nsub',x:p.x,y:p.y+12,'text-anchor':'middle'},roots.length+' roots in scope'));
+      vp.appendChild(g);return;}
+    const n=byId[id]||{id:id,kind:kindOf(id),meta:{title:titleOf(id)}};
+    n.x=p.x;n.y=p.y;n.label=id;n.sub=nodeSub(n);
+    drawNode(vp,n,NW,NH);});
+
+  setViewBox(W,H);pan={x:0,y:0,s:1};applyPan();
+  setSub(Object.keys(pos).length-(virtual?1:0),edges.length,
+    'hierarchy · '+(virtual?'virtual root':CUR.root)+' · '+(maxLevel+1)+' levels');}
+
+// ===========================================================================
+// VIEW: 3D
+//
+// The connector bug this replaces: the old layout normalised every graph to a
+// fixed radius-62 ball (SC = 62 / maxRadius) while sphere radii stayed constant.
+// At 600 nodes that produced a median edge length of 2.3 units between spheres
+// of radius 2.4-6.4 — every connector was geometrically buried inside the two
+// nodes it joined, so the graph looked like disconnected balls.
+//
+// Two changes fix it, and the second one *guarantees* the fix rather than
+// tuning towards it:
+//   1. scale by MEDIAN EDGE LENGTH, not by the outer radius, so density is
+//      independent of node count;
+//   2. run a collision-relaxation pass that enforces
+//         distance(a,b) >= radius(a) + radius(b) + CLEAR
+//      for every pair. No sphere can swallow another, so every edge has at
+//      least CLEAR units of visible line.
+// ===========================================================================
+let three={};
+const LABEL_LIMIT=160;      // above this, only the best-connected nodes get labels
+let CLEAR=3.0;              // guaranteed visible connector length, in world units
+let SIZE_SCALE=1;           // spheres shrink as the graph grows, so lines stay readable
+
+function nodeSize3(n){
+  const b=n.kind==='story'?4.6:n.kind==='ac'?2.4:n.kind==='test'?3:
+          n.kind==='playwright'?2.8:n.kind==='defect'?2.6:n.kind==='wf'?5:3;
+  return (n.id===CUR.root?b*1.35:b)*SIZE_SCALE;}
+
+// At overview scale a solid ball of full-size spheres hides its own interior, so
+// trade sphere volume for connector clearance as the node count climbs.
+function tuneForSize(N){
+  SIZE_SCALE = N>300?0.55 : N>160?0.75 : 1;
+  CLEAR      = N>300?5.0  : N>160?4.0  : 3.0;}
+
+function showCanvas(on){
+  document.getElementById('c').style.display=on?'block':'none';
+  svg.style.display=on?'none':'block';}
+
+function render3D(){showCanvas(true);init3D();build3D();}
+
+function init3D(){
+  if(three.renderer){resize3D();return;}
+  const cv=document.getElementById('c'),area=document.getElementById('canvasArea');
+  three.scene=new THREE.Scene();
+  three.camera=new THREE.PerspectiveCamera(60,1,0.1,20000);
+  three.renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+  three.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  three.scene.add(new THREE.AmbientLight(0xffffff,0.92));
+  const dl=new THREE.DirectionalLight(0xffffff,0.5);dl.position.set(80,120,100);three.scene.add(dl);
+  three.ray=new THREE.Raycaster();
+  three.rot={x:.35,y:0};three.dist=200;three.fitDist=200;three.auto=true;three.drag=false;three.userZoom=false;
+  three.target=new THREE.Vector3();three.want=new THREE.Vector3();
+  three.meshes=[];three.lines=[];three.sprites=[];
+  resize3D();
+
+  cv.addEventListener('pointerdown',e=>{three.drag=true;three.auto=false;three.moved=false;
+    three.px=e.clientX;three.py=e.clientY;});
+  addEventListener('pointerup',e=>{
+    if(view!=='three'||!three.drag)return;
+    three.drag=false;
+    if(three.moved)return;
+    const r=cv.getBoundingClientRect();
+    const mx=((e.clientX-r.left)/r.width)*2-1, my=-((e.clientY-r.top)/r.height)*2+1;
+    three.ray.setFromCamera({x:mx,y:my},three.camera);
+    const hit=three.ray.intersectObjects(three.meshes.filter(m=>m.visible))[0];
+    if(hit)selectNode(hit.object.userData.id); else clearSelection();});
+  addEventListener('pointermove',e=>{if(view!=='three'||!three.drag)return;
+    three.moved=true;
+    three.rot.y+=(e.clientX-three.px)*0.006;
+    three.rot.x=Math.max(-1.4,Math.min(1.4,three.rot.x+(e.clientY-three.py)*0.006));
+    three.px=e.clientX;three.py=e.clientY;});
+  cv.addEventListener('wheel',e=>{if(view!=='three')return;e.preventDefault();
+    three.userZoom=true;
+    // zoom step proportional to distance, so it stays usable at any graph size
+    three.dist=Math.max(12,Math.min(three.fitDist*5,three.dist*(1+e.deltaY*0.0012)));},{passive:false});
+
+  (function loop(){requestAnimationFrame(loop);
+    if(view!=='three'||!three.renderer)return;
+    if(three.auto)three.rot.y+=0.0016;
+    three.target.lerp(three.want,0.14);
+    const d=three.dist,cx=Math.cos(three.rot.x);
+    three.camera.position.set(three.target.x+Math.sin(three.rot.y)*cx*d,
+                             three.target.y+Math.sin(three.rot.x)*d,
+                             three.target.z+Math.cos(three.rot.y)*cx*d);
+    three.camera.lookAt(three.target);
+    three.renderer.render(three.scene,three.camera);})();}
+
+function resize3D(){
+  if(!three.renderer)return;
+  const area=document.getElementById('canvasArea');
+  const w=area.clientWidth||1,h=area.clientHeight||1;
+  three.camera.aspect=w/h;three.camera.updateProjectionMatrix();
+  three.renderer.setSize(w,h,false);}
+
+function build3D(){
+  const sc=three.scene;
+  (three.meshes||[]).forEach(m=>sc.remove(m));
+  (three.lines||[]).forEach(l=>sc.remove(l));
+  (three.sprites||[]).forEach(s=>sc.remove(s));
+  three.meshes=[];three.lines=[];three.sprites=[];three.byId={};
+
+  const nodes=visibleNodes().map(n=>Object.assign({},n)), edges=visibleEdges(), nm={};
+  const N=nodes.length;
+  if(!N){setSub(0,0,'3D');return;}
+  tuneForSize(N);
+
+  // --- seed on a Fibonacci sphere, radius growing with node count ----------
+  const R=55*Math.cbrt(Math.max(1,N/60));
+  nodes.forEach((n,i)=>{
+    const phi=Math.acos(-1+(2*i+1)/N), th=Math.sqrt(N*Math.PI)*phi;
+    n.p=new THREE.Vector3(R*Math.cos(th)*Math.sin(phi),R*Math.sin(th)*Math.sin(phi),R*Math.cos(phi));
+    n.v=new THREE.Vector3();nm[n.id]=n;});
+
+  // --- force relaxation ----------------------------------------------------
+  const sf=Math.cbrt(Math.max(1,N/60));
+  const REP=34*sf*sf, VCAP=2*sf;
+  const ITER=N>400?160:300;
+  for(let it=0;it<ITER;it++){
+    for(let i=0;i<N;i++){const a=nodes[i];
+      for(let j=0;j<N;j++){if(i===j)continue;const b=nodes[j];
+        const dx=a.p.x-b.p.x,dy=a.p.y-b.p.y,dz=a.p.z-b.p.z;
+        let L=Math.sqrt(dx*dx+dy*dy+dz*dz);if(L<.1)L=.1;
+        const f=Math.min(REP/(L*L),VCAP)/L;
+        a.v.x+=dx*f;a.v.y+=dy*f;a.v.z+=dz*f;}
+      a.v.x-=a.p.x*.02;a.v.y-=a.p.y*.02;a.v.z-=a.p.z*.02;}
+    edges.forEach(e=>{const a=nm[e.s],b=nm[e.t];if(!a||!b)return;
+      const dx=b.p.x-a.p.x,dy=b.p.y-a.p.y,dz=b.p.z-a.p.z;
+      const L=Math.sqrt(dx*dx+dy*dy+dz*dz)||.001;
+      const rest=(e.cls==='structural'?24:34)*sf;
+      const k=(L-rest)*.02/L;
+      a.v.x+=dx*k;a.v.y+=dy*k;a.v.z+=dz*k;
+      b.v.x-=dx*k;b.v.y-=dy*k;b.v.z-=dz*k;});
+    nodes.forEach(n=>{if(n.v.length()>8)n.v.setLength(8);
+      n.p.add(n.v.clone().multiplyScalar(.5));n.v.multiplyScalar(.55);});}
+
+  // --- centre --------------------------------------------------------------
+  const ctr=new THREE.Vector3();nodes.forEach(n=>ctr.add(n.p));ctr.multiplyScalar(1/N);
+  nodes.forEach(n=>n.p.sub(ctr));
+
+  // --- scale by MEDIAN EDGE LENGTH, not outer radius -----------------------
+  const lens=[];
+  edges.forEach(e=>{const a=nm[e.s],b=nm[e.t];if(a&&b)lens.push(a.p.distanceTo(b.p));});
+  lens.sort((x,y)=>x-y);
+  const med=lens.length?lens[lens.length>>1]:0;
+  const avgR=nodes.reduce((s,n)=>s+nodeSize3(n),0)/N;
+  let SC;
+  if(med>1e-4)SC=(avgR*5.0)/med;                      // median edge ~= 5x mean node radius
+  else{let mR=0;nodes.forEach(n=>mR=Math.max(mR,n.p.length()));SC=62/(mR||1);}
+  nodes.forEach(n=>n.p.multiplyScalar(SC));
+
+  // --- collision pass: guarantee every connector is visible -----------------
+  for(let it=0;it<40;it++){
+    let moved=0;
+    for(let i=0;i<N;i++){const a=nodes[i],ra=nodeSize3(a);
+      for(let j=i+1;j<N;j++){const b=nodes[j];
+        const min=ra+nodeSize3(b)+CLEAR;
+        const dx=b.p.x-a.p.x,dy=b.p.y-a.p.y,dz=b.p.z-a.p.z;
+        let L=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if(L>=min)continue;
+        if(L<1e-4){a.p.x-=min/2;b.p.x+=min/2;moved++;continue;}
+        const k=(min-L)/L*0.5;
+        a.p.x-=dx*k;a.p.y-=dy*k;a.p.z-=dz*k;
+        b.p.x+=dx*k;b.p.y+=dy*k;b.p.z+=dz*k;moved++;}}
+    if(!moved)break;}
+
+  // --- camera fit ----------------------------------------------------------
+  let mR=0;nodes.forEach(n=>mR=Math.max(mR,n.p.length()));
+  three.fitDist=Math.max(90,mR*2.35);
+  if(!three.userZoom)three.dist=three.fitDist;
+  three.want.set(0,0,0);
+
+  // --- labels: all of them, or the best-connected ones ---------------------
+  const deg={};edges.forEach(e=>{deg[e.s]=(deg[e.s]||0)+1;deg[e.t]=(deg[e.t]||0)+1;});
+  let labelSet;
+  if(N<=LABEL_LIMIT)labelSet=new Set(nodes.map(n=>n.id));
+  else{labelSet=new Set(nodes.slice().sort((a,b)=>(deg[b.id]||0)-(deg[a.id]||0))
+        .slice(0,LABEL_LIMIT).map(n=>n.id));labelSet.add(CUR.root);}
+
+  // --- meshes + sprites ----------------------------------------------------
+  nodes.forEach(n=>{
+    const root=n.id===CUR.root,sz=nodeSize3(n);
+    const m=new THREE.Mesh(new THREE.SphereGeometry(sz,20,20),
+      new THREE.MeshStandardMaterial({color:KC[n.kind]!=null?KC[n.kind]:0x8A94A6,roughness:.45,
+        emissive:root?0x6D5BD0:0x000000,emissiveIntensity:root?.4:0,transparent:true,opacity:1}));
+    m.position.copy(n.p);m.userData=n;sc.add(m);three.meshes.push(m);
+    three.byId[n.id]={node:n,mesh:m,sprite:null};
+    if(!labelSet.has(n.id))return;
+    const cvv=document.createElement('canvas');cvv.width=380;cvv.height=48;
+    const cx=cvv.getContext('2d');cx.font='bold 24px monospace';
+    cx.fillStyle=root?'#6D5BD0':'#152321';cx.textAlign='center';
+    const t=(n.meta&&n.meta.title)?(n.id+'  '+(''+n.meta.title).slice(0,18)):n.id;
+    cx.fillText(t.slice(0,30),190,32);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cvv),transparent:true,
+      depthTest:false,opacity:.95}));
+    sp.position.copy(n.p);sp.position.y+=sz+3.4;sp.scale.set(26,4.6,1);
+    sp.userData={id:n.id};sc.add(sp);three.sprites.push(sp);three.byId[n.id].sprite=sp;});
+
+  // --- connectors ----------------------------------------------------------
+  edges.forEach(e=>{const a=nm[e.s],b=nm[e.t];if(!a||!b)return;
+    const col=EC[e.cls]?parseInt(EC[e.cls].slice(1),16):0xC97A1F;
+    const g=new THREE.BufferGeometry().setFromPoints([a.p,b.p]);
+    let ln;
+    if(e.cls==='structural')ln=new THREE.Line(g,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.92}));
+    else{ln=new THREE.Line(g,new THREE.LineDashedMaterial({color:col,dashSize:2.4,gapSize:1.9,transparent:true,opacity:.8}));
+      ln.computeLineDistances();}
+    ln.userData={s:e.s,t:e.t,rel:e.rel,cls:e.cls};
+    sc.add(ln);three.lines.push(ln);});
+
+  const note=N>LABEL_LIMIT?('3D · labels on top '+LABEL_LIMIT+' of '+N):'3D';
+  setSub(N,edges.length,note);
+  if(SELECTED)applyHighlight3D(relatedSets(SELECTED).all,SELECTED); else clearHighlight3D();}
+
+function applyHighlight3D(set,focusId){
+  if(!three.byId)return;
+  (three.meshes||[]).forEach(m=>{const on=set.has(m.userData.id);
+    m.material.opacity=on?1:0.08;m.material.depthWrite=on;
+    m.material.emissiveIntensity=(m.userData.id===focusId)?0.75:(on&&m.userData.id===CUR.root?0.4:0);
+    if(m.userData.id===focusId)m.material.emissive.setHex(0x6D5BD0);});
+  (three.sprites||[]).forEach(s=>{s.visible=set.has(s.userData.id);});
+  (three.lines||[]).forEach(l=>{l.visible=set.has(l.userData.s)&&set.has(l.userData.t);});}
+
+function clearHighlight3D(){
+  if(!three.byId)return;
+  (three.meshes||[]).forEach(m=>{m.material.opacity=1;m.material.depthWrite=true;
+    m.material.emissiveIntensity=m.userData.id===CUR.root?0.4:0;});
+  (three.sprites||[]).forEach(s=>s.visible=true);
+  (three.lines||[]).forEach(l=>l.visible=true);}
+
+function focus3D(id){
+  if(!three.byId||!three.byId[id])return;
+  three.auto=false;three.want.copy(three.byId[id].node.p);
+  three.userZoom=true;three.dist=Math.max(40,three.fitDist*0.32);}
+
+// ===========================================================================
+// status bar + counts
+// ===========================================================================
+function setSub(n,e,extra){
+  document.getElementById('status-scope').textContent=CUR.root||'—';
+  document.getElementById('status-nodes').textContent=n;
+  document.getElementById('status-edges').textContent=e;
+  document.getElementById('status-extra').textContent=extra||'scroll to zoom, drag to pan';}
+
+function updateCounts(){
+  LANE_ORDER.forEach(k=>{const c=document.getElementById('cnt-'+k);
+    if(c)c.textContent=CUR.nodes.filter(n=>n.kind===k).length||'—';});}
+
+function banner(msg,isErr){
+  const b=document.getElementById('banner');
+  if(!msg){b.style.display='none';return;}
+  b.textContent=msg;b.className='banner'+(isErr?' err':'');b.style.display='block';}
+
+// ===========================================================================
+// selection: click a node -> highlight its whole upstream + downstream cone,
+// blur everything unrelated, and open the detail panel with the hierarchy.
+// ===========================================================================
+function selectNode(id){
+  if(id===VROOT)return;
+  SELECTED=id;
+  const rel=relatedSets(id);
+  applyHighlight(rel.all,id);
+  showDetail(id,rel);
+  const st=document.getElementById('status-extra');
+  st.textContent=id+' · '+rel.up.size+' upstream · '+rel.down.size+' downstream';}
+
+function clearSelection(){
+  SELECTED=null;
+  clearHighlightAll();
+  document.getElementById('detail').classList.remove('open');
+  document.getElementById('status-extra').textContent='scroll to zoom, drag to pan';}
+
+function applyHighlight(set,focusId){
+  if(view==='three')applyHighlight3D(set,focusId);
+  else applyHighlightSVG(set,focusId);}
+
+function clearHighlightAll(){
+  clearHighlight3D();
+  svg.querySelectorAll('.nbox').forEach(g=>g.classList.remove('dim','hit'));
+  svg.querySelectorAll('.eline').forEach(l=>l.classList.remove('dim'));}
+
+function applyHighlightSVG(set,focusId){
+  svg.querySelectorAll('.nbox').forEach(g=>{
+    const nid=g._node&&g._node.id;
+    if(!nid)return;
+    const on=set.has(nid);
+    g.classList.toggle('dim',!on);
+    g.classList.toggle('hit',nid===focusId);});
+  svg.querySelectorAll('.eline').forEach(l=>{
+    const e=l._e;
+    l.classList.toggle('dim',!(e&&set.has(e.s)&&set.has(e.t)));});}
+
+// ===========================================================================
+// navigation: bring a node into view wherever it lives
+// ===========================================================================
+function centerOn(id){
+  if(view==='three'){focus3D(id);return;}
+  const g=[...svg.querySelectorAll('.nbox')].find(x=>x._node&&x._node.id===id);
+  if(!g||!g._node)return;
+  pan.s=Math.max(pan.s,1.1);
+  pan.x=VIEWBOX.w/2-g._node.x*pan.s;
+  pan.y=VIEWBOX.h/2-g._node.y*pan.s;
+  applyPan();}
+
+// The chat's entry point: make `id` real on the canvas, then select and centre it.
+function focusNode(id){
+  if(!RAW.edges.length)return;
+  const present=CUR.nodes.some(n=>n.id===id);
+  if(!present){
+    const story=nearestStory(id);
+    if(story){setPbiValue(story);CUR=buildSubgraph(story,Math.max(depth,3));}
+    else CUR=buildSubgraph(id,Math.max(depth,3));
+    updateCounts();rerender();}
+  // rerender rebuilds the DOM/scene, so select afterwards
+  setTimeout(()=>{selectNode(id);centerOn(id);},view==='three'?60:0);}
+
+function highlightSet(ids){
+  const set=new Set(ids);
+  if(!ids.length)return;
+  const present=CUR.nodes.some(n=>set.has(n.id));
+  if(!present){
+    const firstStory=ids.find(i=>kindOf(i)==='story')||ids[0];
+    const story=nearestStory(firstStory)||firstStory;
+    setPbiValue(story);CUR=buildSubgraph(story,Math.max(depth,3));updateCounts();rerender();}
+  setTimeout(()=>{
+    SELECTED=null;
+    applyHighlight(set,null);
+    banner(ids.length+' artifacts highlighted — click any node to open it');},80);}
+
+// ===========================================================================
+// detail panel
+// ===========================================================================
+function renderValue(v){
+  if(v==null)return '<span style="color:#93A19E">—</span>';
+  if(Array.isArray(v)){
+    if(!v.length)return '<span style="color:#93A19E">[]</span>';
+    if(typeof v[0]==='object')return '<pre class="jsonb">'+esc(JSON.stringify(v,null,1))+'</pre>';
+    return v.map(x=>'<span class="flag">'+esc(x)+'</span>').join(' ');}
+  if(typeof v==='object')return '<pre class="jsonb">'+esc(JSON.stringify(v,null,1))+'</pre>';
+  const s=String(v);
+  return s.length>400?'<pre class="jsonb">'+esc(s)+'</pre>':esc(s);}
+
+function fieldRows(rec,skip){
+  if(!rec)return '';
+  return Object.keys(rec).filter(k=>skip.indexOf(k)<0)
+    .map(k=>'<div class="mrow"><b>'+esc(k)+':</b> '+renderValue(rec[k])+'</div>').join('');}
+
+// depth-first walk so the indentation reads as a real tree
+function hierTree(id,dir,maxDepth,cap){
+  const rows=[],seen=new Set([id]);
+  (function walk(cur,d){
+    if(d>=maxDepth||rows.length>=cap)return;
+    const es=(FULL.adj[cur]||[]).filter(e=>dir==='down'?e.from===cur:e.to===cur);
+    es.forEach(e=>{
+      if(rows.length>=cap)return;
+      const other=dir==='down'?e.to:e.from;
+      if(seen.has(other))return;
+      seen.add(other);
+      rows.push({id:other,rel:e.rel,cls:e.cls,d:d});
+      walk(other,d+1);});
+  })(id,0);
+  return rows;}
+
+function hierHtml(rows,total){
+  if(!rows.length)return '<div class="hcap">none</div>';
+  let h='<div class="htree">';
+  rows.forEach(r=>{
+    h+='<div class="hrow" data-goto="'+esc(r.id)+'" style="padding-left:'+(4+r.d*13)+'px" title="'+esc(titleOf(r.id))+'">'
+      +'<span class="guide">'+(r.d?'└':'•')+'</span>'
+      +'<span class="dot" style="background:'+(KHEX[kindOf(r.id)]||'#8A94A6')+'"></span>'
+      +'<span class="hid">'+esc(r.id)+'</span>'
+      +'<span class="rel" style="background:'+edgeColor(r.cls)+'">'+esc(r.rel)+'</span>'
+      +'<span class="htitle">'+esc(titleOf(r.id))+'</span></div>';});
+  h+='</div>';
+  if(total>rows.length)h+='<div class="hcap">…+'+(total-rows.length)+' more not shown</div>';
+  return h;}
+
+function showDetail(id,rel){
+  rel=rel||relatedSets(id);
+  const d=document.getElementById('detail'),head=document.getElementById('detailHead'),body=document.getElementById('db');
+  const k=kindOf(id),m=RAW.meta[id]||{},rec=m.meta||null;
+
+  head.innerHTML='<b>'+esc(id)+'</b>'
+    +'<span class="kind" style="background:'+(KHEX[k]||'#8A94A6')+'">'+esc(dispKind(k))+'</span>'
+    +'<button class="x" id="detailX">×</button>';
+
+  let h='';
+  if(m.title)h+='<div class="mrow"><b>title:</b> '+esc(m.title)+'</div>';
+  const tt=(rec&&(rec.test_type||rec.type))||null;
+  if(tt)h+='<div class="mrow"><b>type:</b> '+esc(dispType(tt))+'</div>';
+
+  // ---- hierarchy of dependent nodes ----
+  const downRows=hierTree(id,'down',6,80), upRows=hierTree(id,'up',6,80);
+  h+='<div class="ml">Downstream hierarchy ('+rel.down.size+')</div>'+hierHtml(downRows,rel.down.size);
+  h+='<div class="ml">Upstream hierarchy ('+rel.up.size+')</div>'+hierHtml(upRows,rel.up.size);
+
+  // ---- direct links on the current canvas ----
+  const outs=CUR.edges.filter(e=>e.s===id),ins=CUR.edges.filter(e=>e.t===id);
+  const conns=[].concat(outs.map(e=>['→',e]),ins.map(e=>['←',e]));
+  if(conns.length){
+    h+='<div class="ml">Direct links on canvas ('+conns.length+')</div>';
+    conns.slice(0,80).forEach(([dir,e],i)=>{
+      const other=dir==='→'?e.t:e.s,col=edgeColor(e.cls);
+      const tail=e.cls==='structural'?'':' <span style="color:'+col+'">('+(e.c!=null?e.c:e.cls)+')</span>';
+      const st=e.status&&e.status!=='active'?' <span class="flag">'+esc(e.status)+'</span>':'';
+      h+='<div class="conn expandable" data-other="'+esc(other)+'" data-i="'+i+'">'
+        +'<span class="rel" style="background:'+col+'">'+esc(e.rel)+'</span>'+dir+' '+esc(other)+tail+st
+        +'<span style="margin-left:auto;color:#93A19E">▸</span></div>'
+        +'<div class="expando" id="exp-'+i+'" style="display:none;padding:6px 10px;border-left:2px solid '+col+';margin:0 0 6px 10px"></div>';});
+    if(conns.length>80)h+='<div class="conn">…+'+(conns.length-80)+' more</div>';}
+
+  // ---- the artifact's own source record ----
+  if(rec){
+    const rows=fieldRows(rec,['id','title','type','test_type']);
+    if(rows)h+='<div class="ml">Record ('+Object.keys(rec).length+' fields)</div>'+rows;
+  }else{
+    h+='<div class="ml">Record</div><div class="mrow" style="color:#93A19E">No source record for this id (surface literal or unindexed).</div>';}
+
+  // ---- code nodes: the real file behind the node ----
+  if(k==='code'){
+    h+='<div class="ml">Source</div><div id="srcBox"><button class="hl" id="srcBtn">⟨⟩ Fetch real source</button>'
+      +'<div style="color:#93A19E;font-size:11px;margin-top:4px">via reasoning service /node — needs the service running</div></div>';}
+
+  body.innerHTML=h;body.scrollTop=0;d.classList.add('open');
+
+  document.getElementById('detailX').onclick=()=>clearSelection();
+
+  body.querySelectorAll('.hrow').forEach(r=>{r.onclick=()=>focusNode(r.dataset.goto);});
+
+  body.querySelectorAll('.expandable').forEach(row=>{
+    row.onclick=ev=>{ev.stopPropagation();
+      const other=row.dataset.other,box=document.getElementById('exp-'+row.dataset.i);
+      if(!box)return;
+      if(box.style.display!=='none'){box.style.display='none';return;}
+      box.style.display='block';
+      const om=RAW.meta[other]||{},orec=om.meta||null,ok=kindOf(other);
+      let ih='<div class="mrow"><b>'+esc(other)+'</b> <span class="rel" style="background:'+(KHEX[ok]||'#8A94A6')+'">'+esc(dispKind(ok))+'</span></div>';
+      if(om.title)ih+='<div class="mrow">'+esc(om.title)+'</div>';
+      if(orec){['module','priority','business_criticality','status','test_type','automation_status','risk',
+                'severity','category','component','health','problems','spec_path','path','symbol','kind','release','version']
+        .forEach(kk=>{if(orec[kk]!=null)ih+='<div class="mrow"><b>'+esc(kk)+':</b> '+renderValue(orec[kk])+'</div>';});}
+      ih+='<button class="hl" data-open="'+esc(other)+'">Open as node</button>';
+      box.innerHTML=ih;
+      const ob=box.querySelector('[data-open]');
+      if(ob)ob.onclick=e2=>{e2.stopPropagation();focusNode(other);};};});
+
+  const sb=document.getElementById('srcBtn');
+  if(sb)sb.onclick=async ev=>{ev.stopPropagation();
+    sb.textContent='fetching…';
+    try{
+      const nd=await svcNode(id,true),src=nd.source||{};
+      let sh='<div class="mrow"><b>path:</b> '+esc(src.path||'')+' <span class="flag">'+(src.exists?'exists':'MISSING')+'</span></div>';
+      sh+='<div class="mrow"><b>loc:</b> '+esc(src.loc)+'</div>';
+      sh+='<div class="mrow"><b>graph exports:</b> '+renderValue(src.graph_exports)+'</div>';
+      sh+='<div class="mrow"><b>file exports:</b> '+renderValue(src.file_exports)+'</div>';
+      const drift=(src.graph_exports||[]).filter(x=>(src.file_exports||[]).indexOf(x)<0);
+      if(drift.length)sh+='<div class="mrow" style="color:#B4322A"><b>drift:</b> declared but not in file — '+esc(drift.join(', '))+'</div>';
+      sh+='<div class="mrow"><b>imports:</b> '+renderValue((src.imports||[]).map(i=>i.from))+'</div>';
+      sh+='<pre class="jsonb" style="max-height:320px">'+esc(src.text||src.snippet||'')+'</pre>';
+      document.getElementById('srcBox').innerHTML=sh;
+    }catch(e){
+      sb.textContent='⟨⟩ Fetch real source';
+      document.getElementById('srcBox').insertAdjacentHTML('beforeend',
+        '<div class="mrow" style="color:#B4322A">Reasoning service offline — start it with: python reasoning_server.py</div>');}};}
+
+// ===========================================================================
+// reasoning service client
+// ===========================================================================
+const SVC='http://localhost:8077';
+let SVC_UP=false;
+function setSvcDot(){
+  const el=document.getElementById('status-pill');
+  document.getElementById('svc-text').textContent='Reasoning service · '+(SVC_UP?'connected':'offline');
+  el.classList.toggle('online',SVC_UP);}
+async function probeService(){
+  try{const r=await fetch(SVC+'/health',{cache:'no-store'});SVC_UP=r.ok;}catch(e){SVC_UP=false;}
+  setSvcDot();return SVC_UP;}
+async function svcAsk(question){
+  const r=await fetch(SVC+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({question:question})});
+  if(!r.ok)throw new Error('ask failed');return r.json();}
+async function svcNode(id,withSource){
+  const r=await fetch(SVC+'/node/'+encodeURIComponent(id)+(withSource?'?source=1':''));
+  if(!r.ok)throw new Error('node failed');return r.json();}
+
+// ===========================================================================
+// CHAT · deterministic query engine over the FULL graph (no LLM)
+// ===========================================================================
+function allNodes(){const s=new Set();RAW.edges.forEach(e=>{s.add(e.from);s.add(e.to);});
+  Object.keys(RAW.meta).forEach(id=>s.add(id));return [...s];}
+function outEdges(id){return (FULL.adj[id]||[]).filter(e=>e.from===id);}
+function inEdges(id){return (FULL.adj[id]||[]).filter(e=>e.to===id);}
+function hasOutRel(id,t){return outEdges(id).some(t);}
+function metaField(id,keys){const m=(RAW.meta[id]||{}).meta||{};return pick(m,keys);}
+function isHigh(id){const p=(''+(metaField(id,['priority','Priority'])||'')).toLowerCase();
+  return p.includes('high')||p.includes('critical');}
+function isCritical(id){const c=(''+(metaField(id,['business_criticality','criticality'])||'')).toLowerCase();
+  return c.includes('critical');}
+const REL={hasAC:e=>/has|contains_ac|has_ac/i.test(e.rel)&&kindOf(e.to)==='ac',
+  verified:e=>/verif|tested|covers_req|validated/i.test(e.rel),
+  automated:e=>/autom|playwright|script/i.test(e.rel),
+  depends:e=>/depend/i.test(e.rel)};
+
+function reachBack(seed){const seen=new Set([seed]),q=[seed];
+  while(q.length){const c=q.shift();
+    (FULL.adj[c]||[]).forEach(e=>{const o=e.from===c?e.to:e.from;
+      if(!seen.has(o)){seen.add(o);q.push(o);}});}
+  seen.delete(seed);return [...seen];}
+function groupByKind(ids){const g={};ids.forEach(i=>{const k=kindOf(i);(g[k]=g[k]||[]).push(i);});return g;}
+function summary(by){return Object.keys(by).map(k=>'<b>'+by[k].length+'</b> '+dispKind(k)).join(', ')||'nothing';}
+
+const QUERIES=[
+ {id:'gap',label:'Gap report (headline numbers)',keywords:['gap','headline','summary','overview'],run:()=>{
+   const stories=allNodes().filter(n=>kindOf(n)==='story');
+   const noAC=stories.filter(s=>!hasOutRel(s,REL.hasAC));
+   const noTest=stories.filter(s=>hasOutRel(s,REL.hasAC)&&!hasOutRel(s,REL.verified));
+   const tests=allNodes().filter(n=>kindOf(n)==='test');
+   const orphanTests=tests.filter(t=>!inEdges(t).some(REL.verified)&&!outEdges(t).some(REL.verified));
+   const notTest=stories.filter(s=>{const f=[].concat((RAW.meta[s]||{}).flags||[]);return f.some(x=>/not_test|untest/i.test(x));});
+   return{text:'<b>Gap report</b><br>• <span class="num">'+noAC.length+'</span> stories with no ACs'
+     +'<br>• <span class="num">'+notTest.length+'</span> not testable as written'
+     +'<br>• <span class="num">'+noTest.length+'</span> have ACs but no test'
+     +'<br>• <span class="num">'+orphanTests.length+'</span> orphan tests (no story)',
+     ids:[...new Set([].concat(noAC,noTest,orphanTests,notTest))]};}},
+
+ {id:'sc01',label:'Requirements with no test coverage',keywords:['no coverage','no test','uncovered','without test','no tests'],run:()=>{
+   const res=[...new Set(allNodes().filter(n=>kindOf(n)==='story'&&!hasOutRel(n,REL.verified)))];
+   return{text:'<b>'+res.length+'</b> requirements have no linked test at all.',ids:res};}},
+
+ {id:'sc02',label:'Partial AC-level coverage',keywords:['partial','ac coverage','acceptance coverage','incomplete coverage'],run:()=>{
+   const stories=allNodes().filter(n=>kindOf(n)==='story');
+   const partial=[],uncoveredACs=[];
+   stories.forEach(s=>{const acs=outEdges(s).filter(REL.hasAC).map(e=>e.to);if(!acs.length)return;
+     const cov=acs.filter(a=>hasOutRel(a,REL.verified)||inEdges(a).some(REL.verified));
+     if(cov.length>0&&cov.length<acs.length){partial.push(s);
+       acs.filter(a=>!(hasOutRel(a,REL.verified)||inEdges(a).some(REL.verified))).forEach(a=>uncoveredACs.push(a));}});
+   return{text:'<b>'+partial.length+'</b> requirements are only partially covered at AC level (<b>'
+     +uncoveredACs.length+'</b> ACs have no test).',ids:[].concat(partial,uncoveredACs)};}},
+
+ {id:'sc03',label:'High-priority tests with no automation',keywords:['no automation','not automated','manual tests'],run:()=>{
+   const tests=allNodes().filter(n=>kindOf(n)==='test');
+   const r=tests.filter(t=>isHigh(t)&&!hasOutRel(t,REL.automated)&&!inEdges(t).some(REL.automated));
+   const anyManual=tests.filter(t=>!hasOutRel(t,REL.automated)&&!inEdges(t).some(REL.automated));
+   const res=r.length?r:anyManual;
+   return{text:'<b>'+res.length+'</b> '+(r.length?'high-priority ':'')+'tests have no automation.',ids:res};}},
+
+ {id:'sc04',label:'Automation to retire (obsolete/duplicate/broken)',keywords:['retire','obsolete','duplicate','broken automation','cleanup'],run:()=>{
+   const pw=allNodes().filter(n=>kindOf(n)==='playwright');
+   const r=pw.filter(p=>{const h=(''+(metaField(p,['health'])||'')).toLowerCase();return /obsolete|duplicate|broken/.test(h);});
+   return{text:'<b>'+r.length+'</b> automation assets are obsolete, duplicated, or broken.',ids:r};}},
+
+ {id:'sc05',label:'Impact: if a code module changes',keywords:['code change','impact','regression','module change','blast radius'],needsSeed:'code',run:seed=>{
+   const s=seed||allNodes().find(n=>kindOf(n)==='code');
+   if(!s)return{text:'No code node found.',ids:[]};
+   const reached=reachBack(s);
+   return{text:'If <b>'+s+'</b> changes, regression should consider: '+summary(groupByKind(reached)),ids:[s].concat(reached)};}},
+
+ {id:'sc06',label:'Impact: if an API/integration changes',keywords:['api change','integration change','endpoint change'],needsSeed:'api',run:seed=>{
+   const s=seed||allNodes().find(n=>kindOf(n)==='api');
+   if(!s)return{text:'No API node found.',ids:[]};
+   const reached=reachBack(s);
+   return{text:'If <b>'+s+'</b> changes, impacted: '+summary(groupByKind(reached)),ids:[s].concat(reached)};}},
+
+ {id:'sc07',label:'Failure triage (defect vs automation vs env vs data)',keywords:['triage','failure','why failed','nightly','failures'],run:()=>{
+   const def=allNodes().filter(n=>kindOf(n)==='defect');
+   const cat=k=>def.filter(d=>{const c=(''+(metaField(d,['category','root_cause','type'])||'')).toLowerCase();return c.includes(k);});
+   return{text:'<b>Failure triage</b><br>• '+cat('applic').length+' application defects<br>• '+cat('autom').length
+     +' automation problems<br>• '+cat('environ').length+' environment<br>• '+cat('data').length+' data',ids:def};}},
+
+ {id:'sc08',label:'Business-critical requirements weakly covered',keywords:['critical','business critical','weakly covered'],run:()=>{
+   const stories=allNodes().filter(n=>kindOf(n)==='story'&&isCritical(n));
+   const weak=stories.filter(s=>outEdges(s).filter(REL.verified).length<=1);
+   const res=weak.length?weak:stories.filter(s=>!hasOutRel(s,REL.verified));
+   return{text:'<b>'+res.length+'</b> business-critical requirements are weakly covered (≤1 test).',ids:res};}},
+
+ {id:'sc09',label:'Tests no longer matching their requirement',keywords:['stale','no longer match','outdated test','out of date'],run:()=>{
+   const staleEdges=RAW.edges.filter(e=>e.cls==='stale'||/stale|supersed/i.test(e.status||''));
+   const tests=new Set(),pbis=new Set();
+   staleEdges.forEach(e=>[e.from,e.to].forEach(x=>{if(kindOf(x)==='test')tests.add(x);if(kindOf(x)==='story')pbis.add(x);}));
+   return{text:'<b>'+tests.size+'</b> tests no longer match the current version of their requirement (<b>'
+     +pbis.size+'</b> PBIs affected).',ids:[].concat([...tests],[...pbis])};}},
+
+ {id:'sc10',label:'Full traceability of a PBI',keywords:['trace','traceability','full chain','lineage'],needsSeed:'story',run:seed=>{
+   const s=seed||CUR.root||allNodes().find(n=>kindOf(n)==='story');
+   const sg=buildSubgraph(s,5);
+   return{text:'<b>'+s+'</b> — '+esc(titleOf(s))+'<br>traces to: '
+     +summary(groupByKind(sg.nodes.map(n=>n.id).filter(x=>x!==s))),ids:sg.nodes.map(n=>n.id)};}},
+
+ {id:'sc11',label:'End to End Testcases coverage',keywords:['workflow','process coverage','onboarding','end to end','e2e'],run:()=>{
+   if(WF_SOURCE==='none')return{text:'No End to End Testcase links in the data.',ids:[]};
+   let out='<b>End to End Testcases coverage</b><br>';const ids=[];
+   Object.keys(RAW.wfGroups).forEach(wf=>{const pbis=[...RAW.wfGroups[wf]];ids.push(wf);ids.push.apply(ids,pbis);
+     out+='• '+wf+': '+pbis.filter(p=>hasOutRel(p,REL.verified)).length+'/'+pbis.length+' PBIs covered<br>';});
+   return{text:out,ids:ids};}},
+];
+
+function route(text){
+  const t=text.toLowerCase();let best=null,score=0;
+  QUERIES.forEach(qd=>{let s=0;qd.keywords.forEach(k=>{if(t.includes(k))s+=k.split(' ').length;});
+    if(t.includes(qd.id))s+=3;if(s>score){score=s;best=qd;}});
+  let seed=null;
+  text.split(/\s+/).forEach(tok=>{const cand=tok.replace(/[.,;]/g,'');
+    if(FULL.adj[cand]||RAW.meta[cand])seed=cand;
+    else{const hit=Object.keys(FULL.adj).find(k=>k.toUpperCase()===cand.toUpperCase());if(hit)seed=hit;}});
+  return{qd:best,score,seed};}
+
+// ---------------------------------------------------------------- chat UI
+const chat=document.getElementById('chat'),chatBody=document.getElementById('chatBody');
+document.getElementById('chatToggle').onclick=()=>{chat.classList.add('open');
+  document.getElementById('chatToggle').style.display='none';
+  if(!chatBody.dataset.init){greet();chatBody.dataset.init='1';}};
+document.getElementById('chatX').onclick=()=>{chat.classList.remove('open');
+  document.getElementById('chatToggle').style.display='block';};
+
+function addMsg(cls,html){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;
+  chatBody.appendChild(d);chatBody.scrollTop=chatBody.scrollHeight;return d;}
+
+function greet(){
+  addMsg('a','Ask about coverage, traceability, impact, automation health, or workflows. '
+    +'Answers come straight from the graph — no LLM. <b>Click any id in an answer to jump to that node on the canvas.</b>');
+  const box=document.getElementById('chatChips');
+  QUERIES.forEach(qd=>{const c=document.createElement('button');c.className='qchip';c.textContent=qd.label;
+    c.onclick=()=>askQuery(qd,null);box.appendChild(c);});}
+
+// every id rendered by the chat is a live handle onto the canvas
+function wireChips(el,ids){
+  el.querySelectorAll('.idchip').forEach(ch=>{
+    ch.onclick=()=>{
+      // on a narrow screen the chat covers the canvas — step aside so the jump is visible
+      if(!chatPinned()){chat.classList.remove('open');document.getElementById('chatToggle').style.display='block';}
+      focusNode(ch.dataset.id);};});
+  const hb=el.querySelector('.hl');
+  if(hb)hb.onclick=()=>highlightSet(ids);}
+function chatPinned(){return window.innerWidth>1500;}
+
+function idsHtml(ids){
+  if(!ids||!ids.length)return '';
+  const shown=ids.slice(0,40);
+  return '<div class="ids">'+shown.map(id=>'<span class="idchip" data-id="'+esc(id)+'">'+esc(id)+'</span>').join('')
+    +(ids.length>40?' …+'+(ids.length-40):'')+'</div>'
+    +'<button class="hl">◉ Highlight all in graph ('+ids.length+')</button>';}
+
+function renderAnswer(res){
+  const d=addMsg('a',res.text+idsHtml(res.ids));
+  wireChips(d,res.ids||[]);}
+
+function renderServiceAnswer(res){
+  let html='<b>'+esc(res.intent||'answer')+'</b><br>'+esc(res.summary||'');
+  if(res.evidence&&res.evidence.length){
+    html+='<div class="ml">Evidence ('+res.evidence.length+')</div>';
+    res.evidence.slice(0,8).forEach(ev=>{
+      const flag=(ev.flags&&ev.flags.length)?' <span class="flag">'+esc(ev.flags.join(' '))+'</span>':'';
+      const conf=(ev.confidence!=null)?' <span style="color:#657370">('+ev.confidence+')</span>':'';
+      html+='<div class="conn" style="display:block">'+esc(ev.claim)+conf+flag+'</div>';});
+    if(res.evidence.length>8)html+='<div class="conn" style="display:block">…+'+(res.evidence.length-8)+' more</div>';}
+  if(res.sourceRefs&&res.sourceRefs.length){
+    res.sourceRefs.slice(0,2).forEach(sr=>{
+      html+='<div class="ml">'+esc(sr.path)+(sr.lines&&sr.lines.length?' :'+sr.lines[0]+'-'+sr.lines[1]:'')+'</div>';
+      html+='<pre class="jsonb">'+esc(sr.snippet||'')+'</pre>';});}
+  const ids=(res.entities||[]).map(e=>e.id).filter(id=>String(id).indexOf('file:')!==0);
+  const d=addMsg('a',html+idsHtml(ids));
+  wireChips(d,ids);}
+
+function askQuery(qd,seed){addMsg('u',qd.label);
+  try{renderAnswer(qd.run(seed));}catch(e){addMsg('a','<span style="color:#B4322A">Could not run that query.</span>');}}
+
+function askLocal(text){
+  const r=route(text);
+  if(!r.qd||r.score===0){
+    addMsg('a','I did not match that to a known query. Try <b>no coverage</b>, <b>trace PBI-014</b>, <b>retire</b>, '
+      +'<b>impact code:…</b>, or click a chip below.');return;}
+  try{renderAnswer(r.qd.run(r.seed));}catch(e){addMsg('a','<span style="color:#B4322A">Could not run that query.</span>');}}
+
+async function ask(text){
+  if(!text.trim())return;addMsg('u',text);
+  if(SVC_UP){
+    const pending=addMsg('a','<span style="color:#657370">asking the reasoning service…</span>');
+    try{const res=await svcAsk(text);pending.remove();renderServiceAnswer(res);return;}
+    catch(e){pending.remove();SVC_UP=false;setSvcDot();
+      addMsg('a','<span style="color:#8a6100">Reasoning service did not answer — falling back to in-page queries.</span>');}}
+  askLocal(text);}
+
+document.getElementById('chatSend').onclick=()=>{const v=document.getElementById('chatIn').value;
+  document.getElementById('chatIn').value='';ask(v);};
+document.getElementById('chatIn').addEventListener('keydown',e=>{
+  if(e.key==='Enter')document.getElementById('chatSend').click();});
+
+// ===========================================================================
+// dropdowns
+// ===========================================================================
+function closeAllDD(){document.querySelectorAll('.dropdown-panel').forEach(p=>p.classList.remove('open'));}
+function toggleDropdown(ev,id){ev.stopPropagation();
+  const p=document.getElementById(id),was=p.classList.contains('open');
+  closeAllDD();if(!was)p.classList.add('open');}
+document.addEventListener('click',closeAllDD);
+
+function makeDD(hostId,cfg){
+  const host=document.getElementById(hostId),panel=host.querySelector('.dropdown-panel');
+  const tagEl=host.querySelector('.id-tag'),labEl=host.querySelector('.label-text');
+  const api={items:[],value:null};
+
+  host.addEventListener('click',e=>{e.stopPropagation();
+    const was=panel.classList.contains('open');closeAllDD();
+    if(was)return;
+    panel.classList.add('open');
+    const inp=panel.querySelector('.dd-search input');
+    if(inp){inp.value='';filter('');setTimeout(()=>inp.focus(),0);}});
+  panel.addEventListener('click',e=>e.stopPropagation());
+
+  function filter(q){q=(q||'').toLowerCase();
+    panel.querySelectorAll('.dropdown-item').forEach(it=>{
+      it.style.display=it.dataset.search.indexOf(q)<0?'none':'flex';});}
+
+  function paintHead(){
+    const it=api.items.find(x=>x.value===api.value);
+    if(tagEl){tagEl.textContent=it&&it.tag?it.tag:'';tagEl.style.display=it&&it.tag?'':'none';}
+    if(labEl)labEl.textContent=it?it.label:'—';}
+
+  function paint(){
+    panel.innerHTML='';
+    if(cfg.searchable){
+      const s=document.createElement('div');s.className='dd-search';
+      const i=document.createElement('input');i.placeholder='Search…';
+      i.oninput=()=>filter(i.value);s.appendChild(i);panel.appendChild(s);}
+    const list=document.createElement('div');list.className='dd-list';panel.appendChild(list);
+    api.items.forEach(it=>{
+      const d=document.createElement('div');
+      d.className='dropdown-item'+(it.value===api.value?' selected':'');
+      d.dataset.search=((it.tag||'')+' '+(it.label||'')).toLowerCase();
+      d.innerHTML=(it.tag?'<span class="id-tag">'+esc(it.tag)+'</span>':'')
+        +'<span class="dd-lab">'+esc(it.label)+'</span>'
+        +(it.meta?'<span class="meta">'+esc(it.meta)+'</span>':'');
+      d.onclick=ev=>{ev.stopPropagation();api.value=it.value;paintHead();paint();closeAllDD();
+        if(cfg.onChange)cfg.onChange(it.value);};
+      list.appendChild(d);});
+    paintHead();}
+
+  api.set=function(items,value){
+    api.items=items;
+    if(value!==undefined)api.value=value;
+    if(!api.items.some(i=>i.value===api.value))api.value=api.items.length?api.items[0].value:null;
+    paint();};
+  api.setValue=function(v,fire){api.value=v;paint();if(fire&&cfg.onChange)cfg.onChange(v);};
+  return api;}
+
+const ddScope=makeDD('dd-scope',{onChange:()=>{refreshCascade();runSelection();}});
+const ddGroup=makeDD('dd-group',{onChange:()=>{refreshCascade();runSelection();}});
+const ddPbi  =makeDD('dd-pbi',{searchable:true,onChange:()=>runSelection()});
+
+ddScope.set([{value:'all',label:'All PBIs'},{value:'module',label:'By Module'},
+             {value:'process',label:'By End-to-End Testcase'}],'all');
+
+// ===========================================================================
+// cascading selection
+// ===========================================================================
+function buildPbiIndex(){
+  PBI_INDEX=Object.keys(RAW.meta).filter(id=>kindOf(id)==='story')
+    .map(id=>{const m=RAW.meta[id]||{},rec=m.meta||{};
+      return{id:id,title:m.title||'',module:rec.module||m.workflow||''};})
+    .sort((a,b)=>a.id.localeCompare(b.id));}
+
+function processList(){
+  const fromFile=Object.keys(RAW.workflows||{});
+  return fromFile.length?fromFile:Object.keys(RAW.wfGroups||{});}
+
+function pbisForProcess(wf){
+  const def=(RAW.workflows[wf]||{}).def||{};
+  const listed=def.pbis||def.stories||def.members;
+  if(listed&&listed.length)return listed.slice();
+  const grp=RAW.wfGroups[wf];return grp?[...grp]:[];}
+
+function refreshCascade(){
+  const scope=ddScope.value;
+  const wrap=document.getElementById('groupWrap');
+  if(!PBI_INDEX.length)buildPbiIndex();
+
+  if(scope==='module'){
+    wrap.style.display='';document.getElementById('groupLabel').textContent='Module';
+    const mods=[...new Set(PBI_INDEX.map(p=>p.module).filter(Boolean))].sort();
+    if(ddGroup.mode!=='module'){ddGroup.mode='module';
+      ddGroup.set(mods.map(m=>({value:m,tag:m,label:'Module '+m})));}
+  }else if(scope==='process'){
+    wrap.style.display='';document.getElementById('groupLabel').textContent='End-to-End Testcase';
+    const procs=processList().map(w=>{const def=(RAW.workflows[w]||{}).def||{};
+      return{value:w,tag:w,label:def.title||w};});
+    if(ddGroup.mode!=='process'){ddGroup.mode='process';ddGroup.set(procs);}
+  }else{wrap.style.display='none';ddGroup.mode='';}
+
+  let pool=PBI_INDEX;
+  if(scope==='module'&&ddGroup.value)pool=PBI_INDEX.filter(p=>p.module===ddGroup.value);
+  if(scope==='process'&&ddGroup.value){const set=new Set(pbisForProcess(ddGroup.value));
+    pool=PBI_INDEX.filter(p=>set.has(p.id));}
+
+  const items=[{value:'',tag:'ALL',label:'All PBIs in this scope',meta:String(pool.length)}]
+    .concat(pool.map(p=>({value:p.id,tag:p.id,label:p.title||p.id})));
+  const keep=items.some(i=>i.value===ddPbi.value)?ddPbi.value:'';
+  ddPbi.set(items,keep);
+  return{scope:scope,pool:pool};}
+
+function setPbiValue(id){if(ddPbi.items.some(i=>i.value===id))ddPbi.setValue(id,false);}
+
+function showOverview(pool){
+  const ids=pool.map(p=>p.id);
+  if(!ids.length){banner('No PBIs in that selection.',true);return;}
+  const od=Math.min(depth,2);   // an overview stays shallow or it becomes a hairball
+  const ov=buildOverview(ids,od);
+  CUR={root:ov.root,nodes:ov.nodes,edges:ov.edges};
+  SELECTED=null;updateCounts();rerender();
+  banner((ov.capped?'Overview capped at '+MULTI_CAP+' nodes — ':'Overview of '+ids.length+' PBIs — ')
+    +CUR.nodes.length+' nodes at depth '+od+'. Pick a single PBI for its full subgraph.');}
+
+function go(pbi){
+  if(!RAW.edges.length)return;
+  const sub=buildSubgraph(pbi,depth);
+  if(sub.nodes.length<=1){banner('No subgraph for "'+pbi+'".',true);return;}
+  CUR=sub;SELECTED=null;banner(null);updateCounts();rerender();}
+
+function runSelection(){
+  const sel=refreshCascade();
+  const chosen=ddPbi.value;
+  if(chosen)go(chosen); else showOverview(sel.pool);}
+
+function recompute(){
+  if(!CUR.root)return;
+  if(ddPbi.value)go(ddPbi.value); else runSelection();}
+
+// ===========================================================================
+// views + canvas chrome
+// ===========================================================================
+function rerender(){
+  if(view==='trace')renderTrace();
+  else if(view==='wfA')renderWorkflowA();
+  else if(view==='hier')renderHierarchy();
+  else render3D();
+  if(SELECTED){const rel=relatedSets(SELECTED);applyHighlight(rel.all,SELECTED);}}
+
+function setView(v){
+  view=v;
+  const label=(VIEWS.find(x=>x.id===v)||{}).label||v;
+  document.getElementById('view-switcher-label').textContent='View: '+label;
+  document.querySelectorAll('#view-dd .dropdown-item').forEach(it=>
+    it.classList.toggle('selected',it.dataset.v===v));
+  rerender();}
+
+(function buildViewMenus(){
+  const dd=document.getElementById('view-dd'),fly=document.getElementById('view-menu-flyout');
+  VIEWS.forEach(v=>{
+    const a=document.createElement('div');a.className='dropdown-item'+(v.id===view?' selected':'');
+    a.dataset.v=v.id;a.innerHTML='<span class="dd-lab">'+v.label+'</span>';
+    a.onclick=e=>{e.stopPropagation();closeAllDD();setView(v.id);};
+    dd.appendChild(a);
+    const b=document.createElement('div');b.className='dropdown-item';
+    b.innerHTML='<span class="dd-lab">'+v.label+'</span>';
+    b.onclick=e=>{e.stopPropagation();closeAllDD();setView(v.id);};
+    fly.appendChild(b);});})();
+
+function fitView(){
+  if(view==='three'){three.rot={x:.35,y:0};three.userZoom=false;three.dist=three.fitDist;
+    three.want.set(0,0,0);three.auto=true;return;}
+  pan={x:0,y:0,s:1};applyPan();}
+
+function zoomBy(f){
+  if(view==='three'){three.userZoom=true;
+    three.dist=Math.max(12,Math.min(three.fitDist*5,three.dist/f));return;}
+  pan.s=Math.max(.15,Math.min(6,pan.s*f));applyPan();}
+
+// svg pan / zoom
+svg.addEventListener('wheel',ev=>{ev.preventDefault();zoomBy(ev.deltaY<0?1.1:0.9);},{passive:false});
+svg.addEventListener('pointerdown',ev=>{panning=true;panMoved=false;psx=ev.clientX-pan.x;psy=ev.clientY-pan.y;});
+addEventListener('pointerup',()=>{panning=false;});
+addEventListener('pointermove',ev=>{if(!panning)return;panMoved=true;
+  pan.x=ev.clientX-psx;pan.y=ev.clientY-psy;applyPan();});
+svg.addEventListener('click',()=>{if(!panMoved)clearSelection();});
+addEventListener('resize',()=>{resize3D();});
+
+// ===========================================================================
+// sidebar controls
+// ===========================================================================
+function toggleSidebar(){document.getElementById('sidebar').classList.toggle('collapsed');
+  setTimeout(resize3D,220);}
+
+(function kindFilterUI(){
+  const box=document.getElementById('kindFilters');
+  LANE_ORDER.forEach(k=>{
+    const row=document.createElement('div');row.className='legend-row';row.dataset.k=k;
+    row.innerHTML='<div class="legend-left"><span class="legend-swatch" style="background:'+KHEX[k]+'"></span>'
+      +KLABEL[k]+'</div><span class="legend-count" id="cnt-'+k+'">—</span>';
+    row.onclick=()=>{showKind[k]=!showKind[k];row.classList.toggle('off',!showKind[k]);rerender();};
+    box.appendChild(row);});})();
+
+document.querySelectorAll('.prov-row').forEach(r=>{
+  r.onclick=()=>{const k=r.dataset.f;showEdge[k]=!showEdge[k];r.classList.toggle('off',!showEdge[k]);rerender();};});
+
+(function depthUI(){
+  const inp=document.getElementById('depth-input'),sl=document.getElementById('depth-slider'),
+        hint=document.getElementById('depth-hint');
+  function apply(v){
+    v=parseInt(v,10);if(!isFinite(v)||v<1)v=1;
+    depth=v;inp.value=v;sl.value=Math.min(v,parseInt(sl.max,10));
+    hint.textContent=v>8?('Depth '+v+' — large graph, may be slow or dense. The code stop-rule still prevents shared-service explosion.')
+                        :('Depth '+v+' — hops out from the PBI root.');
+    recompute();}
+  inp.oninput=()=>apply(inp.value);
+  sl.oninput=()=>apply(sl.value);})();
+
+// ===========================================================================
+// import modal
+// ===========================================================================
+const connectorConfigs={
+  local:{name:'Local JSON files',tag:'LOCAL',live:true,
+    desc:'Drop the emitted /data JSON here. This is the one connector wired to real ingestion in this build — everything else is a stub.',
+    fields:[]},
+  ado:{name:'Azure DevOps',tag:'ADO',desc:'Sync PBIs, acceptance criteria, and repos.',
+    fields:[{label:'Organization URL',type:'text',placeholder:'https://dev.azure.com/waynautic'},
+            {label:'Project',type:'text',placeholder:'QCF-Meridian'},
+            {label:'Personal access token',type:'password',placeholder:'••••••••'}]},
+  github:{name:'GitHub repo',tag:'GH',desc:'Index commits, branches, and PRs so code nodes link back to their source.',
+    fields:[{label:'Repository URL',type:'text',placeholder:'https://github.com/waynautic/meridian-core'},
+            {label:'Default branch',type:'text',placeholder:'main'},
+            {label:'Access token',type:'password',placeholder:'••••••••'}]},
+  jira:{name:'Jira',tag:'JIRA',desc:'Pull stories, epics, and acceptance criteria as PBI / AC nodes.',
+    fields:[{label:'Site URL',type:'text',placeholder:'https://waynautic.atlassian.net'},
+            {label:'Project key',type:'text',placeholder:'MER'},
+            {label:'API token',type:'password',placeholder:'••••••••'}]},
+  confluence:{name:'Confluence',tag:'CONF',desc:'Index requirement docs and spec pages.',
+    fields:[{label:'Site URL',type:'text',placeholder:'https://waynautic.atlassian.net/wiki'},
+            {label:'Space key',type:'text',placeholder:'MER'},
+            {label:'API token',type:'password',placeholder:'••••••••'}]},
+  figma:{name:'Wireframes (Figma)',tag:'FIG',desc:'Link design frames to PBIs and acceptance criteria.',
+    fields:[{label:'File URL',type:'text',placeholder:'https://figma.com/file/…'},
+            {label:'Access token',type:'password',placeholder:'••••••••'}]},
+  cicd:{name:'CI/CD pipeline',tag:'CI',desc:'Ingest build and automated test run results.',
+    fields:[{label:'Provider',type:'select',options:['Azure Pipelines','GitHub Actions','Jenkins']},
+            {label:'Pipeline URL',type:'text',placeholder:'https://dev.azure.com/…/_build'},
+            {label:'API token',type:'password',placeholder:'••••••••'}]},
+  automation:{name:'Test automation',tag:'AUTO',desc:'Map automated suites and their reports to acceptance criteria.',
+    fields:[{label:'Framework',type:'select',options:['Playwright','Selenium','Postman / Newman','Cypress']},
+            {label:'Report source',type:'text',placeholder:'Path or URL to test report output'}]},
+  url:{name:'Website URL',tag:'URL',desc:'Crawl a live site for reference content not tracked elsewhere.',
+    fields:[{label:'URL',type:'text',placeholder:'https://example.com/docs'},
+            {label:'Crawl depth',type:'number',placeholder:'2'}]}};
+
+function renderConnectorConfig(key){
+  const cfg=connectorConfigs[key],wrap=document.getElementById('connector-config');
+  let fieldsHtml='';
+  cfg.fields.forEach(f=>{
+    if(f.type==='select')fieldsHtml+='<div class="field"><label>'+f.label+'</label><select>'
+      +f.options.map(o=>'<option>'+o+'</option>').join('')+'</select></div>';
+    else fieldsHtml+='<div class="field"><label>'+f.label+'</label><input type="'+f.type
+      +'" placeholder="'+(f.placeholder||'')+'"/></div>';});
+  if(cfg.live)fieldsHtml+='<div class="dropzone" id="drop">Drag &amp; drop <b>metadata_relationships.json</b> plus the node JSONs'
+    +'<br><br><input type="file" id="fileIn" multiple accept=".json"></div>'
+    +'<div id="dropMsg" class="mrow" style="color:#657370"></div>';
+  wrap.innerHTML='<div class="cc-header"><div class="cc-tag-row"><div class="c-tag"'
+    +(cfg.live?' style="background:#0F6156"':'')+'>'+cfg.tag+'</div><h4>'+cfg.name+'</h4></div><p>'+cfg.desc+'</p></div>'
+    +'<div class="cc-fields">'+fieldsHtml+'</div>'
+    +'<div class="cc-footer">'+(cfg.live?'':'<button class="btn-secondary" type="button">Test connection</button>')
+    +'<button class="btn-primary-inline" type="button" onclick="closeImportModal()">'+(cfg.live?'Done':'Connect '+cfg.name)+'</button></div>';
+  if(cfg.live)wireDrop();}
+
+function wireDrop(){
+  const drop=document.getElementById('drop'),fileIn=document.getElementById('fileIn');
+  fileIn.addEventListener('change',e=>handleFiles(e.target.files));
+  ['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hot');}));
+  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hot');}));
+  drop.addEventListener('drop',e=>handleFiles(e.dataTransfer.files));}
+
+function handleFiles(files){
+  let n=0;
+  const jobs=[...files].map(f=>f.text().then(t=>{
+    try{const j=JSON.parse(t),fn=f.name.toLowerCase();
+      if(fn.includes('workflow'))ingestWorkflows(j);
+      else if(looksLikeEdges(j)||fn.includes('relationship')||fn.includes('fabric')||fn.includes('edge'))ingestEdges(j);
+      else ingestNodes(j);
+      n++;}catch(e){}}));
+  Promise.all(jobs).then(()=>{
+    buildAdjacency();detectWorkflows();buildPbiIndex();
+    const msg=document.getElementById('dropMsg');
+    if(msg)msg.textContent='Loaded '+n+' file(s) · '+RAW.edges.length+' edges.';
+    refreshCascade();if(RAW.edges.length)runSelection();});}
+
+function selectConnector(key){
+  document.querySelectorAll('.connector-item').forEach(i=>i.classList.remove('selected'));
+  const el=document.querySelector('.connector-item[data-key="'+key+'"]');
+  if(el)el.classList.add('selected');
+  renderConnectorConfig(key);}
+
+function filterConnectors(q){
+  q=q.trim().toLowerCase();
+  document.querySelectorAll('#connector-list .connector-item').forEach(item=>{
+    item.style.display=item.querySelector('.c-name').textContent.toLowerCase().includes(q)?'flex':'none';});
+  document.querySelectorAll('#connector-list .connector-group-label').forEach(label=>{
+    let el=label.nextElementSibling,any=false;
+    while(el&&el.classList.contains('connector-item')){if(el.style.display!=='none')any=true;el=el.nextElementSibling;}
+    label.style.display=any?'block':'none';});}
+
+function openImportModal(e){if(e)e.stopPropagation();closeAllDD();
+  document.getElementById('import-modal-overlay').classList.add('open');selectConnector('local');}
+function closeImportModal(){document.getElementById('import-modal-overlay').classList.remove('open');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeImportModal();closeAllDD();}});
+
+// ===========================================================================
+// file menu actions
+// ===========================================================================
+function download(name,text,mime){
+  const b=new Blob([text],{type:mime}),u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),1000);}
+function exportJson(e){if(e)e.stopPropagation();closeAllDD();
+  download((CUR.root||'view')+'.json',JSON.stringify({root:CUR.root,view:view,nodes:CUR.nodes,edges:CUR.edges},null,1),'application/json');}
+function exportSvg(e){if(e)e.stopPropagation();closeAllDD();
+  if(view==='three'){banner('Switch to a 2D view to export SVG.',true);return;}
+  download((CUR.root||'view')+'.svg',new XMLSerializer().serializeToString(svg),'image/svg+xml');}
+function reloadData(e){if(e)e.stopPropagation();closeAllDD();boot();}
+
+// ===========================================================================
+// login / logout
+// ===========================================================================
+document.getElementById('login-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  document.getElementById('login-screen').classList.remove('active');
+  document.getElementById('app-screen').classList.add('active');
+  setTimeout(()=>{resize3D();rerender();},30);});
+function logout(){
+  document.getElementById('app-screen').classList.remove('active');
+  document.getElementById('login-screen').classList.add('active');}
+
+// decorative brand-panel graph
+(function(){
+  const nodesG=document.getElementById('brand-nodes'),edgesG=document.getElementById('brand-edges');
+  const cols=[80,160,240,320,400];let prevX=null,prevY=null;
+  for(let i=0;i<34;i++){
+    const x=cols[i%cols.length]+(Math.random()*20-10),y=20+i*20+(Math.random()*8-4);
+    const r=document.createElementNS(NS,'rect');
+    r.setAttribute('x',x);r.setAttribute('y',y);r.setAttribute('width',7);r.setAttribute('height',7);
+    r.setAttribute('rx',2);r.setAttribute('fill',i%9===0?'#8FCBBE':'#2E8C7C');
+    r.setAttribute('opacity',i%9===0?'0.9':'0.55');nodesG.appendChild(r);
+    if(prevX!==null&&Math.random()>0.3){
+      const line=document.createElementNS(NS,'line');
+      line.setAttribute('x1',prevX+3.5);line.setAttribute('y1',prevY+3.5);
+      line.setAttribute('x2',x+3.5);line.setAttribute('y2',y+3.5);edgesG.appendChild(line);}
+    prevX=x;prevY=y;}})();
+
+// ===========================================================================
+// boot
+// ===========================================================================
+async function boot(){
+  const foot=document.getElementById('loginFoot');
+  foot.textContent='Loading fabric…';
+  const ok=await autoLoad();
+  if(!ok){
+    foot.innerHTML='Could not auto-load <b>data/fabric/metadata_relationships.json</b>. '
+      +'Serve this folder (python -m http.server 8000), or sign in and use File › Import.';
+    banner('Auto-load failed — use File › Import to drop the JSON files.',true);
+    return;}
+  foot.innerHTML='Fabric loaded · <b>'+RAW.edges.length+'</b> relationships · <b>'+PBI_INDEX.length+'</b> PBIs.';
+  refreshCascade();
+  runSelection();
+  probeService();}
+
+boot();
+setInterval(probeService,15000);
+</script>
+</body>
+</html>

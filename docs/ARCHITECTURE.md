@@ -31,6 +31,7 @@ generator/  ──emits──▶  data/                     Phase 1  (Python, se
 | 3 Frontend | React 19 + Vite | `src/main.tsx` | `scripts/verify-selectors.ts` |
 | 4 Automation | Playwright | `tests/` | `scripts/verify-automation-health.ts` |
 | 5 Evaluation | Node + TS | `eval/run.ts` | `scripts/verify-isolation.ts` |
+| — Exploration | Python 3, stdlib | `reasoning_server.py`, `pbi_graph.py` | `GET /health` |
 
 ---
 
@@ -60,7 +61,7 @@ data/git          code_nodes.json  code_edges.json
 data/playwright   automation_inventory.json
 data/history      history_log.json
 data/fabric       metadata_relationships.json     ← the normalized relationship layer
-data/scenarios    eval_scenarios.json
+data/scenarios    eval_scenarios.json  workflows.json
 data/ground_truth ground_truth.json               ← EVALUATION ONLY
 data/meridian.db  optional SQLite convenience index (ground truth excluded)
 ```
@@ -175,6 +176,24 @@ Scoring is per-key precision/recall/F1, macro-averaged across a scenario's answe
 so a large key cannot mask a failure in a small one, then averaged into five
 capability areas.
 
+### The exploration tools are bound by the same rule
+
+`reasoning_server.py` is a second consumer of `/data` with the same constraint: its
+`read_json()` raises on any path under `data/ground_truth`, and `/health` reports
+`ground_truth_read: false`. It differs from the eval fabric in one way — it also
+indexes the **real source** under `/src` (95 files; all 99 code nodes resolve to files
+that exist), so a question about a code node is answered by opening the file, not by
+paraphrasing `summary`. That is how it reports graph-vs-code export drift.
+
+Answering is `resolve → classify → execute → narrate`. The first three are pure graph
+and file work; `narrate` is a one-method `Narrator` interface holding a fully-populated
+`Answer` (summary, entities, evidence with per-edge confidence/provenance/status,
+sourceRefs). A local LLM implements that interface later to reword — it cannot change a
+finding, because the finding is already complete before narration runs.
+
+`pbi_graph.py` is the terminal equivalent: same guard, same source-only view, with a
+layered walk by default and `--exhaustive` for the full connected component.
+
 ---
 
 ## 8. Invariants each verifier enforces
@@ -193,10 +212,14 @@ Together these are the reason a change in one layer cannot silently break anothe
 
 ## 9. Known limitations
 
-- **Workflow membership is not modelled in `/data`.** `WF-ONBOARD` and
-  `WF-COVENANT-BREACH` exist in `surfaces.py` but are not emitted as artifacts, so no
-  connector can read them. This is why `SC-11` scores ~52%. Adding a `workflows.json`
-  source would fix it and is the most valuable next extension.
+- **Workflow membership is now emitted** to `data/scenarios/workflows.json` by
+  `generator/build_workflows.py`, so a connector can read which stories make up
+  `WF-ONBOARD` and `WF-COVENANT-BREACH` and in what order. Membership and step order
+  are authored; each step's `covers` list is source-derived, so a step whose coverage
+  was dropped or mis-pointed shows as genuinely weak. The eval fabric in `eval/fabric/`
+  does **not** yet consume it — `SC-11` still approximates workflow membership from
+  module spans and scores ~52%. Teaching `workflowCoverage()` to read the new file is
+  the cheapest remaining win.
 - **Impact analysis is module-grained.** Both the fabric and ground truth compute blast
   radius as a module-level closure, so `SC-05`/`SC-06` agree by construction. A
   symbol-level impact model would be a stricter test.
