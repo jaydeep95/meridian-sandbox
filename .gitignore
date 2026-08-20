@@ -15,3 +15,7 @@ playwright-report/
 
 # Local app database (regenerate with pnpm db:seed)
 app/*.db
+
+# Local secrets -- never commit
+.env
+.env.*

@@ -44,6 +44,28 @@ import reasoning_skills as skills
 import skill_docs
 
 ROOT = Path(__file__).resolve().parent
+
+
+def _load_dotenv() -> None:
+    """Read .env into the environment if present, without overriding real vars.
+
+    Credentials belong in the environment, never in source: this file is
+    committed and git history is forever. .env is gitignored, an already-set
+    variable always wins, and nothing here is ever logged.
+    """
+    path = ROOT / ".env"
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+_load_dotenv()
+
 DATA = ROOT / "data"
 SRC = ROOT / "src"
 FORBIDDEN = DATA / "ground_truth"
@@ -1025,7 +1047,7 @@ REPORT:"""
     # inside 172s, and the 3b did not finish inside 25s. The sectioned report is
     # therefore a hosted-model path in practice; set QCF_SKILL_TOKENS lower (250
     # is comfortable) to get an abbreviated report out of a local CPU model.
-    SKILL_TOKENS = int(os.environ.get("QCF_SKILL_TOKENS", "900"))
+    SKILL_TOKENS = int(os.environ.get("QCF_SKILL_TOKENS", "2000"))
     PLAIN_TOKENS = 90
 
     def __init__(self, llm: Any, fallback: "TemplateNarrator",
@@ -1174,12 +1196,28 @@ REPORT:"""
                 return False, f"derived rate {rate}"
 
         if sections:
-            present = [line for line in prose.splitlines()
-                       if any(line.strip().startswith(s) for s in sections)]
-            if present:
-                words = sum(len(line.split()) for line in present) / len(present)
-                if words < 5:
-                    return False, f"vacuous sections (mean {words:.1f} words)"
+            # Measure the CONTENT UNDER each heading, not the heading line. The
+            # prompt asks for the section name on its own line, so counting words
+            # on that line scores every well-formed report at ~2 words and
+            # rejects it -- which is exactly what happened to the first real
+            # Claude report until this was fixed. Whatever the prompt asks for,
+            # the check has to measure.
+            bodies: list[int] = []
+            current: int | None = None
+            for line in prose.splitlines():
+                stripped = line.strip().rstrip(":")
+                if any(stripped == s for s in sections):
+                    if current is not None:
+                        bodies.append(current)
+                    current = 0
+                elif current is not None:
+                    current += len(line.split())
+            if current is not None:
+                bodies.append(current)
+            if bodies:
+                words = sum(bodies) / len(bodies)
+                if words < 8:
+                    return False, f"vacuous sections (mean {words:.1f} words of content)"
         return True, ""
 
 
