@@ -950,6 +950,9 @@ ID_TOKEN_RE = re.compile(
     r"\bPBI-\d{3}(?:-AC\d+)?\b|\bTC-\d{3}\b|\bPW-\d{3}\b|\bDEF-\d{3}\b|\bWF-[A-Z][A-Z-]*\b"
     r"|code:[^\s,;.]+")
 NUMBER_RE = re.compile(r"\b\d+(?:\.\d+)?\b")
+# A rate is a CLAIM, not a token: "100" occurring somewhere in the payload must
+# not license "Coverage: 100%". See SkillNarrator._verify.
+PERCENT_RE = re.compile(r"\b\d+(?:\.\d+)?\s*%")
 
 
 class SkillNarrator:
@@ -1057,7 +1060,8 @@ REPORT:"""
             return base
 
         prose = prose.strip().strip("`").strip()
-        ok, reason = self._verify(prose, base + " " + context)
+        ok, reason = self._verify(prose, base + " " + context,
+                                  answer.output_sections if view else None)
         if not ok:
             self.rejections += 1
             answer.narration_rejected = True
@@ -1133,7 +1137,31 @@ REPORT:"""
         return json.dumps(payload, ensure_ascii=False, default=str)
 
     @staticmethod
-    def _verify(prose: str, context: str) -> tuple[bool, str]:
+    def _verify(prose: str, context: str, sections: list[str] | None = None) -> tuple[bool, str]:
+        """Reject prose that says more than the data supports.
+
+        THE LIMIT OF THE TOKEN CHECK, found by measurement rather than reasoning.
+        Verifying that every id and number appears in the context stops the model
+        INVENTING a token; it does not stop the model assembling a FALSE CLAIM
+        out of true tokens. A local 3b produced:
+
+            Automation Assessment: Planned
+            Coverage: 100%
+            New Automation: Planned
+            Confidence: High
+
+        and passed cleanly, because "100" does occur somewhere in the payload.
+        "Coverage: 100%" was flatly wrong -- the test verifies one criterion of
+        four, two of which rest on a stale link. Two narrow checks close the gap
+        that produced it, without pretending the guard now understands meaning:
+
+        percentages   a rate is a CLAIM, not a token. It must appear complete,
+                      with its % sign, in the data -- deriving one is arithmetic,
+                      which the prompt already forbids.
+        substance     a sectioned report whose sections are single words is the
+                      model filling in a form, not reasoning. It is worse than
+                      the deterministic summary because it reads authoritative.
+        """
         for token in ID_TOKEN_RE.findall(prose):
             if token not in context:
                 return False, f"invented id {token}"
@@ -1141,6 +1169,17 @@ REPORT:"""
         for number in NUMBER_RE.findall(prose):
             if number not in allowed_numbers:
                 return False, f"invented number {number}"
+        for rate in PERCENT_RE.findall(prose):
+            if rate not in context:
+                return False, f"derived rate {rate}"
+
+        if sections:
+            present = [line for line in prose.splitlines()
+                       if any(line.strip().startswith(s) for s in sections)]
+            if present:
+                words = sum(len(line.split()) for line in present) / len(present)
+                if words < 5:
+                    return False, f"vacuous sections (mean {words:.1f} words)"
         return True, ""
 
 
