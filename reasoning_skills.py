@@ -100,6 +100,26 @@ COVERAGE = [
         feeds_screen="qa-automation.html",
     ),
     Skill(
+        name="automation_design", domain="automation",
+        description="How to automate an existing test case: reusable page objects, "
+                    "selectors, routes, data and the prior defects to assert against.",
+        handler="_p_automation_design",
+        prompt_params="entity_ref            (a test case to be automated)",
+        params={"entity_ref": "ref"},
+        entity_kinds=("test", "story", "ac"),
+        # "automated" must not fall to automation_health (retire/flaky/broken) or
+        # to describe, which is where it landed before this skill existed.
+        keywords=("be automated", "to automate", "automate this", "automate it",
+                  "automating", "automation design", "how should we automate",
+                  "how do we automate", "script this test", "automate tc-"),
+        examples=(
+            ("how should TC-027 be automated?",
+             {"primitive": "automation_design", "params": {"entity_ref": 0}, "then": None,
+              "why": "design automation for one test"}),
+        ),
+        feeds_screen="qa-automation.html",
+    ),
+    Skill(
         name="coverage_report", domain="coverage",
         description="AC-level coverage for one story: which criteria are verified, by what.",
         handler="_coverage", takes="ids",
@@ -323,6 +343,7 @@ _ORDER = [
     "requirement_quality",
     "technique_advice",
     "risk_rank",
+    "automation_design",  # "how should X be automated" is not "is X unhealthy"
     "propose_tests",      # "suggest a test" is not "show me coverage"
     "defect_patterns",
     "stale_links",

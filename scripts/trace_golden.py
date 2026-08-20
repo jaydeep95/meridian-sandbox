@@ -59,13 +59,15 @@ def trace_one(engine: rs.ReasoningEngine, question: str) -> dict:
         "evidence": [e.claim for e in answer.evidence],
         "source_refs": [{"path": s.path, "symbol": s.symbol,
                          "snippet_chars": len(s.snippet)} for s in answer.sourceRefs],
+        "skill_doc": answer.skill_doc,
+        "output_sections": answer.output_sections,
         "basis": answer.basis,
         "confidence": answer.confidence,
         "summary": answer.summary,
         "facts": answer.facts,
         # The payload a model would actually receive. If this looks thin, the
         # model was never given a chance -- that is the whole point of printing it.
-        "llm_context": rs.OllamaNarrator._context(answer),
+        "llm_context": rs.SkillNarrator._context(answer),
     }
 
 
@@ -87,8 +89,10 @@ def render(trace: dict) -> None:
     print(f"  basis      : {trace['basis']} / {trace['confidence']}")
     print(f"  ANSWER     : {trace['summary']}")
     ctx = trace["llm_context"]
-    print(f"  llm ctx    : {len(ctx)} chars")
-    print(f"      {ctx[:300]}{' ...TRUNCATED' if len(ctx) >= 900 else ''}")
+    if trace.get("skill_doc"):
+        print(f"  skill doc  : {trace['skill_doc']}  sections={trace['output_sections']}")
+    print(f"  llm ctx    : {len(ctx)} chars (showing first 300)")
+    print(f"      {ctx[:300]}")
     print()
 
 

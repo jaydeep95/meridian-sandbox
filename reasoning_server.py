@@ -41,6 +41,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from urllib.request import Request, urlopen
 
 import reasoning_skills as skills
+import skill_docs
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -455,11 +456,18 @@ class Answer:
     answer_prose: str = ""
     plan: dict = field(default_factory=dict)
     narration_rejected: bool = False
+    # model | template | rejected | unavailable -- see SkillNarrator.narrate
+    narration_source: str = "template"
     # --- provenance. Set explicitly by a skill, or derived from the evidence.
     #     `basis` must never be raised: an inferred relationship stays inferred.
     basis: str = ""          # confirmed | inferred | suspected | unknown
     confidence: str = ""     # high | medium | low
     missing: list[str] = field(default_factory=list)   # what would raise confidence
+    # Which authored skill document governs this answer's shape, if any. Set by
+    # run_plan from the primitive; the narrator turns it into the output contract.
+    skill: str = ""
+    skill_doc: str = ""
+    output_sections: list[str] = field(default_factory=list)
 
     def grade(self) -> None:
         """Derive basis and confidence from the evidence, unless a skill set them.
@@ -504,9 +512,13 @@ class Answer:
             "answer_prose": self.answer_prose or self.summary,
             "plan": self.plan,
             "narration_rejected": self.narration_rejected,
+            "narration_source": self.narration_source,
             "basis": self.basis,
             "confidence": self.confidence,
             "missing": self.missing,
+            "skill": self.skill,
+            "skill_doc": self.skill_doc,
+            "output_sections": self.output_sections,
             "entities": [asdict(e) for e in self.entities],
             "evidence": [asdict(e) for e in self.evidence],
             "sourceRefs": [asdict(s) for s in self.sourceRefs],
@@ -543,7 +555,7 @@ class TemplateNarrator:
 #   BACK DOOR   deterministic result -> prose
 # It never computes a number, never names an artifact of its own accord, and never
 # asserts a relationship. Both directions are validated on the way out; see
-# QueryPlanner.validate and OllamaNarrator.narrate.
+# QueryPlanner.validate and SkillNarrator.narrate.
 # ===========================================================================
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
@@ -600,10 +612,19 @@ class OllamaClient:
             return False
 
     def generate(self, prompt: str, *, fmt: Any = None, num_predict: int = 256,
-                 temperature: float = 0.0) -> str | None:
-        """Return the completion, or None for any failure at all. Never raises."""
+                 temperature: float = 0.0, timeout: float | None = None) -> str | None:
+        """Return the completion, or None for any failure at all. Never raises.
+
+        `timeout` scales with the requested output because generation is the slow
+        part on CPU: a 900-token sectioned report needs minutes where a 90-token
+        sentence needs seconds. Leaving it fixed made every long answer time out
+        and fall back SILENTLY to the deterministic summary, which reads exactly
+        like a model that echoed its input -- a failure mode that cost real time
+        to diagnose.
+        """
         if not self.enabled or self.breaker_open:
             return None
+        timeout = timeout or max(self.timeout, 8.0 + num_predict * 0.18)
         body: dict[str, Any] = {
             "model": self.model, "prompt": prompt, "stream": False,
             # keep_alive keeps the weights resident: without it every question pays
@@ -617,7 +638,7 @@ class OllamaClient:
                           data=json.dumps(body).encode("utf-8"),
                           headers={"Content-Type": "application/json"})
         try:
-            with urlopen(request, timeout=self.timeout) as response:
+            with urlopen(request, timeout=timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             self.failures = 0
             self.last_error = None
@@ -660,7 +681,7 @@ class ClaudeClient:
 
     WHAT THIS DOES NOT CHANGE: the fabrication guard. A stronger model is still
     only allowed to reword facts the deterministic layer produced, and
-    OllamaNarrator._verify still rejects any identifier or number that is not in
+    SkillNarrator._verify still rejects any identifier or number that is not in
     the payload. Provider quality is not a substitute for verification.
 
     Opus 5 specifics that differ from the local seam, and will 400 if ignored:
@@ -715,7 +736,7 @@ class ClaudeClient:
             return False
 
     def generate(self, prompt: str, *, fmt: Any = None, num_predict: int = 256,
-                 temperature: float = 0.0) -> str | None:
+                 temperature: float = 0.0, timeout: float | None = None) -> str | None:
         """Return the completion, or None for any failure at all. Never raises.
 
         `fmt` (a JSON schema) is honoured as a PROMPT-level instruction rather
@@ -931,13 +952,24 @@ ID_TOKEN_RE = re.compile(
 NUMBER_RE = re.compile(r"\b\d+(?:\.\d+)?\b")
 
 
-class OllamaNarrator:
+class SkillNarrator:
     """Back door. Deterministic result -> prose, with a hard fabrication check.
 
-    Instructions alone do not make a 3B model honest, so the prose is verified
-    before it is allowed out: every identifier and every number it contains must
-    already appear in the evidence payload the model was given. Anything else means
-    the model invented something, and the deterministic summary is returned instead.
+    Provider-agnostic: it depends on generate(), not on who implements it, so the
+    same narrator serves Claude and the local seam. (It was OllamaNarrator when
+    Ollama was the only provider.)
+
+    Instructions alone do not make a model honest, so the prose is verified before
+    it is allowed out: every identifier and every number it contains must already
+    appear in the evidence payload the model was given. Anything else means the
+    model invented something, and the deterministic summary is returned instead.
+
+    WHERE THE AUTHORED SKILL DOCUMENTS ENTER. When an answer names a governing
+    skill, that document's rules and its output contract are quoted into the
+    prompt, so the report is shaped by `skills/*.md` rather than by wording baked
+    into this file. The document decides the SHAPE; it never supplies a fact, and
+    the guard below is unchanged by its presence -- a policy quote cannot license
+    an identifier that is not in the data.
     """
 
     NARRATION_PROMPT = """You are a technical writer. Rewrite the FINDING below as at most
@@ -957,21 +989,71 @@ DATA:
 
 PROSE:"""
 
-    def __init__(self, llm: OllamaClient, fallback: "TemplateNarrator") -> None:
+    SKILL_PROMPT = """You are an AI {label} for a software QA team.
+
+POLICY -- quoted from {doc}, your team's authored {label} skill. Follow it.
+{rules}
+
+OUTPUT -- use exactly these section names, each on its own line, in this order.
+Omit a section entirely when the DATA does not support it. Do not number them.
+{sections}
+
+ABSOLUTE CONSTRAINTS -- these override the policy above.
+- Use ONLY the DATA below. Invent nothing.
+- Every identifier and every number you write MUST appear verbatim in the DATA.
+- Do not compute, total, average or estimate anything.
+- Never assert a relationship the DATA does not state.
+- Where the DATA is insufficient for a section, write exactly: Insufficient context.
+- Plain text only. No markdown, no bullets, no numbered lists.
+
+FINDING -- deterministic and authoritative. Do not contradict it.
+{summary}
+
+DATA:
+{data}
+
+REPORT:"""
+
+    # A sectioned report needs room; two sentences did not. The old ceiling of 90
+    # was itself a cause of thin answers -- the model could not have produced the
+    # document's sections even when it had the evidence to fill them.
+    #
+    # MEASURED on this machine: a CPU-hosted qwen2.5:7b did not finish 900 tokens
+    # inside 172s, and the 3b did not finish inside 25s. The sectioned report is
+    # therefore a hosted-model path in practice; set QCF_SKILL_TOKENS lower (250
+    # is comfortable) to get an abbreviated report out of a local CPU model.
+    SKILL_TOKENS = int(os.environ.get("QCF_SKILL_TOKENS", "900"))
+    PLAIN_TOKENS = 90
+
+    def __init__(self, llm: Any, fallback: "TemplateNarrator",
+                 views: dict | None = None) -> None:
         self.llm = llm
         self.fallback = fallback
+        self.views = views or {}
         self.rejections = 0
 
     def narrate(self, answer: Answer) -> str:
         base = answer.summary or self.fallback.narrate(answer)
+        answer.narration_source = "unavailable"
         if not self.llm.enabled or self.llm.breaker_open:
             return base
 
         context = self._context(answer)
-        prose = self.llm.generate(
-            self.NARRATION_PROMPT.format(summary=base, data=context),
-            num_predict=90, temperature=0.1)
+        view = self.views.get(answer.skill) if answer.skill else None
+        if view is not None and answer.output_sections:
+            prompt = self.SKILL_PROMPT.format(
+                label=view.label, doc=view.doc.path, rules=view.rules,
+                sections="\n".join(answer.output_sections),
+                summary=base, data=context)
+            budget = self.SKILL_TOKENS
+        else:
+            prompt = self.NARRATION_PROMPT.format(summary=base, data=context)
+            budget = self.PLAIN_TOKENS
+
+        prose = self.llm.generate(prompt, num_predict=budget, temperature=0.1)
         if not prose:
+            print(f"[reasoning] no completion ({self.llm.last_error}) -- "
+                  f"serving deterministic summary", file=sys.stderr)
             return base
 
         prose = prose.strip().strip("`").strip()
@@ -979,9 +1061,14 @@ PROSE:"""
         if not ok:
             self.rejections += 1
             answer.narration_rejected = True
+            answer.narration_source = "rejected"
             print(f"[reasoning] narration rejected ({reason}) -- serving deterministic summary",
                   file=sys.stderr)
             return base
+        # A model that simply echoes the finding contributed nothing. Say so
+        # rather than reporting it as a model answer -- the whole point of this
+        # field is that the four failure modes stopped being indistinguishable.
+        answer.narration_source = "template" if prose.strip() == base.strip() else "model"
         return prose
 
     @staticmethod
@@ -1085,6 +1172,8 @@ class ReasoningEngine:
         self.source = source
         self.narrator = narrator
         self.entity_index = EntityIndex(SRC)
+        # authored QA policy: skills/*.md, parsed once
+        self.skill_views = skill_docs.load()
         self.llm = llm
         self.draft_llm = draft_llm
         self.planner = QueryPlanner(llm, self.classify, mode=plan_mode)
@@ -1340,6 +1429,11 @@ class ReasoningEngine:
             answer = handler(question, ids) if skill.takes == "ids" else handler(question, params)
 
         answer.intent = name
+        view = skill_docs.for_primitive(self.skill_views, name)
+        if view is not None:
+            answer.skill = view.name
+            answer.skill_doc = view.doc.path
+            answer.output_sections = list(view.output_sections)
         self._apply_filters(answer, params)
         step2 = plan.get("then")
         if step2:
@@ -1560,6 +1654,125 @@ class ReasoningEngine:
                 f"{qty(len(acs), 'acceptance criterion')}, all with an observable outcome",
                 "Story can be tested as written.", "low", "None.", "medium")
         return found
+
+    def _p_automation_design(self, question: str, params: dict) -> Answer:
+        """What is needed to automate one test case, gathered from the graph.
+
+        Follows the Test Automation document's section 9 in the order it states:
+        understand the PBI, map the ACs, identify EXISTING coverage, then the
+        UI/API context, then data. Section 2 makes "reuse existing assets" a step
+        rather than an afterthought, so the sibling specs already covering this
+        story are collected first -- their page objects and selectors are the
+        reuse candidates, and proposing new ones without checking is the failure
+        the document warns about.
+
+        This assembles inputs; it does not emit a spec. Generated code needs the
+        human review gate, and the fabrication guard would reject invented
+        selectors anyway -- correctly, because a selector that is not in the
+        graph is a guess about someone's UI.
+        """
+        answer = Answer(intent="automation_design", question=question)
+        entity = params.get("entity")
+        tests = [entity] if entity and node_kind(entity) == "test" else []
+        if not tests and entity:
+            # a story or AC was named: design for its unautomated tests
+            for other, _e, _d in self.data.neighbours(entity, rel="verified_by", direction="out"):
+                if node_kind(other) == "test" and not self.data.neighbours(
+                        other, rel="automated_by", direction="out"):
+                    tests.append(other)
+        if not tests:
+            return self._unknown(question, [entity] if entity else [])
+
+        test_id = tests[0]
+        record = self.data.records.get(test_id, {})
+        answer.entities.append(self.entity_of(test_id))
+
+        existing = [o for o, _e, _d in self.data.neighbours(test_id, rel="automated_by",
+                                                            direction="out")]
+        stories = record.get("pbi_mapping", [])
+        criteria = record.get("ac_coverage", [])
+
+        # Reuse candidates: automation already covering this story via ANY of its
+        # tests. These carry the page objects and selectors worth reusing.
+        siblings: list[str] = []
+        for story in stories:
+            for sib, _e, _d in self.data.neighbours(story, rel="verified_by", direction="out"):
+                for asset, _e2, _d2 in self.data.neighbours(sib, rel="automated_by",
+                                                            direction="out"):
+                    if asset not in siblings and asset not in existing:
+                        siblings.append(asset)
+
+        page_objects, selectors, routes, apis = [], [], [], []
+        for asset in siblings + existing:
+            asset_record = self.data.records.get(asset, {})
+            surface = asset_record.get("surface") or {}
+            for target, source in ((page_objects, asset_record.get("page_objects")),
+                                   (selectors, surface.get("selectors")),
+                                   (routes, surface.get("routes")),
+                                   (apis, surface.get("apis"))):
+                for value in source or []:
+                    if value not in target:
+                        target.append(value)
+
+        # Routes named in the test's own steps -- the surface it actually drives.
+        for step in record.get("steps", []):
+            for route in re.findall(r"/[\w/:.-]+", step.get("action", "")):
+                if route not in routes and not route.startswith("/api"):
+                    routes.append(route)
+
+        defects = [d["id"] for d in self.data.defects
+                   if any(s in d.get("pbi_relationship", []) for s in stories)
+                   or test_id in d.get("test_case_relationship", [])]
+
+        for node_id in stories + criteria + siblings + existing + defects:
+            if node_id in self.data.records:
+                answer.entities.append(self.entity_of(node_id))
+
+        if existing:
+            answer.evidence.append(Evidence(
+                claim=f"{test_id} already has automation: {', '.join(existing)}",
+                via=[f"{test_id} --automated_by--> {existing[0]}"]))
+        else:
+            answer.evidence.append(Evidence(
+                claim=f"{test_id} has no automation "
+                      f"(automation_status={record.get('automation_status')!r})",
+                via=[f"{test_id} --automated_by--> (none)"]))
+        if siblings:
+            answer.evidence.append(Evidence(
+                claim=f"reusable assets exist on the same story: {', '.join(siblings)} "
+                      f"already drive {qty(len(page_objects), 'page object')}",
+                via=[f"{stories[0]} --verified_by--> ... --automated_by--> {siblings[0]}"]))
+        if not record.get("steps"):
+            answer.missing.append(f"{test_id} has no recorded steps to automate")
+        for defect_id in defects[:4]:
+            defect = self.data.records.get(defect_id, {})
+            answer.evidence.append(Evidence(
+                claim=f"{defect_id} was raised on this behaviour "
+                      f"(root cause: {defect.get('root_cause', 'unknown')}) -- "
+                      f"assert against it",
+                via=[f"{defect_id} --raised_against--> {stories[0] if stories else test_id}"]))
+
+        answer.summary = (
+            f"{test_id} ({record.get('test_type', '?')}, {record.get('priority', '?')} "
+            f"priority, risk {record.get('risk', '?')}) "
+            + (f"is already automated by {', '.join(existing)}. "
+               if existing else "has no automation. ")
+            + f"It has {qty(len(record.get('steps', [])), 'recorded step')} and verifies "
+              f"{', '.join(criteria) or 'no criterion'}. "
+            + (f"Reuse {', '.join(page_objects)} and "
+               f"{qty(len(selectors), 'declared selector')} from "
+               f"{', '.join(siblings)} on {', '.join(routes) or 'no known route'}. "
+               if siblings else "No sibling automation exists to reuse. ")
+            + (f"{qty(len(defects), 'prior defect')} on this behaviour: "
+               f"{', '.join(defects)}." if defects else "")
+        )
+        answer.facts = {"test": test_id, "existing_automation": existing,
+                        "stories": stories, "criteria": criteria,
+                        "reuse_from": siblings, "page_objects": page_objects,
+                        "selectors": selectors, "routes": routes, "apis": apis,
+                        "prior_defects": defects,
+                        "steps": len(record.get("steps", []))}
+        return answer
 
     def _p_requirement_quality(self, question: str, params: dict) -> Answer:
         """§3 Requirement Quality Assessment."""
@@ -2411,6 +2624,10 @@ class Handler(BaseHTTPRequestHandler):
                 "primitives": sorted(PRIMITIVES),
                 "skills": skills.catalogue(),
                 "domains": skills.DOMAINS,
+                # The authored QA policy actually in force. Proves the .md files
+                # are loaded and which sections each answer is shaped by, rather
+                # than a skill name with nothing behind it.
+                "skill_documents": skill_docs.catalogue(self.engine.skill_views),
                 "plan_mode": self.engine.planner.mode,
                 "llm": {
                     "enabled": bool(llm and llm.enabled),
@@ -2532,7 +2749,7 @@ def main() -> int:
         # One narrator serves both providers: it depends on generate(), not on who
         # implements it, and the fabrication guard is identical either way.
         if args.narrator != "template" and (up or args.narrator == "ollama"):
-            narrator = OllamaNarrator(llm, TemplateNarrator())
+            narrator = SkillNarrator(llm, TemplateNarrator(), views=skill_docs.load())
         if not up:
             print(f"[reasoning] no reachable {provider} -- deterministic answers, "
                   f"templated prose. Set ANTHROPIC_API_KEY or start ollama, then restart.",

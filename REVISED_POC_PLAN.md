@@ -8,32 +8,27 @@ from executed traces, not inspection.
 
 ## Two findings that change the scope before we start
 
-### 1. There is no Test Automation `.md`. You have two skills, not three.
+### 1. Three skill documents, now all in the repo
 
-Located on disk (`~/Downloads`, **not in the repo**):
+**Corrected.** An earlier version of this section said only two documents existed
+and recommended deriving Test Automation from QA Lead sections. That was based on
+a search of `~/Downloads`, which held QA Lead (plus a byte-identical duplicate)
+and Impact Analysis. **A third authored document — Test Automation, 21 sections
+with its own Preferred Output contract and Golden Rule — does exist**, and the
+"derive it from QA Lead" recommendation is withdrawn.
 
-| File | Size | Status |
+All three are now versioned in `skills/`:
+
+| Registered skill | Document | Output contract |
 |---|---|---|
-| `QA_Lead_Skill_Quality_Context_Fabric.md` | 14,088 B | the Coverage skill |
-| `QA_Lead_Skill_Quality_Context_Fabric 1.md` | 14,088 B | **byte-identical duplicate** |
-| `Impact_Analysis_Skill_Quality_Context_Fabric.md` | 6,714 B | the Impact skill |
-| `SKILL.md` | 8,403 B | `qa-sandbox-builder` — the sandbox generator skill, already in the repo. **Not a QA skill.** |
+| Coverage | `skills/qa_lead.md` | Executive Summary · Requirement Quality · Coverage · Confidence |
+| Test Automation | `skills/test_automation.md` | Automation Assessment · Coverage · New Automation · Confidence |
+| Impact Analysis | `skills/impact_analysis.md` | Change Summary · Impact Map · Dependency Chain · Regression Recommendation · Automation Impact · Historical Risk · Exclusions · Confidence |
 
-**Recommendation — do not author a third document.** QA Lead is already a
-superset: §5 Test Design Engine, §6 Test Case Recommendation, §8 Test Data
-Intelligence and §11 Automation Intelligence *are* the Test Automation skill.
-Register it as a **section view over the existing document**. This honours "do
-not rewrite the skills / do not create duplicate skill documents" exactly, and
-costs nothing.
-
-| Registered skill | Source |
-|---|---|
-| Coverage | QA Lead §3, §4, §15, §16 |
-| Test Automation | QA Lead §5, §6, §8, §11 |
-| Impact Analysis | Impact Analysis doc (whole) |
-
-**Action required:** move the two `.md` files into `skills/` in the repo so they
-are versioned with the code that loads them.
+The Test Automation document is materially better for this than the derived view
+would have been: §8 Playwright Reasoning (selector quality, synchronisation, page
+objects, assertions, isolation) and §9's eleven-step generation procedure are
+exactly what the golden automation question needs, and QA Lead contains neither.
 
 ### 2. "The language the engine understands" has a concrete, cheap answer
 
