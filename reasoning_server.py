@@ -1300,6 +1300,12 @@ class ReasoningEngine:
         if "workflow" in kinds and intent in (None, "coverage_gaps", "describe"):
             return "workflow_coverage"
         if "code" in kinds and intent is None:
+            # A code node plus a QA verb is an impact question, not a file
+            # lookup. Without this, any unrecognised phrasing about a code node
+            # answers with its summary and line count -- true, and not what was
+            # asked.
+            if any(w in lowered for w in ("test", "regress", "break", "risk", "qa")):
+                return "impact"
             return "code_lookup"
 
         # NAMING A STORY OUTRANKS A PORTFOLIO KEYWORD. `coverage_gaps` claims the
@@ -2326,12 +2332,59 @@ class ReasoningEngine:
         answer.facts = chain
         return answer
 
+    # Impact Analysis document, section 8: Business Criticality x Change
+    # Magnitude x Dependency Depth x Historical Defect Signal x Exposure.
+    CRITICALITY_WEIGHT = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1}
+
+    # Section 9's tiers, most urgent first. Order is the contract: an artifact
+    # lands in the first tier it qualifies for, so a stale verifying link
+    # outranks a merely-deep dependency however important the latter looks.
+    TIER_ORDER = ("mandatory", "historical", "risk", "dependency", "smoke", "optional")
+
+    def _impact_depths(self, seed: str, max_depth: int) -> dict[str, int]:
+        """Reverse BFS over code_edges, recording the DEPTH each node sits at.
+
+        The previous implementation took the transitive closure and then treated
+        every story in an affected module as impacted, which returned 57 stories
+        for one shared service -- correct as a traversal and useless as a
+        recommendation. Depth is what makes section 6 expressible at all: depth 1
+        is a direct dependent, depth 3+ needs evidence to justify keeping.
+        """
+        depths = {seed: 0}
+        frontier = [seed]
+        for depth in range(1, max_depth + 1):
+            nxt = []
+            for node in frontier:
+                for dependent in self.data.code_reverse.get(node, []):
+                    if dependent not in depths:
+                        depths[dependent] = depth
+                        nxt.append(dependent)
+            frontier = nxt
+            if not frontier:
+                break
+        return depths
+
     def _impact(self, question: str, ids: list[str]) -> Answer:
+        """What a code change reaches, along real edges, tiered by what to do.
+
+        Walks the path eval scenario SC-05 declares, rather than a module closure:
+
+            code <-delegates_to- service <-handled_by- api
+                 <-covers_surface- PW <-automated_by- TC <-verified_by- PBI
+
+        Every hop is an edge that exists in the graph, so every row can name the
+        chain that put it there. That chain only became walkable when the surface
+        join was resolved -- before it, covers_surface pointed at a bare string
+        and the traversal died at the first hop.
+
+        Artifacts that are connected but NOT recommended come back as exclusions
+        with a reason, because section 17 asks for them and because "what can I
+        safely skip" is the question a regression budget actually turns on.
+        """
         answer = Answer(intent="impact", question=question)
         code_ids = [i for i in ids if node_kind(i) == "code"]
         if not code_ids:
-            file_ids = [i[5:] for i in ids if i.startswith("file:")]
-            for path in file_ids:
+            for path in [i[5:] for i in ids if i.startswith("file:")]:
                 for node in self.data.code_nodes:
                     if node["path"] == path:
                         code_ids.append(node["id"])
@@ -2341,54 +2394,169 @@ class ReasoningEngine:
 
         seed = code_ids[0]
         record = self.data.records.get(seed, {})
-        dependents = self.data.dependents_of(seed)
-        modules = sorted({self.data.records[d]["module"] for d in dependents
-                          if d in self.data.records} - {"shared"})
+        max_depth = 5
+        depths = self._impact_depths(seed, max_depth)
+        modules = sorted({self.data.records[c]["module"] for c in depths
+                          if c in self.data.records} - {"shared"})
 
-        impacted_pbis = [p["id"] for p in self.data.pbis if p["module"] in modules]
-        pbi_set = set(impacted_pbis)
-        impacted_tests = [t["id"] for t in self.data.test_cases
-                          if any(p in pbi_set for p in t["pbi_mapping"])]
-        test_set = set(impacted_tests)
-        impacted_pw = [a["id"] for a in self.data.playwright
-                       if any(t in test_set for t in a["tc_mapping"])]
-        related_defects = [d["id"] for d in self.data.defects
-                           if d["component"].endswith(record.get("symbol", "\0"))]
+        # reached: artifact id -> (depth, why, chain of hops)
+        reached: dict[str, tuple[int, str, list[str]]] = {}
 
-        answer.entities.append(self.entity_of(seed))
-        for node_id in (impacted_pbis[:15] + impacted_tests[:15] + impacted_pw[:10] + related_defects):
-            answer.entities.append(self.entity_of(node_id))
+        def note(node_id: str, depth: int, why: str, chain: list[str]) -> None:
+            if node_id not in reached or depth < reached[node_id][0]:
+                reached[node_id] = (depth, why, chain)
 
+        for code_node, depth in depths.items():
+            symbol = self.data.records.get(code_node, {}).get("symbol", code_node)
+            for asset, _e, direction in self.data.neighbours(code_node, rel="covers_surface"):
+                if direction != "in":
+                    continue
+                note(asset, depth, f"drives {symbol}",
+                     [f"{asset} --covers_surface--> {code_node}"])
+                for test, _e2, d2 in self.data.neighbours(asset, rel="automated_by"):
+                    if d2 != "in":
+                        continue
+                    note(test, depth, f"automated by {asset}, which drives {symbol}",
+                         [f"{test} --automated_by--> {asset}",
+                          f"{asset} --covers_surface--> {code_node}"])
+                    for story, _e3, d3 in self.data.neighbours(test, rel="verified_by"):
+                        if d3 != "in":
+                            continue
+                        note(story, depth,
+                             f"verified by {test}, which automates against {symbol}",
+                             [f"{story} --verified_by--> {test}"] + reached[test][2])
+
+        changed_symbol = record.get("symbol", "::none::")
+        component_defects = [d["id"] for d in self.data.defects
+                             if d["component"].endswith(record.get("symbol", "\0"))]
+        # Historical signal means a defect on the CHANGED COMPONENT that also
+        # touches a reached story -- not merely any defect the story ever had.
+        story_defects = {d["id"]: d for d in self.data.defects
+                         if d["component"].endswith(changed_symbol)
+                         and any(s in reached for s in d.get("pbi_relationship", []))}
+
+        floor = min((d for d, _w, _c in reached.values()), default=0)
+
+        rows: list[dict] = []
+        for node_id, (raw_depth, why, chain) in reached.items():
+            depth = raw_depth - floor
+            kind = node_kind(node_id)
+            if kind not in ("story", "ac", "test", "playwright"):
+                continue
+            rec = self.data.records.get(node_id, {})
+            story_id = node_id if kind == "story" else (rec.get("pbi_mapping") or [None])[0]
+            story = self.data.records.get(story_id, {}) if story_id else {}
+            criticality = story.get("business_criticality") or rec.get("risk") or "Medium"
+
+            # Stale must mean THIS artifact's VERIFICATION is stale. Testing
+            # every edge on the node in any direction promoted anything that
+            # merely touched a stale link, which is how 11 artifacts became
+            # mandatory for one change.
+            stale = any(e.get("status") == "stale" for _o, e, _d
+                        in self.data.neighbours(node_id, rel="verified_by"))
+            defects_here = [d for d, drec in story_defects.items()
+                            if story_id and story_id in drec.get("pbi_relationship", [])]
+            unhealthy = bool(rec.get("problems")) if kind == "playwright" else False
+
+            score = (self.CRITICALITY_WEIGHT.get(criticality, 2)
+                     * max(1, (max_depth + 1) - depth)
+                     + (3 if stale else 0) + (2 if defects_here else 0)
+                     + (2 if unhealthy else 0))
+
+            # WHY NOT DEPTH. Depth over the code graph does not separate QA
+            # artifacts: from a shared service every spec hangs off the same API
+            # layer, so depth was identical for 204 of 204 and whichever tier
+            # tested it first swallowed the estate. Tiering therefore runs on
+            # EVIDENCE STRENGTH -- what is specifically known about this artifact
+            # and this change -- with depth as a tie-breaker inside the score.
+            if stale and (criticality == "Critical" or defects_here):
+                tier = "mandatory"
+                reason = ("verification is stale AND "
+                          + (f"prior defect {', '.join(sorted(defects_here))} on the "
+                             "changed component" if defects_here
+                             else "the story is business-critical"))
+            elif defects_here:
+                tier = "historical"
+                reason = (f"prior defect on the changed component: "
+                          f"{', '.join(sorted(defects_here))}")
+            elif unhealthy:
+                tier = "risk"
+                reason = f"automation already unhealthy: {', '.join(rec.get('problems', []))}"
+            elif stale:
+                tier = "risk"
+                reason = "verification is stale, though the story is not critical"
+            else:
+                tier = "dependency"
+                reason = f"structurally reachable at depth {depth}, no specific signal"
+
+            rows.append({"id": node_id, "kind": kind, "tier": tier, "depth": depth,
+                         "criticality": criticality, "score": score,
+                         "raw_depth": raw_depth,
+                         "reason": reason, "why": why, "chain": chain})
+
+        rows.sort(key=lambda r: (self.TIER_ORDER.index(r["tier"]), -r["score"], r["id"]))
+        evidenced = [r for r in rows if r["tier"] in ("mandatory", "historical", "risk")]
+        plain = [r for r in rows if r["tier"] == "dependency"]
+        keep = plain[:6]
+        for row in plain[6:]:
+            row["tier"] = "optional"
+            row["reason"] = ("structurally reachable but carries no stale link, no "
+                             "defect on the changed component and no unhealthy "
+                             "automation -- excluded to keep the set smallest")
+        recommended = evidenced + keep
+        recommended.sort(key=lambda r: (self.TIER_ORDER.index(r["tier"]), -r["score"], r["id"]))
+        excluded = [r for r in rows if r["tier"] == "optional"]
+
+        # Connected but never reached on a path: the rest of the affected modules.
+        # Naming them matters -- silence about an artifact is not the same as
+        # having cleared it, and this list is what the old answer returned whole.
+        module_stories = [p["id"] for p in self.data.pbis
+                          if p["module"] in modules and p["id"] not in reached]
+
+        for row in recommended[:14]:
+            answer.entities.append(self.entity_of(row["id"]))
         ref = self.code_source_ref(seed)
         if ref:
             answer.sourceRefs.append(ref)
 
         answer.evidence.append(Evidence(
-            claim=f"{qty(len(dependents), 'code node')} transitively "
-                  f"{verb(len(dependents), 'depends', 'depend')} on {record.get('symbol', seed)}",
-            via=[f"reverse closure over code_edges from {seed}"],
-        ))
-        answer.evidence.append(Evidence(
-            claim=f"those code nodes span modules {', '.join(modules) or '(none)'}",
-            via=["code_nodes[].module"],
-        ))
-        for defect_id in related_defects:
+            claim=f"{qty(len(depths) - 1, 'code node')} depend on "
+                  f"{record.get('symbol', seed)} within depth {max_depth}",
+            via=[f"reverse code_edges from {seed}"]))
+        for row in recommended[:8]:
             answer.evidence.append(Evidence(
-                claim=f"{defect_id} was raised against this component",
-                via=[f"defects[].component = {self.data.records[defect_id]['component']}"],
-            ))
+                claim=f"{row['id']} -- {row['tier'].upper()}: {row['reason']}",
+                via=row["chain"]))
+        for defect_id in component_defects[:3]:
+            answer.evidence.append(Evidence(
+                claim=f"{defect_id} was previously raised on this component",
+                via=[f"defects[].component = {self.data.records[defect_id]['component']}"]))
 
+        by_tier = {t: [r["id"] for r in recommended if r["tier"] == t]
+                   for t in self.TIER_ORDER if any(r["tier"] == t for r in recommended)}
         answer.summary = (
-            f"Changing {record.get('symbol', seed)} ({record.get('path', '?')}) reaches "
-            f"{qty(len(dependents), 'code node')} across {qty(len(modules), 'module')} "
-            f"({', '.join(modules)}). Downstream QA: {len(impacted_pbis)} stories, "
-            f"{qty(len(impacted_tests), 'test')}, "
-            f"{qty(len(impacted_pw), 'automation asset')}, and "
-            f"{qty(len(related_defects), 'prior defect')} on this component."
+            f"Changing {record.get('symbol', seed)} reaches "
+            f"{qty(len(depths) - 1, 'code node')} across {qty(len(modules), 'module')} "
+            f"({', '.join(modules)}). Of {qty(len(rows), 'QA artifact')} on a real "
+            f"path, {len(recommended)} {be(len(recommended))} recommended -- "
+            + "; ".join(f"{t}: {len(v)}" for t, v in by_tier.items()) + ". "
+            + f"{len(excluded)} reached artifacts and {len(module_stories)} further "
+              f"stories in the affected modules are excluded, each with a reason."
         )
-        answer.facts = {"seed": seed, "modules": modules, "code_nodes": sorted(dependents),
-                        "pbis": impacted_pbis, "test_cases": impacted_tests,
-                        "playwright": impacted_pw, "defects": related_defects}
+        answer.facts = {"seed": seed, "modules": modules, "max_depth": max_depth,
+                        "code_nodes_reached": len(depths) - 1,
+                        "depth_floor": floor,
+                        # No cap: truncating here while `tiers` reported the full
+                        # counts made the payload contradict itself -- the whole
+                        # dependency tier vanished from facts while being counted.
+                        "recommended": [{k: r[k] for k in ("id", "tier", "depth", "reason")}
+                                        for r in recommended],
+                        "tiers": by_tier,
+                        "excluded": [{"id": r["id"], "reason": r["reason"]}
+                                     for r in excluded[:15]],
+                        "excluded_module_stories": module_stories[:15],
+                        "excluded_total": len(excluded) + len(module_stories),
+                        "prior_defects_on_component": component_defects}
         return answer
 
     def _automation_health(self, question: str, ids: list[str]) -> Answer:

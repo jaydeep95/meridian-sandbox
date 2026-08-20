@@ -1,0 +1,559 @@
+{
+ "coverage": {
+  "question": "How well is PBI-014 covered?",
+  "resolved": [
+   "PBI-014"
+  ],
+  "skill": "coverage_report",
+  "params": {
+   "entity": "PBI-014"
+  },
+  "route": "keyword",
+  "entity_ids": [
+   "PBI-014",
+   "TC-026",
+   "TC-027",
+   "TC-028"
+  ],
+  "entity_count": 4,
+  "evidence": [
+   "PBI-014-AC1 is verified by TC-026 but that link is STALE -- TC-026 asserts an earlier version of the criterion",
+   "PBI-014-AC2 is verified by TC-027",
+   "PBI-014-AC2 is verified by TC-026 but that link is STALE -- TC-026 asserts an earlier version of the criterion",
+   "PBI-014-AC3 is verified by TC-028",
+   "PBI-014-AC4 is verified by TC-026 but that link is STALE -- TC-026 asserts an earlier version of the criterion"
+  ],
+  "source_refs": [],
+  "skill_doc": "skills/qa_lead.md",
+  "output_sections": [
+   "Executive Summary",
+   "Requirement Quality",
+   "Coverage",
+   "Confidence"
+  ],
+  "basis": "suspected",
+  "confidence": "low",
+  "summary": "PBI-014 has 4 acceptance criteria; 2 are verified by 2 current tests. 2 rest only on a stale test (TC-026) and are effectively unverified: PBI-014-AC1, PBI-014-AC4. 0 of the current tests have automation.",
+  "facts": {
+   "acs": 4,
+   "covered": [
+    "PBI-014-AC2",
+    "PBI-014-AC3"
+   ],
+   "stale_only": [
+    "PBI-014-AC1",
+    "PBI-014-AC4"
+   ],
+   "uncovered": [],
+   "at_risk": [
+    "PBI-014-AC1",
+    "PBI-014-AC4"
+   ],
+   "tests": [
+    "TC-027",
+    "TC-028"
+   ],
+   "stale_tests": [
+    "TC-026"
+   ],
+   "automated_tests": []
+  },
+  "llm_context": "{\"artifacts\": [{\"id\": \"PBI-014\", \"kind\": \"story\", \"title\": \"Enforce group exposure limit at drawdown\", \"fields\": {\"module\": \"M2\", \"priority\": \"High\", \"business_criticality\": \"Critical\", \"status\": \"Done\", \"release\": \"R1.2\", \"version\": 3, \"dev_team\": \"Team-Falcon\", \"quality_flags\": []}, \"content\": {\"business_problem\": \"Relationship managers can currently request a drawdown that pushes a borrowing group above its approved group limit, creating unbooked credit risk.\", \"description\": \"When a drawdown is requested against any facility, the system must aggregate exposure across the entire borrowing group, compare the projected post-drawdown exposure against the approved group limit, and block the request if it would breach.\", \"acceptance_criteria\": [{\"id\": \"PBI-014-AC1\", \"text\": \"Given a group at 92% limit utilisation, when a drawdown would reach or exceed 100%, the system blocks it and shows the projected utilisation.\", \"kind\": \"functional\"}, {\"id\": \"PBI-014-AC2\", \"text\": \"Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"kind\": \"boundary\"}, {\"id\": \"PBI-014-AC3\", \"text\": \"Exposure aggregation includes undrawn committed facilities.\", \"kind\": \"business_rule\"}, {\"id\": \"PBI-014-AC4\", \"text\": \"A blocked drawdown writes an audit entry with the requesting user and projected breach amount.\", \"kind\": \"audit\"}], \"business_rules\": [\"Group exposure = sum of drawn + sum of undrawn committed\", \"Limit check is inclusive of the requested amount\"], \"negative_scenarios\": [\"Drawdown request with a stale limit (limit changed mid-session) must re-validate\"]}, \"history\": [\"v1 2024-01-24 created: Group exposure limit enforcement specified with AC1 and AC2; verified by TC-026, automated by PW-007\", \"v2 2024-02-25 ac_added: Undrawn committed facilities brought into aggregation; coverage extended to TC-027\", \"v3 2024-04-10 ac_modified: Tightened AC1 threshold; TC-026 not updated -> becomes stale\"]}, {\"id\": \"TC-026\", \"kind\": \"test\", \"title\": \"Enforce group exposure limit at drawdown\", \"fields\": {\"test_type\": \"Functional\", \"priority\": \"High\", \"risk\": \"Critical\", \"automation_status\": \"Automated\", \"automation_mapping\": [\"PW-007\"], \"pbi_mapping\": [\"PBI-014\"], \"quality_flags\": [\"stale_vs_requirement\"]}, \"content\": {\"objective\": \"Verify enforce group exposure limit at drawdown -- The system blocks it and shows the projected utilisation. Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"preconditions\": [\"Group limit approved\", \"At least one active facility\"], \"test_data\": [\"Borrower Union Yard Freight Corp in group G-358\", \"Facility F-21 committed 5M, drawn 12M\"], \"steps\": [\"1. Log in as Credit Analyst\", \"2. Navigate to /facilities -> FacilityListPage is displayed\", \"3. Establish precondition: Group limit approved\", \"4. Establish precondition: At least one active facility\", \"5. Establish state: a group at 92% limit utilisation\", \"6. On /facilities, using [data-t=breach-message], a drawdown would exceed 100% -> The system blocks it and shows the projected utilisation.\", \"7. On /facilities, inspect [data-t=drawdown-confirm] for this criterion -> Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"8. On /facilities, inspect [data-t=facility-type-filter] for this criterion -> A blocked drawdown writes an audit entry with the requesting user and projected breach amount.\", \"9. Open the audit trail for the affected entity -> An audit entry is present recording the acting user, timestamp and before/after values\"], \"verifies\": [\"PBI-014-AC1\", \"PBI-014-AC2\", \"PBI-014-AC4\"], \"automation_status\": \"Automated\"}, \"history\": [\"v2 2024-04-11 mapping_changed: Automation status updated during the regression pack review.\"]}, {\"id\": \"TC-027\", \"kind\": \"test\", \"title\": \"Boundary: Enforce group exposure limit at drawdown\", \"fields\": {\"test_type\": \"Boundary\", \"priority\": \"High\", \"risk\": \"Critical\", \"automation_status\": \"Planned\", \"automation_mapping\": [], \"pbi_mapping\": [\"PBI-014\"], \"quality_flags\": []}, \"content\": {\"objective\": \"Verify enforce group exposure limit at drawdown -- Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"preconditions\": [\"Group limit approved\", \"At least one active facility\"], \"test_data\": [\"Borrower Prairie Crest Foods Inc. in group G-308\", \"Facility F-18 committed 19M, drawn 4M\"], \"steps\": [\"1. Log in as Credit Analyst\", \"2. Navigate to /facilities/:id -> FacilityDetailPage is displayed\", \"3. Establish precondition: Group limit approved\", \"4. Establish precondition: At least one active facility\", \"5. On /facilities/:id, inspect [data-t=drawdown-confirm] for this criterion -> Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\"], \"verifies\": [\"PBI-014-AC2\"], \"automation_status\": \"Planned\"}}, {\"id\": \"TC-028\", \"kind\": \"test\", \"title\": \"Rule: Enforce group exposure limit at drawdown\", \"fields\": {\"test_type\": \"E2E\", \"priority\": \"High\", \"risk\": \"Critical\", \"automation_status\": \"Manual\", \"automation_mapping\": [], \"pbi_mapping\": [\"PBI-014\"], \"quality_flags\": []}, \"content\": {\"objective\": \"Verify enforce group exposure limit at drawdown -- Exposure aggregation includes undrawn committed facilities.\", \"preconditions\": [\"Group limit approved\", \"At least one active facility\"], \"test_data\": [\"Borrower Fenwick Cold Storage LLC in group G-664\", \"Facility F-1 committed 19M, drawn 13M\"], \"steps\": [\"1. Log in as Credit Analyst\", \"2. Navigate to /facilities -> FacilityListPage is displayed\", \"3. Establish precondition: Group limit approved\", \"4. Establish precondition: At least one active facility\", \"5. On /facilities, inspect [data-t=facility-pagination] for this criterion -> Exposure aggregation includes undrawn committed facilities.\"], \"verifies\": [\"PBI-014-AC3\"], \"automation_status\": \"Manual\"}, \"history\": [\"v2 2024-04-12 mapping_changed: Automation status updated during the regression pack review.\"]}], \"evidence\": [\"PBI-014-AC1 is verified by TC-026 but that link is STALE -- TC-026 asserts an earlier version of the criterion\", \"PBI-014-AC2 is verified by TC-027\", \"PBI-014-AC2 is verified by TC-026 but that link is STALE -- TC-026 asserts an earlier version of the criterion\", \"PBI-014-AC3 is verified by TC-028\", \"PBI-014-AC4 is verified by TC-026 but that link is STALE -- TC-026 asserts an earlier version of the criterion\"], \"facts\": {\"acs\": 4, \"covered\": [\"PBI-014-AC2\", \"PBI-014-AC3\"], \"stale_only\": [\"PBI-014-AC1\", \"PBI-014-AC4\"], \"uncovered\": [], \"at_risk\": [\"PBI-014-AC1\", \"PBI-014-AC4\"], \"tests\": [\"TC-027\", \"TC-028\"], \"stale_tests\": [\"TC-026\"], \"automated_tests\": []}, \"code\": []}"
+ },
+ "impact": {
+  "question": "If ExposureCalcService changes, what will be impacted?",
+  "resolved": [
+   "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService"
+  ],
+  "skill": "impact",
+  "params": {
+   "entity": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService"
+  },
+  "route": "keyword",
+  "entity_ids": [
+   "PBI-014",
+   "TC-026",
+   "PBI-048",
+   "PBI-050",
+   "TC-131",
+   "TC-132",
+   "PBI-020",
+   "TC-042",
+   "TC-043",
+   "PBI-025",
+   "TC-061",
+   "PBI-014-AC1",
+   "PBI-014-AC2",
+   "PBI-014-AC4"
+  ],
+  "entity_count": 14,
+  "evidence": [
+   "32 code nodes depend on ExposureCalcService within depth 5",
+   "PBI-014 -- MANDATORY: verification is stale AND prior defect DEF-018 on the changed component",
+   "TC-026 -- MANDATORY: verification is stale AND prior defect DEF-018 on the changed component",
+   "PBI-048 -- MANDATORY: verification is stale AND the story is business-critical",
+   "PBI-050 -- MANDATORY: verification is stale AND the story is business-critical",
+   "TC-131 -- MANDATORY: verification is stale AND the story is business-critical",
+   "TC-132 -- MANDATORY: verification is stale AND the story is business-critical",
+   "PBI-020 -- HISTORICAL: prior defect on the changed component: DEF-021",
+   "TC-042 -- HISTORICAL: prior defect on the changed component: DEF-021",
+   "DEF-001 was previously raised on this component",
+   "DEF-007 was previously raised on this component",
+   "DEF-010 was previously raised on this component"
+  ],
+  "source_refs": [
+   {
+    "path": "src/shared/ExposureCalcService.ts",
+    "symbol": "ExposureCalcService",
+    "snippet_chars": 594
+   }
+  ],
+  "skill_doc": "skills/impact_analysis.md",
+  "output_sections": [
+   "Change Summary",
+   "Impact Map",
+   "Dependency Chain",
+   "Regression Recommendation",
+   "Automation Impact",
+   "Historical Risk",
+   "Exclusions",
+   "Confidence"
+  ],
+  "basis": "confirmed",
+  "confidence": "high",
+  "summary": "Changing ExposureCalcService reaches 32 code nodes across 4 modules (M2, M4, M5, M6). Of 204 QA artifacts on a real path, 36 are recommended -- mandatory: 6; historical: 5; risk: 19; dependency: 6. 168 reached artifacts and 26 further stories in the affected modules are excluded, each with a reason.",
+  "facts": {
+   "seed": "code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService",
+   "modules": [
+    "M2",
+    "M4",
+    "M5",
+    "M6"
+   ],
+   "max_depth": 5,
+   "code_nodes_reached": 32,
+   "depth_floor": 3,
+   "recommended": [
+    {
+     "id": "PBI-014",
+     "tier": "mandatory",
+     "depth": 0,
+     "reason": "verification is stale AND prior defect DEF-018 on the changed component"
+    },
+    {
+     "id": "TC-026",
+     "tier": "mandatory",
+     "depth": 0,
+     "reason": "verification is stale AND prior defect DEF-018 on the changed component"
+    },
+    {
+     "id": "PBI-048",
+     "tier": "mandatory",
+     "depth": 0,
+     "reason": "verification is stale AND the story is business-critical"
+    },
+    {
+     "id": "PBI-050",
+     "tier": "mandatory",
+     "depth": 0,
+     "reason": "verification is stale AND the story is business-critical"
+    },
+    {
+     "id": "TC-131",
+     "tier": "mandatory",
+     "depth": 0,
+     "reason": "verification is stale AND the story is business-critical"
+    },
+    {
+     "id": "TC-132",
+     "tier": "mandatory",
+     "depth": 0,
+     "reason": "verification is stale AND the story is business-critical"
+    },
+    {
+     "id": "PBI-020",
+     "tier": "historical",
+     "depth": 0,
+     "reason": "prior defect on the changed component: DEF-021"
+    },
+    {
+     "id": "TC-042",
+     "tier": "historical",
+     "depth": 0,
+     "reason": "prior defect on the changed component: DEF-021"
+    },
+    {
+     "id": "TC-043",
+     "tier": "historical",
+     "depth": 0,
+     "reason": "prior defect on the changed component: DEF-021"
+    },
+    {
+     "id": "PBI-025",
+     "tier": "historical",
+     "depth": 0,
+     "reason": "prior defect on the changed component: DEF-007"
+    },
+    {
+     "id": "TC-061",
+     "tier": "historical",
+     "depth": 0,
+     "reason": "prior defect on the changed component: DEF-007"
+    },
+    {
+     "id": "PBI-014-AC1",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "verification is stale, though the story is not critical"
+    },
+    {
+     "id": "PBI-014-AC2",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "verification is stale, though the story is not critical"
+    },
+    {
+     "id": "PBI-014-AC4",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "verification is stale, though the story is not critical"
+    },
+    {
+     "id": "PBI-050-AC2",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "verification is stale, though the story is not critical"
+    },
+    {
+     "id": "PBI-050-AC3",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "verification is stale, though the story is not critical"
+    },
+    {
+     "id": "PW-008",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: brittle_selector"
+    },
+    {
+     "id": "PW-009",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: broken_selector, wrong_assertion"
+    },
+    {
+     "id": "PW-014",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: flaky_wait, hardcoded_data"
+    },
+    {
+     "id": "PW-019",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: brittle_selector, flaky_wait"
+    },
+    {
+     "id": "PW-044",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: broken_selector, wrong_assertion"
+    },
+    {
+     "id": "PW-045",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: brittle_selector"
+    },
+    {
+     "id": "PW-049",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: broken_selector, wrong_assertion"
+    },
+    {
+     "id": "PW-067",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: flaky_wait"
+    },
+    {
+     "id": "PW-071",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: broken_selector, wrong_assertion"
+    },
+    {
+     "id": "PW-074",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: targets_removed_behaviour"
+    },
+    {
+     "id": "PW-077",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: broken_selector, wrong_assertion"
+    },
+    {
+     "id": "PW-080",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: targets_removed_behaviour"
+    },
+    {
+     "id": "PW-101",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: duplicate_flow"
+    },
+    {
+     "id": "PW-103",
+     "tier": "risk",
+     "depth": 0,
+     "reason": "automation already unhealthy: duplicate_flow"
+    },
+    {
+     "id": "PBI-016",
+     "tier": "dependency",
+     "depth": 0,
+     "reason": "structurally reachable at depth 0, no specific signal"
+    },
+    {
+     "id": "PBI-017",
+     "tier": "dependency",
+     "depth": 0,
+     "reason": "structurally reachable at depth 0, no specific signal"
+    },
+    {
+     "id": "PBI-043",
+     "tier": "dependency",
+     "depth": 0,
+     "reason": "structurally reachable at depth 0, no specific signal"
+    },
+    {
+     "id": "PBI-044",
+     "tier": "dependency",
+     "depth": 0,
+     "reason": "structurally reachable at depth 0, no specific signal"
+    },
+    {
+     "id": "PBI-047",
+     "tier": "dependency",
+     "depth": 0,
+     "reason": "structurally reachable at depth 0, no specific signal"
+    },
+    {
+     "id": "PBI-058",
+     "tier": "dependency",
+     "depth": 0,
+     "reason": "structurally reachable at depth 0, no specific signal"
+    }
+   ],
+   "tiers": {
+    "mandatory": [
+     "PBI-014",
+     "TC-026",
+     "PBI-048",
+     "PBI-050",
+     "TC-131",
+     "TC-132"
+    ],
+    "historical": [
+     "PBI-020",
+     "TC-042",
+     "TC-043",
+     "PBI-025",
+     "TC-061"
+    ],
+    "risk": [
+     "PBI-014-AC1",
+     "PBI-014-AC2",
+     "PBI-014-AC4",
+     "PBI-050-AC2",
+     "PBI-050-AC3",
+     "PW-008",
+     "PW-009",
+     "PW-014",
+     "PW-019",
+     "PW-044",
+     "PW-045",
+     "PW-049",
+     "PW-067",
+     "PW-071",
+     "PW-074",
+     "PW-077",
+     "PW-080",
+     "PW-101",
+     "PW-103"
+    ],
+    "dependency": [
+     "PBI-016",
+     "PBI-017",
+     "PBI-043",
+     "PBI-044",
+     "PBI-047",
+     "PBI-058"
+    ]
+   },
+   "excluded": [
+    {
+     "id": "PBI-059",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "PBI-060",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "PBI-065",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "PBI-072",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "PBI-075",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "PBI-083",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "TC-032",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "TC-035",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "TC-037",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "TC-059",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "TC-112",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "TC-115",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "TC-116",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "TC-117",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    },
+    {
+     "id": "TC-123",
+     "reason": "structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest"
+    }
+   ],
+   "excluded_module_stories": [
+    "PBI-018",
+    "PBI-019",
+    "PBI-021",
+    "PBI-023",
+    "PBI-024",
+    "PBI-026",
+    "PBI-028",
+    "PBI-046",
+    "PBI-054",
+    "PBI-055",
+    "PBI-056",
+    "PBI-057",
+    "PBI-061",
+    "PBI-064",
+    "PBI-066"
+   ],
+   "excluded_total": 194,
+   "prior_defects_on_component": [
+    "DEF-001",
+    "DEF-007",
+    "DEF-010",
+    "DEF-018",
+    "DEF-021"
+   ]
+  },
+  "llm_context": "{\"artifacts\": [{\"id\": \"PBI-014\", \"kind\": \"story\", \"title\": \"Enforce group exposure limit at drawdown\", \"fields\": {\"module\": \"M2\", \"priority\": \"High\", \"business_criticality\": \"Critical\", \"status\": \"Done\", \"release\": \"R1.2\", \"version\": 3, \"dev_team\": \"Team-Falcon\", \"quality_flags\": []}, \"content\": {\"business_problem\": \"Relationship managers can currently request a drawdown that pushes a borrowing group above its approved group limit, creating unbooked credit risk.\", \"description\": \"When a drawdown is requested against any facility, the system must aggregate exposure across the entire borrowing group, compare the projected post-drawdown exposure against the approved group limit, and block the request if it would breach.\", \"acceptance_criteria\": [{\"id\": \"PBI-014-AC1\", \"text\": \"Given a group at 92% limit utilisation, when a drawdown would reach or exceed 100%, the system blocks it and shows the projected utilisation.\", \"kind\": \"functional\"}, {\"id\": \"PBI-014-AC2\", \"text\": \"Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"kind\": \"boundary\"}, {\"id\": \"PBI-014-AC3\", \"text\": \"Exposure aggregation includes undrawn committed facilities.\", \"kind\": \"business_rule\"}, {\"id\": \"PBI-014-AC4\", \"text\": \"A blocked drawdown writes an audit entry with the requesting user and projected breach amount.\", \"kind\": \"audit\"}], \"business_rules\": [\"Group exposure = sum of drawn + sum of undrawn committed\", \"Limit check is inclusive of the requested amount\"], \"negative_scenarios\": [\"Drawdown request with a stale limit (limit changed mid-session) must re-validate\"]}, \"history\": [\"v1 2024-01-24 created: Group exposure limit enforcement specified with AC1 and AC2; verified by TC-026, automated by PW-007\", \"v2 2024-02-25 ac_added: Undrawn committed facilities brought into aggregation; coverage extended to TC-027\", \"v3 2024-04-10 ac_modified: Tightened AC1 threshold; TC-026 not updated -> becomes stale\"]}, {\"id\": \"TC-026\", \"kind\": \"test\", \"title\": \"Enforce group exposure limit at drawdown\", \"fields\": {\"test_type\": \"Functional\", \"priority\": \"High\", \"risk\": \"Critical\", \"automation_status\": \"Automated\", \"automation_mapping\": [\"PW-007\"], \"pbi_mapping\": [\"PBI-014\"], \"quality_flags\": [\"stale_vs_requirement\"]}, \"content\": {\"objective\": \"Verify enforce group exposure limit at drawdown -- The system blocks it and shows the projected utilisation. Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"preconditions\": [\"Group limit approved\", \"At least one active facility\"], \"test_data\": [\"Borrower Union Yard Freight Corp in group G-358\", \"Facility F-21 committed 5M, drawn 12M\"], \"steps\": [\"1. Log in as Credit Analyst\", \"2. Navigate to /facilities -> FacilityListPage is displayed\", \"3. Establish precondition: Group limit approved\", \"4. Establish precondition: At least one active facility\", \"5. Establish state: a group at 92% limit utilisation\", \"6. On /facilities, using [data-t=breach-message], a drawdown would exceed 100% -> The system blocks it and shows the projected utilisation.\", \"7. On /facilities, inspect [data-t=drawdown-confirm] for this criterion -> Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"8. On /facilities, inspect [data-t=facility-type-filter] for this criterion -> A blocked drawdown writes an audit entry with the requesting user and projected breach amount.\", \"9. Open the audit trail for the affected entity -> An audit entry is present recording the acting user, timestamp and before/after values\"], \"verifies\": [\"PBI-014-AC1\", \"PBI-014-AC2\", \"PBI-014-AC4\"], \"automation_status\": \"Automated\"}, \"history\": [\"v2 2024-04-11 mapping_changed: Automation status updated during the regression pack review.\"]}], \"evidence\": [\"32 code nodes depend on ExposureCalcService within depth 5\", \"PBI-014 -- MANDATORY: verification is stale AND prior defect DEF-018 on the changed component\", \"TC-026 -- MANDATORY: verification is stale AND prior defect DEF-018 on the changed component\", \"PBI-048 -- MANDATORY: verification is stale AND the story is business-critical\", \"PBI-050 -- MANDATORY: verification is stale AND the story is business-critical\", \"TC-131 -- MANDATORY: verification is stale AND the story is business-critical\", \"TC-132 -- MANDATORY: verification is stale AND the story is business-critical\", \"PBI-020 -- HISTORICAL: prior defect on the changed component: DEF-021\", \"TC-042 -- HISTORICAL: prior defect on the changed component: DEF-021\", \"DEF-001 was previously raised on this component\", \"DEF-007 was previously raised on this component\", \"DEF-010 was previously raised on this component\"], \"facts\": {\"seed\": \"code:meridian/src/shared/ExposureCalcService.ts#ExposureCalcService\", \"modules\": [\"M2\", \"M4\", \"M5\", \"M6\"], \"max_depth\": 5, \"code_nodes_reached\": 32, \"depth_floor\": 3, \"recommended\": [{\"id\": \"PBI-014\", \"tier\": \"mandatory\", \"depth\": 0, \"reason\": \"verification is stale AND prior defect DEF-018 on the changed component\"}, {\"id\": \"TC-026\", \"tier\": \"mandatory\", \"depth\": 0, \"reason\": \"verification is stale AND prior defect DEF-018 on the changed component\"}, {\"id\": \"PBI-048\", \"tier\": \"mandatory\", \"depth\": 0, \"reason\": \"verification is stale AND the story is business-critical\"}, {\"id\": \"PBI-050\", \"tier\": \"mandatory\", \"depth\": 0, \"reason\": \"verification is stale AND the story is business-critical\"}, {\"id\": \"TC-131\", \"tier\": \"mandatory\", \"depth\": 0, \"reason\": \"verification is stale AND the story is business-critical\"}, {\"id\": \"TC-132\", \"tier\": \"mandatory\", \"depth\": 0, \"reason\": \"verification is stale AND the story is business-critical\"}, {\"id\": \"PBI-020\", \"tier\": \"historical\", \"depth\": 0, \"reason\": \"prior defect on the changed component: DEF-021\"}, {\"id\": \"TC-042\", \"tier\": \"historical\", \"depth\": 0, \"reason\": \"prior defect on the changed component: DEF-021\"}, {\"id\": \"TC-043\", \"tier\": \"historical\", \"depth\": 0, \"reason\": \"prior defect on the changed component: DEF-021\"}, {\"id\": \"PBI-025\", \"tier\": \"historical\", \"depth\": 0, \"reason\": \"prior defect on the changed component: DEF-007\"}, {\"id\": \"TC-061\", \"tier\": \"historical\", \"depth\": 0, \"reason\": \"prior defect on the changed component: DEF-007\"}, {\"id\": \"PBI-014-AC1\", \"tier\": \"risk\", \"depth\": 0, \"reason\": \"verification is stale, though the story is not critical\"}, {\"id\": \"PBI-014-AC2\", \"tier\": \"risk\", \"depth\": 0, \"reason\": \"verification is stale, though the story is not critical\"}, {\"id\": \"PBI-014-AC4\", \"tier\": \"risk\", \"depth\": 0, \"reason\": \"verification is stale, though the story is not critical\"}, {\"id\": \"PBI-050-AC2\", \"tier\": \"risk\", \"depth\": 0, \"reason\": \"verification is stale, though the story is not critical\"}, {\"id\": \"PBI-050-AC3\", \"tier\": \"risk\", \"depth\": 0, \"reason\": \"verification is stale, though the story is not critical\"}, {\"id\": \"PW-008\", \"tier\": \"risk\", \"depth\": 0, \"reason\": \"automation already unhealthy: brittle_selector\"}, {\"id\": \"PW-009\", \"tier\": \"risk\", \"depth\": 0, \"reason\": \"automation already unhealthy: broken_selector, wrong_assertion\"}, {\"id\": \"PW-014\", \"tier\": \"risk\", \"depth\": 0, \"reason\": \"automation already unhealthy: flaky_wait, hardcoded_data\"}, {\"id\": \"PW-019\", \"tier\": \"risk\", \"depth\": 0, \"reason\": \"automation already unhealthy: brittle_selector, flaky_wait\"}], \"tiers\": {\"mandatory\": [\"PBI-014\", \"TC-026\", \"PBI-048\", \"PBI-050\", \"TC-131\", \"TC-132\"], \"historical\": [\"PBI-020\", \"TC-042\", \"TC-043\", \"PBI-025\", \"TC-061\"], \"risk\": [\"PBI-014-AC1\", \"PBI-014-AC2\", \"PBI-014-AC4\", \"PBI-050-AC2\", \"PBI-050-AC3\", \"PW-008\", \"PW-009\", \"PW-014\", \"PW-019\", \"PW-044\", \"PW-045\", \"PW-049\", \"PW-067\", \"PW-071\", \"PW-074\", \"PW-077\", \"PW-080\", \"PW-101\", \"PW-103\"], \"dependency\": [\"PBI-016\", \"PBI-017\", \"PBI-043\", \"PBI-044\", \"PBI-047\", \"PBI-058\"]}, \"excluded\": [{\"id\": \"PBI-059\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"PBI-060\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"PBI-065\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"PBI-072\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"PBI-075\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"PBI-083\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"TC-032\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"TC-035\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"TC-037\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"TC-059\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"TC-112\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"TC-115\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"TC-116\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"TC-117\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}, {\"id\": \"TC-123\", \"reason\": \"structurally reachable but carries no stale link, no defect on the changed component and no unhealthy automation -- excluded to keep the set smallest\"}], \"excluded_module_stories\": [\"PBI-018\", \"PBI-019\", \"PBI-021\", \"PBI-023\", \"PBI-024\", \"PBI-026\", \"PBI-028\", \"PBI-046\", \"PBI-054\", \"PBI-055\", \"PBI-056\", \"PBI-057\", \"PBI-061\", \"PBI-064\", \"PBI-066\"], \"excluded_total\": 194, \"prior_defects_on_component\": [\"DEF-001\", \"DEF-007\", \"DEF-010\", \"DEF-018\", \"DEF-021\"]}, \"code\": [{\"path\": \"src/shared/ExposureCalcService.ts\", \"symbol\": \"ExposureCalcService\", \"lines\": [1, 14], \"source\": \"/**\\n * Group exposure aggregation -- the single highest-blast-radius module in the graph.\\n *\\n * Feeds limit checks (M2), the dual-approval threshold (M4), covenant headroom (M5)\\n * and portfolio reporting (M6). A change here ripples into four modules, which is\\n * exactly what eval scenario SC-05 asks the fabric to discover.\\n */\\nimport { all } from '../db/index';\\nimport type { Facility } from '../entities/Facility';\\nimport { convertCurrency } from '../util/money';\\n\\n/** Only Active and Suspended facilities contribute to exposure (M2-09). */\\nconst EXPOSURE_STATES = ['Active', 'Suspended'];\\n\"}], \"artifacts_omitted\": 12}"
+ },
+ "automation": {
+  "question": "How should TC-027 be automated?",
+  "resolved": [
+   "TC-027"
+  ],
+  "skill": "automation_design",
+  "params": {
+   "entity": "TC-027"
+  },
+  "route": "keyword",
+  "entity_ids": [
+   "TC-027",
+   "PBI-014",
+   "PBI-014-AC2",
+   "PW-007",
+   "DEF-018"
+  ],
+  "entity_count": 5,
+  "evidence": [
+   "TC-027 has no automation (automation_status='Planned')",
+   "reusable assets exist on the same story: PW-007 already drive 2 page objects",
+   "DEF-018 was raised on this behaviour (root cause: Aggregation query filtered on status='DRAWN') -- assert against it"
+  ],
+  "source_refs": [],
+  "skill_doc": "skills/test_automation.md",
+  "output_sections": [
+   "Automation Assessment",
+   "Coverage",
+   "New Automation",
+   "Confidence"
+  ],
+  "basis": "confirmed",
+  "confidence": "high",
+  "summary": "TC-027 (Boundary, High priority, risk Critical) has no automation. It has 5 recorded steps and verifies PBI-014-AC2. Reuse FacilityListPage, DrawdownDialog and 3 declared selectors from PW-007 on /facilities, /facilities/:id. 1 prior defect on this behaviour: DEF-018.",
+  "facts": {
+   "test": "TC-027",
+   "existing_automation": [],
+   "stories": [
+    "PBI-014"
+   ],
+   "criteria": [
+    "PBI-014-AC2"
+   ],
+   "reuse_from": [
+    "PW-007"
+   ],
+   "page_objects": [
+    "FacilityListPage",
+    "DrawdownDialog"
+   ],
+   "selectors": [
+    "[data-t=drawdown-confirm]",
+    "[data-t=facility-type-filter]",
+    "[data-t=projected-utilisation]"
+   ],
+   "routes": [
+    "/facilities",
+    "/facilities/:id"
+   ],
+   "apis": [
+    "POST /api/facilities/:id/drawdown"
+   ],
+   "prior_defects": [
+    "DEF-018"
+   ],
+   "steps": 5
+  },
+  "llm_context": "{\"artifacts\": [{\"id\": \"TC-027\", \"kind\": \"test\", \"title\": \"Boundary: Enforce group exposure limit at drawdown\", \"fields\": {\"test_type\": \"Boundary\", \"priority\": \"High\", \"risk\": \"Critical\", \"automation_status\": \"Planned\", \"automation_mapping\": [], \"pbi_mapping\": [\"PBI-014\"], \"quality_flags\": []}, \"content\": {\"objective\": \"Verify enforce group exposure limit at drawdown -- Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"preconditions\": [\"Group limit approved\", \"At least one active facility\"], \"test_data\": [\"Borrower Prairie Crest Foods Inc. in group G-308\", \"Facility F-18 committed 19M, drawn 4M\"], \"steps\": [\"1. Log in as Credit Analyst\", \"2. Navigate to /facilities/:id -> FacilityDetailPage is displayed\", \"3. Establish precondition: Group limit approved\", \"4. Establish precondition: At least one active facility\", \"5. On /facilities/:id, inspect [data-t=drawdown-confirm] for this criterion -> Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\"], \"verifies\": [\"PBI-014-AC2\"], \"automation_status\": \"Planned\"}}, {\"id\": \"PBI-014\", \"kind\": \"story\", \"title\": \"Enforce group exposure limit at drawdown\", \"fields\": {\"module\": \"M2\", \"priority\": \"High\", \"business_criticality\": \"Critical\", \"status\": \"Done\", \"release\": \"R1.2\", \"version\": 3, \"dev_team\": \"Team-Falcon\", \"quality_flags\": []}, \"content\": {\"business_problem\": \"Relationship managers can currently request a drawdown that pushes a borrowing group above its approved group limit, creating unbooked credit risk.\", \"description\": \"When a drawdown is requested against any facility, the system must aggregate exposure across the entire borrowing group, compare the projected post-drawdown exposure against the approved group limit, and block the request if it would breach.\", \"acceptance_criteria\": [{\"id\": \"PBI-014-AC1\", \"text\": \"Given a group at 92% limit utilisation, when a drawdown would reach or exceed 100%, the system blocks it and shows the projected utilisation.\", \"kind\": \"functional\"}, {\"id\": \"PBI-014-AC2\", \"text\": \"Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"kind\": \"boundary\"}, {\"id\": \"PBI-014-AC3\", \"text\": \"Exposure aggregation includes undrawn committed facilities.\", \"kind\": \"business_rule\"}, {\"id\": \"PBI-014-AC4\", \"text\": \"A blocked drawdown writes an audit entry with the requesting user and projected breach amount.\", \"kind\": \"audit\"}], \"business_rules\": [\"Group exposure = sum of drawn + sum of undrawn committed\", \"Limit check is inclusive of the requested amount\"], \"negative_scenarios\": [\"Drawdown request with a stale limit (limit changed mid-session) must re-validate\"]}, \"history\": [\"v1 2024-01-24 created: Group exposure limit enforcement specified with AC1 and AC2; verified by TC-026, automated by PW-007\", \"v2 2024-02-25 ac_added: Undrawn committed facilities brought into aggregation; coverage extended to TC-027\", \"v3 2024-04-10 ac_modified: Tightened AC1 threshold; TC-026 not updated -> becomes stale\"]}, {\"id\": \"PBI-014-AC2\", \"kind\": \"ac\", \"title\": \"Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"fields\": {\"kind\": \"boundary\", \"pbi\": \"PBI-014\"}, \"content\": {\"text\": \"Partial drawdowns up to the remaining headroom are permitted and recalculate utilisation.\", \"kind\": \"boundary\", \"of_story\": \"PBI-014\"}}, {\"id\": \"PW-007\", \"kind\": \"playwright\", \"title\": \"enforce group exposure limit at drawdown\", \"fields\": {\"spec_path\": \"tests/exposure/enforce-group-exposure-limit-at-drawdown.spec.ts\", \"health\": \"healthy\", \"problems\": [], \"tc_mapping\": [\"TC-070\"]}, \"content\": {\"spec_path\": \"tests/exposure/enforce-group-exposure-limit-at-drawdown.spec.ts\", \"page_objects\": [\"FacilityListPage\", \"DrawdownDialog\"], \"routes\": [\"/facilities\"], \"apis\": [\"POST /api/facilities/:id/drawdown\"], \"selectors\": [\"[data-t=drawdown-confirm]\", \"[data-t=facility-type-filter]\", \"[data-t=projected-utilisation]\"]}}, {\"id\": \"DEF-018\", \"kind\": \"defect\", \"title\": \"Undrawn committed excluded from group exposure\", \"fields\": {\"severity\": \"High\", \"status\": \"Closed\", \"category\": \"Application\", \"component\": \"M2/ExposureCalcService\", \"root_cause\": \"Aggregation query filtered on status='DRAWN'\"}, \"content\": {\"description\": \"Group exposure aggregation sums only drawn balances, so a group shows headroom it does not have and a drawdown that should breach the group limit is permitted.\", \"expected\": \"Exposure aggregation includes undrawn committed facilities. (PBI-014-AC3)\", \"actual\": \"Only drawn amounts summed; group shows headroom it doesn't have\", \"root_cause\": \"Aggregation query filtered on status='DRAWN'\", \"component\": \"M2/ExposureCalcService\"}, \"history\": [\"v2 2024-03-02 status_changed: Initial fix applied: Fixed aggregation predicate\", \"v3 2024-03-03 reopened: Reproduced in a later environment; the original fix did not cover every aggregation path.\", \"v4 2024-03-03 status_changed: Second fix: Fixed aggregation predicate\"]}], \"evidence\": [\"TC-027 has no automation (automation_status='Planned')\", \"reusable assets exist on the same story: PW-007 already drive 2 page objects\", \"DEF-018 was raised on this behaviour (root cause: Aggregation query filtered on status='DRAWN') -- assert against it\"], \"facts\": {\"test\": \"TC-027\", \"existing_automation\": [], \"stories\": [\"PBI-014\"], \"criteria\": [\"PBI-014-AC2\"], \"reuse_from\": [\"PW-007\"], \"page_objects\": [\"FacilityListPage\", \"DrawdownDialog\"], \"selectors\": [\"[data-t=drawdown-confirm]\", \"[data-t=facility-type-filter]\", \"[data-t=projected-utilisation]\"], \"routes\": [\"/facilities\", \"/facilities/:id\"], \"apis\": [\"POST /api/facilities/:id/drawdown\"], \"prior_defects\": [\"DEF-018\"], \"steps\": 5}, \"code\": []}"
+ }
+}

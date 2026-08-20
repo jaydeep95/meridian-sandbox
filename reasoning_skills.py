@@ -207,7 +207,14 @@ IMPACT = [
         params={"entity_ref": "ref", "max_depth": "depth"},
         entity_kinds=("code",),
         keywords=("impact", "blast radius", "if i change", "if we change", "if the",
-                  "affected", "ripple", "downstream", "regression"),
+                  "affected", "ripple", "downstream", "regression",
+                  # A change described rather than hypothesised is still a change.
+                  # "R1.3 tightens the exposure calculation. What do we test?" --
+                  # the golden demo question -- matched none of the above and fell
+                  # through to code_lookup, answering with a file description.
+                  "what do we test", "what should we test", "what to test",
+                  "what do we need to test", "tightens", "tighten", "modifies",
+                  "changes the", "change to", "after this change"),
         examples=(
             ("what breaks if I change ExposureCalcService",
              {"primitive": "impact", "params": {"entity_ref": 0, "max_depth": 4}, "then": None,
