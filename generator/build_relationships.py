@@ -10,7 +10,44 @@ Confidence comes from the provenance scale in FOUNDATION_MODEL section 6.2 and i
 never computed or inferred by a model.
 """
 
-from .common import rel_id
+from .common import code_id, rel_id
+from .content.surfaces import MODULE_SURFACES
+
+
+def surface_index():
+    """Resolve the strings a Playwright asset records to real code nodes.
+
+    THE JOIN THAT WAS MISSING. An asset's surface is recorded as plain strings --
+    "/facilities", "POST /api/facilities/:id/drawdown", "[data-t=drawdown-confirm]"
+    -- and those strings were used directly as edge targets. They therefore became
+    graph nodes with no record, no type and no onward edges, so a traversal from a
+    spec reached them and stopped. That severed UI -> API -> service -> rule ->
+    database at its first hop, which is why impact analysis could only fall back
+    to a module-level closure.
+
+    Nothing here is inferred. surfaces.py already declares every pairing: a page
+    owns a route and a selector list, a component owns a selector list, and an api
+    entry carries method, path and the symbol implementing it in `api_file`. Both
+    sides of the join were authored in one place and simply never joined.
+    """
+    routes: dict[str, str] = {}
+    apis: dict[str, str] = {}
+    selectors: dict[str, str] = {}
+
+    for surface in MODULE_SURFACES.values():
+        for page in surface["pages"]:
+            node = code_id(page["path"], page["symbol"])
+            routes[page["route"]] = node
+            for selector in page["selectors"]:
+                selectors[selector] = node
+        for component in surface["components"]:
+            node = code_id(component["path"], component["symbol"])
+            for selector in component["selectors"]:
+                selectors[selector] = node
+        for api in surface["apis"]:
+            apis[f"{api['method']} {api['path']}"] = code_id(surface["api_file"],
+                                                             api["symbol"])
+    return routes, apis, selectors
 
 # FOUNDATION_MODEL section 6.2. These are fixed constants, not judgements.
 PROVENANCE_CONFIDENCE = {
@@ -87,16 +124,36 @@ def build_relationships(world, stale_artifacts):
                         "automation_map", version=tc["version"],
                         last_modified=tc["modified_date"])
 
-    # Playwright -> the surface it drives.
+    # Playwright -> the surface it drives, RESOLVED to code nodes.
+    #
+    # An unresolvable string still gets an edge to the bare string, because that
+    # is what a connector would honestly assert about a route no page declares.
+    # On seed 42 every one of the 262 resolves, so the fallback is defensive
+    # rather than load-bearing: it keeps a hand-edited surface from silently
+    # dropping an edge instead of recording an unresolvable one.
+    routes, apis, selectors = surface_index()
     for asset in assets:
         for route in asset["surface"]["routes"]:
-            builder.add(asset["id"], route, "covers_surface", "playwright",
-                        "playwright_parse", version=asset["version"],
+            builder.add(asset["id"], routes.get(route, route), "covers_surface",
+                        "playwright", "playwright_parse", version=asset["version"],
                         last_modified=asset["modified_date"])
         for api in asset["surface"]["apis"]:
-            builder.add(asset["id"], api, "covers_surface", "playwright",
-                        "playwright_parse", version=asset["version"],
+            builder.add(asset["id"], apis.get(api, api), "covers_surface",
+                        "playwright", "playwright_parse", version=asset["version"],
                         last_modified=asset["modified_date"])
+        # Selector level: which component a spec actually drives. This is the hop
+        # that answers "which automation breaks if this component changes", and
+        # it is why a selector needs to be a node rather than a string in a list.
+        for selector in asset["surface"]["selectors"]:
+            builder.add(asset["id"], f"selector:{selector}", "uses_selector",
+                        "playwright", "playwright_parse", version=asset["version"],
+                        last_modified=asset["modified_date"])
+
+    # The other half of the selector hop: the page or component that DECLARES it.
+    # Authored in surfaces.py, so this is git_structural, not inference.
+    for selector, owner in sorted(selectors.items()):
+        builder.add(owner, f"selector:{selector}", "declares_selector", "git",
+                    "git_structural", last_modified=None)
 
     # Code graph edges, structurally certain.
     for edge in world["code_edges"]:
