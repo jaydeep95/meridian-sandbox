@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QCF Console · Traceability</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="topbar-slot"></div>
+
+  <div class="app-body">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-toggle" title="Collapse panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 6l-6 6 6 6"/></svg>
+      </div>
+
+      <div class="sidebar-full">
+        <div class="side-block">
+          <div class="side-label">Scope</div>
+          <div class="select-field" id="dd-scope">
+            <span class="label-text">All PBIs</span><span class="chev">▾</span>
+            <div class="dropdown-panel"></div>
+          </div>
+
+          <div id="group-wrap" style="display:none">
+            <div class="side-label" style="margin-top:14px" id="group-label">Module</div>
+            <div class="select-field" id="dd-group">
+              <span class="id-tag"></span><span class="label-text">—</span><span class="chev">▾</span>
+              <div class="dropdown-panel"></div>
+            </div>
+          </div>
+
+          <!-- PBI always offers "All PBIs" first, so the landing state is an
+               overview rather than a forced drill-down -->
+          <div class="side-label" style="margin-top:14px">PBI</div>
+          <div class="select-field" id="dd-pbi">
+            <span class="id-tag">ALL</span><span class="label-text">All PBIs in this scope</span><span class="chev">▾</span>
+            <div class="dropdown-panel" style="min-width:300px"></div>
+          </div>
+        </div>
+
+        <div class="side-block">
+          <div class="side-label">Depth (hops from PBI)</div>
+          <div class="depth-row">
+            <input type="number" class="depth-input" id="depth-input" value="4" min="1" max="12" />
+            <input type="range" class="depth-slider" id="depth-slider" value="4" min="1" max="12" />
+          </div>
+          <div class="depth-hint" id="depth-hint">Depth 4 — hops out from the PBI root.</div>
+        </div>
+
+        <div class="side-block">
+          <details class="accordion">
+            <summary>Node types <span class="care">›</span></summary>
+            <div class="accordion-body" id="kind-filters"></div>
+          </details>
+          <details class="accordion">
+            <summary>Edge provenance <span class="care">›</span></summary>
+            <div class="accordion-body">
+              <div class="prov-row" data-f="structural">
+                <div class="prov-title"><span class="prov-line"></span>Structural · fact</div>
+                <div class="prov-desc">recorded / parsed · conf 1.0</div>
+              </div>
+              <div class="prov-row" data-f="derived">
+                <div class="prov-title"><span class="prov-line dashed"></span>Derived · inferred</div>
+                <div class="prov-desc">id-pattern, commit-mining · &lt;1</div>
+              </div>
+              <div class="prov-row" data-f="stale">
+                <div class="prov-title"><span class="prov-line stale"></span>Stale / low-confidence</div>
+                <div class="prov-desc">status=stale or conf &lt; 0.8</div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="sidebar-collapsed-rail">
+        <div class="rail-icon" title="Scope"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg></div>
+        <div class="rail-icon" title="PBI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+        <div class="rail-icon" title="Depth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h10M4 18h6"/></svg></div>
+        <div class="rail-icon" title="Legend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></div>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="canvas-wrap">
+      <div class="canvas-area" id="canvas-area">
+        <svg id="graph-svg"></svg>
+        <canvas id="graph-canvas" style="display:none"></canvas>
+      </div>
+      <div class="banner" id="banner"></div>
+      <div id="detail"><div class="detail-head" id="detail-head"></div><div id="db"></div></div>
+      <div class="statusbar">
+        <span><b id="status-scope">—</b></span><span>·</span>
+        <span><b id="status-nodes">0</b> nodes</span><span>·</span>
+        <span><b id="status-edges">0</b> edges</span><span>·</span>
+        <span id="status-extra">scroll to zoom, drag to pan</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as fabric from './lib/fabric.js';
+import * as graph from './lib/graph.js';
+import { mountShell, makeDD, bindSidebarToggle, setImportHandler, params, download } from './lib/shell.js';
+import { mountChat } from './lib/chat.js';
+
+const $ = id => document.getElementById(id);
+
+/* ---------------------------------------------------------------- shell */
+mountShell({
+  consoleId:'qcf', view:'trace',
+  onView: v => graph.setView(v),
+  zoom: { fit:() => graph.fit(), in:() => graph.zoom(1.2), out:() => graph.zoom(1 / 1.2) },
+});
+bindSidebarToggle(() => graph.resize());
+mountChat({ onEntity:id => graph.focusNode(id), onHighlight:ids => graph.highlightSet(ids) });
+
+document.querySelectorAll('[data-export]').forEach(el => el.addEventListener('click', e => {
+  e.stopPropagation();
+  const cur = graph.state.cur;
+  if (el.dataset.export === 'json')
+    download(`${cur.root || 'view'}.json`, JSON.stringify(cur, null, 1), 'application/json');
+  else if (graph.state.view === 'three') banner('Switch to a 2D view to export SVG.', true);
+  else download(`${cur.root || 'view'}.svg`, graph.svgMarkup(), 'image/svg+xml');
+}));
+
+/* ---------------------------------------------------------------- canvas */
+function banner(msg, err){
+  const b = $('banner');
+  if (!msg){ b.style.display = 'none'; return; }
+  b.textContent = msg; b.className = 'banner' + (err ? ' err' : ''); b.style.display = 'block';
+}
+graph.initGraph({
+  svg: $('graph-svg'), canvas: $('graph-canvas'), area: $('canvas-area'),
+  onBanner: banner,
+  onStatus: s => {
+    $('status-scope').textContent = s.scope;
+    $('status-nodes').textContent = s.nodes;
+    $('status-edges').textContent = s.edges;
+    $('status-extra').textContent = s.extra || 'scroll to zoom, drag to pan';
+    updateCounts();
+  },
+});
+
+/* ---------------------------------------------------------------- filters */
+const kindBox = $('kind-filters');
+for (const k of fabric.LANE_ORDER){
+  const row = document.createElement('div');
+  row.className = 'legend-row';
+  row.innerHTML = `<div class="legend-left"><span class="legend-swatch" style="background:${fabric.KHEX[k]}"></span>`
+    + `${fabric.KLABEL[k]}</div><span class="legend-count" id="cnt-${k}">—</span>`;
+  row.onclick = () => {
+    graph.state.showKind[k] = !graph.state.showKind[k];
+    row.classList.toggle('off', !graph.state.showKind[k]);
+    graph.render();
+  };
+  kindBox.appendChild(row);
+}
+document.querySelectorAll('.prov-row').forEach(r => r.onclick = () => {
+  const k = r.dataset.f;
+  graph.state.showEdge[k] = !graph.state.showEdge[k];
+  r.classList.toggle('off', !graph.state.showEdge[k]);
+  graph.render();
+});
+function updateCounts(){
+  for (const k of fabric.LANE_ORDER){
+    const el = $('cnt-' + k);
+    if (el) el.textContent = graph.state.cur.nodes.filter(n => n.kind === k).length || '—';
+  }
+}
+
+/* depth: number + slider, kept in sync */
+{
+  const inp = $('depth-input'), sl = $('depth-slider'), hint = $('depth-hint');
+  const apply = v => {
+    v = parseInt(v, 10); if (!isFinite(v) || v < 1) v = 1;
+    graph.state.depth = v; inp.value = v; sl.value = Math.min(v, +sl.max);
+    hint.textContent = v > 8
+      ? `Depth ${v} — large graph, may be slow or dense. The code stop-rule still prevents shared-service explosion.`
+      : `Depth ${v} — hops out from the PBI root.`;
+    runSelection();
+  };
+  inp.oninput = () => apply(inp.value);
+  sl.oninput  = () => apply(sl.value);
+}
+
+/* ---------------------------------------------------------------- cascade */
+const ddScope = makeDD($('dd-scope'), { onChange:() => { refreshCascade(); runSelection(); } });
+const ddGroup = makeDD($('dd-group'), { onChange:() => { refreshCascade(); runSelection(); } });
+const ddPbi   = makeDD($('dd-pbi'),   { searchable:true, onChange:() => runSelection() });
+
+ddScope.set([
+  { value:'all',     label:'All PBIs' },
+  { value:'module',  label:'By Module' },
+  { value:'process', label:'By End-to-End Testcase' },
+], 'all');
+
+function refreshCascade(){
+  const scope = ddScope.value, wrap = $('group-wrap');
+  if (scope === 'module'){
+    wrap.style.display = ''; $('group-label').textContent = 'Module';
+    if (ddGroup.mode !== 'module'){
+      ddGroup.mode = 'module';
+      const mods = [...new Set(fabric.PBI_INDEX.map(p => p.module).filter(Boolean))].sort();
+      ddGroup.set(mods.map(m => ({ value:m, tag:m, label:`Module ${m}` })));
+    }
+  } else if (scope === 'process'){
+    wrap.style.display = ''; $('group-label').textContent = 'End-to-End Testcase';
+    if (ddGroup.mode !== 'process'){
+      ddGroup.mode = 'process';
+      ddGroup.set(fabric.processList().map(w => ({
+        value:w, tag:w, label:(fabric.RAW.workflows[w]?.def?.title) || w })));
+    }
+  } else { wrap.style.display = 'none'; ddGroup.mode = null; }
+
+  let pool = fabric.PBI_INDEX;
+  if (scope === 'module' && ddGroup.value) pool = pool.filter(p => p.module === ddGroup.value);
+  if (scope === 'process' && ddGroup.value){
+    const set = new Set(fabric.pbisForProcess(ddGroup.value));
+    pool = pool.filter(p => set.has(p.id));
+  }
+
+  const items = [{ value:'', tag:'ALL', label:'All PBIs in this scope', meta:String(pool.length) }]
+    .concat(pool.map(p => ({ value:p.id, tag:p.id, label:p.title || p.id })));
+  ddPbi.set(items, items.some(i => i.value === ddPbi.value) ? ddPbi.value : '');
+  return pool;
+}
+
+function runSelection(){
+  const pool = refreshCascade();
+  if (ddPbi.value) graph.showPbi(ddPbi.value);
+  else graph.showOverview(pool.map(p => p.id));
+}
+
+/* ---------------------------------------------------------------- import */
+setImportHandler((files, report) => {
+  let n = 0;
+  Promise.all([...files].map(f => f.text().then(t => {
+    try {
+      const j = JSON.parse(t), name = f.name.toLowerCase();
+      if (name.includes('workflow')) fabric.ingestWorkflows(j);
+      else if (fabric.looksLikeEdges(j) || /relationship|fabric|edge/.test(name)) fabric.ingestEdges(j);
+      else fabric.ingestNodes(j);
+      n++;
+    } catch {}
+  }))).then(() => {
+    fabric.buildAdjacency(); fabric.detectWorkflows(); fabric.buildPbiIndex();
+    report(`Loaded ${n} file(s) · ${fabric.RAW.edges.length} edges.`);
+    refreshCascade(); runSelection();
+  });
+});
+
+/* ---------------------------------------------------------------- boot */
+const ok = await fabric.loadFabric();
+if (!ok){
+  banner('Could not load /data — use File › Import to drop the JSON files.', true);
+} else {
+  refreshCascade();
+  // chat and other screens deep-link in as ?pbi=PBI-014
+  const wanted = params().get('pbi');
+  if (wanted){
+    const story = fabric.nearestStory(wanted) || wanted;
+    if (fabric.PBI_INDEX.some(p => p.id === story)) ddPbi.setValue(story, false);
+    graph.showPbi(story);
+    graph.focusNode(wanted);
+  } else {
+    runSelection();
+  }
+}
+</script>
+</body>
+</html>

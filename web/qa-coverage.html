@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QA Console · Coverage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <div id="topbar-slot"></div>
+
+  <div class="qa-page">
+    <div class="qa-topline">
+      <div>
+        <h2>Coverage baseline</h2>
+        <div class="qa-sub" id="sub">Meridian · loading…</div>
+      </div>
+      <div class="qa-actions">
+        <div class="switcher" id="release-switcher">
+          <span id="release-label">Filter: All releases</span><span class="chev">▾</span>
+          <div class="dropdown-panel" id="release-dd"></div>
+        </div>
+        <button class="btn-outline" id="export-btn">Export</button>
+      </div>
+    </div>
+
+    <!-- mechanics, not something acted on daily: collapsed by default -->
+    <details class="explainer">
+      <summary>How this is computed ▸</summary>
+      <div class="pipe">
+        <span class="step">PBIs + acceptance criteria</span><span class="arr">→</span>
+        <span class="step">verified_by edges</span><span class="arr">→</span>
+        <span class="step">AC-level coverage</span><span class="arr">→</span>
+        <span class="step">edge provenance = evidence class</span><span class="arr">→</span>
+        <span class="step">risk rank</span>
+      </div>
+      <div class="qa-sub" style="margin-top:8px">
+        Every number on this screen is read from <b>data/fabric/metadata_relationships.json</b> and
+        <b>data/ado/pbis.json</b>. Risk rank is deterministic: business criticality, plus penalties for
+        uncovered or partially covered stories, linked defects, missing ACs and quality flags. Nothing here
+        is model-generated.
+      </div>
+    </details>
+
+    <div class="kpi-strip" id="kpis"></div>
+
+    <div id="table-wrap"></div>
+    <div id="notice"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as fabric from './lib/fabric.js';
+import { mountShell, bindDropdown, openImport, params, download, closeAllDD } from './lib/shell.js';
+import { mountChat } from './lib/chat.js';
+
+const $ = id => document.getElementById(id);
+mountShell({ consoleId:'qa', view:'coverage' });
+mountChat({ consoleId:'qa' });
+
+let ROWS = [], filter = { kpi:null, release:'' };
+
+const EVIDENCE = {
+  structural:{ cls:'badge-structural', label:'Structural' },
+  derived:{ cls:'badge-derived', label:'Derived' },
+  stale:{ cls:'badge-insufficient', label:'Stale' },
+  insufficient:{ cls:'badge-insufficient', label:'Insufficient' },
+};
+
+const KPIS = [
+  { key:'all',       label:'Stories ingested', get:r => true },
+  { key:'covered',   label:'Covered',          get:r => r.coverage === 'covered' },
+  { key:'uncovered', label:'Uncovered',        get:r => r.coverage === 'uncovered' },
+  { key:'partial',   label:'Partial / unknown',get:r => r.coverage === 'partial' },
+  { key:'noacs',     label:'No testable ACs',  get:r => !r.acs.length || r.flags.length },
+];
+
+function visibleRows(){
+  let rows = ROWS;
+  if (filter.release) rows = rows.filter(r => r.release === filter.release);
+  const kpi = KPIS.find(k => k.key === filter.kpi);
+  if (kpi && kpi.key !== 'all') rows = rows.filter(kpi.get);
+  return rows;
+}
+
+function renderKpis(){
+  const base = filter.release ? ROWS.filter(r => r.release === filter.release) : ROWS;
+  $('kpis').innerHTML = KPIS.map(k => `
+    <div class="kpi-card${filter.kpi === k.key ? ' active' : ''}" data-kpi="${k.key}">
+      <div class="kpi-num">${base.filter(k.get).length}</div>
+      <div class="kpi-label">${k.label}</div>
+    </div>`).join('');
+  // KPI cards are filters, not decoration
+  $('kpis').querySelectorAll('.kpi-card').forEach(card => card.onclick = () => {
+    filter.kpi = (filter.kpi === card.dataset.kpi || card.dataset.kpi === 'all') ? null : card.dataset.kpi;
+    renderKpis(); renderTable();
+  });
+}
+
+function renderTable(){
+  const rows = visibleRows();
+  if (!ROWS.length){
+    $('table-wrap').innerHTML = `
+      <div class="empty-state">No stories in the fabric yet.
+        <div class="cta" id="empty-cta">Connect a source ▸</div></div>`;
+    $('empty-cta').onclick = () => openImport('ado');
+    return;
+  }
+  $('table-wrap').innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Story</th><th>AC quality</th><th>Coverage</th><th>Evidence</th>
+        <th>Risk rank</th><th>Action</th></tr></thead>
+      <tbody>${rows.slice(0, 200).map(r => {
+        const ev = EVIDENCE[r.evidence];
+        const cov = r.coverage === 'covered' ? `Covered (${r.tests.length} tests)`
+                  : r.coverage === 'partial' ? `<b>Partial</b> (${r.acCovered}/${r.acs.length} ACs)`
+                  : '<b>Uncovered</b>';
+        const conf = r.evidence === 'derived' && r.minConf != null ? ` ${r.minConf}` : '';
+        return `<tr>
+          <td><span class="story-id">${fabric.esc(r.id)}</span> ${fabric.esc(r.title)}</td>
+          <td${r.acQuality.bad ? ' style="color:var(--red)"' : ''}>${fabric.esc(r.acQuality.label)}</td>
+          <td>${cov}</td>
+          <td><span class="badge ${ev.cls}"><span class="dot"></span>${ev.label}${conf}</span></td>
+          <td><span class="risk-tag${r.rank <= 10 ? ' high' : ''}">#${r.rank}${
+            r.defects.length ? ` · ${r.defects.length} defect${r.defects.length > 1 ? 's' : ''}` : ''}</span></td>
+          <td style="white-space:nowrap">
+            <button class="btn-outline" data-trace="${fabric.esc(r.id)}">Trace</button>
+            ${r.coverage === 'uncovered'
+              ? `<button class="btn-solid" data-assign="${fabric.esc(r.id)}" style="margin-left:6px">Assign</button>` : ''}
+          </td></tr>`;
+      }).join('')}</tbody>
+    </table>
+    ${rows.length > 200 ? `<div class="qa-sub" style="margin-top:8px">Showing the 200 highest-risk of ${rows.length}.</div>` : ''}`;
+
+  // Trace hands off to the graph; Assign hands off to the automation queue
+  $('table-wrap').querySelectorAll('[data-trace]').forEach(b =>
+    b.onclick = () => location.href = `qcf-console.html?pbi=${encodeURIComponent(b.dataset.trace)}`);
+  $('table-wrap').querySelectorAll('[data-assign]').forEach(b =>
+    b.onclick = () => location.href = `qa-automation.html?seed=${encodeURIComponent(b.dataset.assign)}`);
+}
+
+function renderNotice(){
+  const stale = fabric.RAW.edges.filter(e => e.cls === 'stale').length;
+  $('notice').innerHTML = stale ? `
+    <div class="banner-warning"><span><b>Evidence warning:</b> ${stale} relationship edge(s) are marked
+      stale or below 0.8 confidence. Stories relying on them show <b>Stale</b> evidence until the source
+      is re-synced. <a id="resync">Re-check now</a></span></div>` : '';
+  if ($('resync')) $('resync').onclick = () => location.reload();
+}
+
+/* ---------------------------------------------------------------- boot */
+const ok = await fabric.loadFabric();
+if (!ok){
+  $('sub').textContent = 'Could not load /data.';
+  $('table-wrap').innerHTML = `<div class="empty-state">No source connected.
+    <div class="cta" id="empty-cta">Connect a source ▸</div></div>`;
+  $('empty-cta').onclick = () => openImport('ado');
+} else {
+  ROWS = fabric.coverageRows();
+  $('sub').textContent = `Meridian · ${ROWS.length} stories · ${fabric.RAW.edges.length} relationships · sorted by risk rank`;
+
+  const releases = [...new Set(ROWS.map(r => r.release).filter(Boolean))].sort();
+  $('release-dd').innerHTML = [{ v:'', l:'All releases' }, ...releases.map(r => ({ v:r, l:r }))]
+    .map(o => `<div class="dropdown-item${o.v === filter.release ? ' selected' : ''}" data-v="${fabric.esc(o.v)}">
+      <span class="dd-lab">${fabric.esc(o.l)}</span></div>`).join('');
+  bindDropdown($('release-switcher'));
+  $('release-dd').querySelectorAll('.dropdown-item').forEach(it => it.onclick = e => {
+    e.stopPropagation(); closeAllDD();
+    filter.release = it.dataset.v;
+    $('release-label').textContent = 'Filter: ' + it.querySelector('.dd-lab').textContent;
+    $('release-dd').querySelectorAll('.dropdown-item').forEach(i => i.classList.toggle('selected', i === it));
+    renderKpis(); renderTable();
+  });
+
+  // chat deep-link: "show me what is uncovered" lands here pre-filtered
+  const f = params().get('filter');
+  if (f && KPIS.some(k => k.key === f)) filter.kpi = f;
+
+  renderKpis(); renderTable(); renderNotice();
+}
+
+$('export-btn').onclick = () => download('coverage.json', JSON.stringify(visibleRows(), null, 1), 'application/json');
+</script>
+</body>
+</html>

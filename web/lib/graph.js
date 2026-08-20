@@ -1,0 +1,355 @@
+/* ==========================================================================
+   graph.js — the QCF console canvas.
+
+   Owns the current subgraph, the filters, the selection, and the two SVG
+   renderers; hands 3D off to graph3d.js. Screens talk to this, not to the
+   renderers directly.
+
+   Selection model (shared by every view): clicking a node lights its full
+   upstream AND downstream cone and blurs everything else.
+   ========================================================================== */
+
+import {
+  RAW, FULL, KHEX, KLABEL, LANE_ORDER, E2E_LABEL, WF_SOURCE,
+  buildSubgraph, buildOverview, relatedSets, nearestStory, kindOf, titleOf,
+  edgeColor, esc,
+} from './fabric.js';
+import { create3D } from './graph3d.js';
+import { showDetail, closeDetail, initDetail } from './detail.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+
+export const state = {
+  cur:{ root:null, nodes:[], edges:[] },
+  view:'trace',
+  depth:4,
+  selected:null,
+  showKind:{ story:true, ac:true, test:true, playwright:true, code:true, defect:true, api:true, wf:true },
+  showEdge:{ structural:true, derived:true, stale:true },
+};
+
+let svg, canvasEl, areaEl, three = null, onStatus = () => {}, onBanner = () => {};
+let pan = { x:0, y:0, s:1 }, panning = false, panMoved = false, psx = 0, psy = 0;
+let viewBox = { w:1200, h:800 };
+
+/* ---------------------------------------------------------------- setup */
+export function initGraph(opts){
+  svg = opts.svg; canvasEl = opts.canvas; areaEl = opts.area;
+  onStatus = opts.onStatus || onStatus;
+  onBanner = opts.onBanner || onBanner;
+
+  initDetail({ onGoto:focusNode, curEdges:() => state.cur.edges });
+
+  svg.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.1 : 0.9); }, { passive:false });
+  svg.addEventListener('pointerdown', e => { panning = true; panMoved = false; psx = e.clientX - pan.x; psy = e.clientY - pan.y; });
+  addEventListener('pointerup', () => { panning = false; });
+  addEventListener('pointermove', e => {
+    if (!panning) return;
+    panMoved = true; pan.x = e.clientX - psx; pan.y = e.clientY - psy; applyPan();
+  });
+  svg.addEventListener('click', () => { if (!panMoved) clearSelection(); });
+  addEventListener('resize', () => three?.resize());
+}
+
+function ensure3D(){
+  if (three) return three;
+  three = create3D(canvasEl, areaEl);
+  three.onPick = id => id ? selectNode(id) : clearSelection();
+  return three;
+}
+
+/* ---------------------------------------------------------------- filters */
+export const visibleNodes = () => state.cur.nodes.filter(n => state.showKind[n.kind] !== false);
+export function visibleEdges(){
+  const vis = new Set(visibleNodes().map(n => n.id));
+  // `cls || 'structural'` guards synthetic edges that carry no provenance
+  return state.cur.edges.filter(e => vis.has(e.s) && vis.has(e.t) && state.showEdge[e.cls || 'structural']);
+}
+
+/* ---------------------------------------------------------------- svg helpers */
+const E = (t, a, txt) => {
+  const el = document.createElementNS(NS, t);
+  for (const k in a) el.setAttribute(k, a[k]);
+  if (txt != null) el.textContent = txt;
+  return el;
+};
+const clearSvg = () => { while (svg.firstChild) svg.removeChild(svg.firstChild); };
+function applyPan(){
+  svg.querySelector('#viewport')?.setAttribute('transform', `translate(${pan.x},${pan.y}) scale(${pan.s})`);
+}
+function setViewBox(w, h){ viewBox = { w, h }; svg.setAttribute('viewBox', `0 0 ${w} ${h}`); }
+function showCanvas(on){
+  canvasEl.style.display = on ? 'block' : 'none';
+  svg.style.display = on ? 'none' : 'block';
+  three?.setActive(on);
+}
+
+function drawEdge(vp, A, B, rel, cls, x1o, x2o){
+  const col = edgeColor(cls), mx = (A.x + B.x) / 2;
+  const p = E('path', {
+    d:`M${A.x + (x1o ?? 56)},${A.y} C ${mx},${A.y} ${mx},${B.y} ${B.x - (x2o ?? 56)},${B.y}`,
+    fill:'none', stroke:col, 'stroke-width':1.8, opacity:.82, class:'eline',
+  });
+  if (cls !== 'structural') p.setAttribute('stroke-dasharray', '5,4');
+  vp.appendChild(p);
+  if (rel) vp.appendChild(E('text', { class:'elabel', x:mx, y:(A.y + B.y) / 2 - 4, 'text-anchor':'middle' }, rel));
+  p._e = { s:A.id, t:B.id };
+  return p;
+}
+function drawNode(vp, n, w, h){
+  const g = E('g', { class:'nbox' }), isRoot = n.id === state.cur.root;
+  g.appendChild(E('rect', { x:n.x - w / 2, y:n.y - h / 2, width:w, height:h, rx:8,
+    fill:KHEX[n.kind] || '#8A94A6', stroke:isRoot ? '#152321' : 'none', 'stroke-width':isRoot ? 2.5 : 0 }));
+  g.appendChild(E('text', { class:'nlabel', x:n.x, y:n.y - (n.sub ? 2 : -4), 'text-anchor':'middle' }, n.label || n.id));
+  if (n.sub) g.appendChild(E('text', { class:'nsub', x:n.x, y:n.y + 12, 'text-anchor':'middle' }, n.sub));
+  g.addEventListener('click', ev => { ev.stopPropagation(); selectNode(n.id); });
+  g._node = n; vp.appendChild(g); n._g = g;
+  return g;
+}
+const nodeSub = n => (n.meta?.title ? String(n.meta.title).slice(0, 20) : KLABEL[n.kind] || n.kind);
+
+/* ---------------------------------------------------------------- view: traceability */
+function renderTrace(){
+  clearSvg(); showCanvas(false);
+  const vp = E('g', { id:'viewport' }); svg.appendChild(vp);
+  const nodes = visibleNodes(), edges = visibleEdges();
+  const lanes = LANE_ORDER.filter(k => state.showKind[k] !== false && nodes.some(n => n.kind === k));
+  if (!lanes.length){ setViewBox(1000, 400); status(0, 0); return; }
+
+  const L0 = 140, LW = 210, laneX = {};
+  lanes.forEach((k, i) => laneX[k] = L0 + i * LW);
+  const topPad = 54, rowH = 64;
+  const H = Math.max(560, 120 + Math.max(...lanes.map(k => nodes.filter(n => n.kind === k).length)) * rowH);
+  const W = Math.max(1000, L0 + lanes.length * LW + 60);
+
+  lanes.forEach((k, i) => {
+    vp.appendChild(E('rect', { class:i % 2 ? 'lanebg-b' : 'lanebg-a',
+      x:laneX[k] - 95, y:topPad - 14, width:LW - 10, height:H - topPad, rx:8 }));
+    vp.appendChild(E('text', { class:'lane', x:laneX[k], y:topPad - 24, 'text-anchor':'middle' }, KLABEL[k] || k));
+  });
+
+  const byLane = {};
+  lanes.forEach(k => byLane[k] = []);
+  nodes.forEach(n => byLane[n.kind]?.push(n));
+  lanes.forEach(k => {
+    byLane[k].sort((a, b) => a.depth - b.depth || a.id.localeCompare(b.id));
+    byLane[k].forEach((n, i) => { n.x = laneX[k]; n.y = topPad + 40 + i * rowH; n.label = n.id; n.sub = nodeSub(n); });
+  });
+
+  const pos = {}; nodes.forEach(n => pos[n.id] = n);
+  for (const e of edges){
+    const A = pos[e.s], B = pos[e.t]; if (!A || !B) continue;
+    const ai = lanes.indexOf(A.kind), bi = lanes.indexOf(B.kind);
+    drawEdge(vp, ai <= bi ? A : B, ai <= bi ? B : A, e.rel, e.cls);
+  }
+  nodes.forEach(n => drawNode(vp, n, n.id === state.cur.root ? 128 : 112, n.id === state.cur.root ? 46 : 40));
+  markGaps(vp, nodes, edges);
+
+  setViewBox(W, H); pan = { x:0, y:0, s:1 }; applyPan();
+  status(nodes.length, edges.length);
+}
+
+function markGaps(vp, nodes, edges){
+  const out = {};
+  for (const e of edges) (out[e.s] = out[e.s] || []).push(e);
+  for (const n of nodes){
+    let gap = false;
+    if (n.kind === 'ac'    && !(out[n.id] || []).some(e => kindOf(e.t) === 'test')) gap = true;
+    if (n.kind === 'test'  && !(out[n.id] || []).some(e => kindOf(e.t) === 'playwright')) gap = true;
+    if (n.kind === 'story' && !(out[n.id] || []).some(e => kindOf(e.t) === 'ac')) gap = true;
+    if (!gap) continue;
+    const cx = n.x + (n.id === state.cur.root ? 70 : 62);
+    vp.appendChild(E('circle', { cx, cy:n.y, r:9, fill:'#FBEAEA', stroke:'#C0392B', 'stroke-width':1.5 }));
+    vp.appendChild(E('text', { x:cx, y:n.y + 3.5, 'text-anchor':'middle', 'font-size':11,
+      fill:'#C0392B', 'font-weight':700 }, '!'));
+  }
+}
+
+/* ---------------------------------------------------------------- view: E2E groups */
+function renderWorkflowA(){
+  clearSvg(); showCanvas(false);
+  const vp = E('g', { id:'viewport' }); svg.appendChild(vp);
+  if (WF_SOURCE === 'none'){
+    vp.appendChild(E('text', { x:60, y:110, 'font-size':15, 'font-weight':700, fill:'#152321' },
+      'No End to End Testcase links in the data'));
+    ['The grouping view needs PBIs linked to a workflow. It looked for, in order:',
+     '1. data/scenarios/workflows.json  with {WF:{pbis:[...], steps:[...]}}',
+     '2. workflow-kind nodes with edges to PBIs  (WF-X --contains--> PBI-001)',
+     '3. a "workflow" / "module" / "epic" field on each PBI',
+    ].forEach((t, i) => vp.appendChild(E('text', { x:60, y:150 + i * 26, 'font-size':12.5,
+      fill:'#657370', 'font-family':'monospace' }, t)));
+    setViewBox(1000, 400); status(0, 0); return;
+  }
+
+  const root = state.cur.root;
+  const mine = Object.keys(RAW.wfGroups).filter(w => RAW.wfGroups[w].has(root));
+  const useWfs = mine.length ? mine : Object.keys(RAW.wfGroups).slice(0, 3);
+  const lanes = ['wf','story','ac','test','playwright'];
+  const L0 = 140, LW = 215, laneX = {};
+  lanes.forEach((k, i) => laneX[k] = L0 + i * LW);
+  const topPad = 54, rowH = 60, placed = {}, rows = {};
+  lanes.forEach(k => rows[k] = []);
+  lanes.forEach(k => vp.appendChild(E('text', { class:'lane', x:laneX[k], y:topPad - 20, 'text-anchor':'middle' },
+    k === 'wf' ? E2E_LABEL : (KLABEL[k] || k))));
+
+  const nEdges = [];
+  for (const wf of useWfs){
+    for (const pb of RAW.wfGroups[wf]){
+      const sg = buildSubgraph(pb, Math.min(state.depth, 4));
+      for (const n of sg.nodes){
+        if (!state.showKind[n.kind] || !rows[n.kind]) continue;
+        if (!placed[n.id]){ placed[n.id] = { id:n.id, kind:n.kind, meta:n.meta }; rows[n.kind].push(placed[n.id]); }
+      }
+      nEdges.push(...sg.edges, { s:wf, t:pb, rel:'contains', cls:'structural' });
+    }
+    if (!placed[wf]){
+      const d = RAW.workflows[wf]?.def || {};
+      placed[wf] = { id:wf, kind:'wf', meta:{ title:d.title || d.name || '' } };
+      rows.wf.push(placed[wf]);
+    }
+  }
+
+  const H = Math.max(560, 120 + Math.max(...lanes.map(k => rows[k].length)) * rowH);
+  lanes.forEach((k, i) => vp.insertBefore(E('rect', { class:i % 2 ? 'lanebg-b' : 'lanebg-a',
+    x:laneX[k] - 98, y:topPad - 14, width:LW - 8, height:H - topPad, rx:8 }), vp.firstChild));
+  lanes.forEach(k => rows[k].forEach((n, i) => {
+    n.x = laneX[k]; n.y = topPad + 40 + i * rowH; n.label = n.id; n.sub = nodeSub(n);
+  }));
+
+  const pos = {}; Object.values(placed).forEach(n => pos[n.id] = n);
+  const seen = new Set();
+  for (const e of nEdges){
+    const A = pos[e.s], B = pos[e.t]; if (!A || !B) continue;
+    const kk = `${e.s}|${e.t}`; if (seen.has(kk)) continue; seen.add(kk);
+    if (!state.showEdge[e.cls || 'structural']) continue;
+    const li = lanes.indexOf(A.kind), ri = lanes.indexOf(B.kind);
+    drawEdge(vp, li <= ri ? A : B, li <= ri ? B : A, e.rel, e.cls || 'structural');
+  }
+  Object.values(placed).forEach(n => drawNode(vp, n, n.kind === 'wf' ? 120 : 108, 40));
+
+  setViewBox(L0 + lanes.length * LW + 60, H);
+  pan = { x:0, y:0, s:1 }; applyPan();
+  status(Object.keys(placed).length, seen.size, `grouping (${WF_SOURCE})`);
+}
+
+/* ---------------------------------------------------------------- 3D */
+function render3D(){
+  showCanvas(true);
+  const ctl = ensure3D();
+  const nodes = visibleNodes().map(n => ({ id:n.id, kind:n.kind, title:n.meta?.title }));
+  const info = ctl.build(nodes, visibleEdges(), { rootId:state.cur.root });
+  const note = info.nodes > info.labelled ? `3D · labels on top ${info.labelled} of ${info.nodes}` : '3D';
+  status(info.nodes, info.edges, note);
+  if (state.selected) ctl.highlight(relatedSets(state.selected).all, state.selected);
+  else ctl.clearHighlight();
+}
+
+/* ---------------------------------------------------------------- render */
+export function render(){
+  if (state.view === 'trace') renderTrace();
+  else if (state.view === 'wfA') renderWorkflowA();
+  else render3D();
+  if (state.selected && state.view !== 'three'){
+    applyHighlightSVG(relatedSets(state.selected).all, state.selected);
+  }
+}
+function status(n, e, extra){ onStatus({ scope:state.cur.root || '—', nodes:n, edges:e, extra }); }
+
+/* ---------------------------------------------------------------- selection */
+export function selectNode(id){
+  state.selected = id;
+  const rel = relatedSets(id);
+  if (state.view === 'three') three?.highlight(rel.all, id);
+  else applyHighlightSVG(rel.all, id);
+  showDetail(id, rel);
+  onStatus({ scope:state.cur.root || '—', nodes:visibleNodes().length, edges:visibleEdges().length,
+             extra:`${id} · ${rel.up.size} upstream · ${rel.down.size} downstream` });
+}
+export function clearSelection(){
+  state.selected = null;
+  three?.clearHighlight();
+  svg.querySelectorAll('.nbox').forEach(g => g.classList.remove('dim', 'hit'));
+  svg.querySelectorAll('.eline').forEach(l => l.classList.remove('dim'));
+  closeDetail();
+  status(visibleNodes().length, visibleEdges().length);
+}
+function applyHighlightSVG(set, focusId){
+  svg.querySelectorAll('.nbox').forEach(g => {
+    const id = g._node?.id; if (!id) return;
+    g.classList.toggle('dim', !set.has(id));
+    g.classList.toggle('hit', id === focusId);
+  });
+  svg.querySelectorAll('.eline').forEach(l => {
+    const e = l._e;
+    l.classList.toggle('dim', !(e && set.has(e.s) && set.has(e.t)));
+  });
+}
+
+/* ---------------------------------------------------------------- navigation */
+function centerOn(id){
+  if (state.view === 'three'){ three?.focus(id); return; }
+  const g = [...svg.querySelectorAll('.nbox')].find(x => x._node?.id === id);
+  if (!g?._node) return;
+  pan.s = Math.max(pan.s, 1.1);
+  pan.x = viewBox.w / 2 - g._node.x * pan.s;
+  pan.y = viewBox.h / 2 - g._node.y * pan.s;
+  applyPan();
+}
+
+/** Make `id` real on the canvas, then select and centre it. */
+export function focusNode(id){
+  if (!RAW.edges.length) return;
+  if (!state.cur.nodes.some(n => n.id === id)){
+    const story = nearestStory(id) || id;
+    state.cur = buildSubgraph(story, Math.max(state.depth, 3));
+    render();
+  }
+  setTimeout(() => { selectNode(id); centerOn(id); }, state.view === 'three' ? 60 : 0);
+}
+
+export function highlightSet(ids){
+  if (!ids?.length) return;
+  const set = new Set(ids);
+  if (!state.cur.nodes.some(n => set.has(n.id))){
+    const seed = ids.find(i => kindOf(i) === 'story') || ids[0];
+    state.cur = buildSubgraph(nearestStory(seed) || seed, Math.max(state.depth, 3));
+    render();
+  }
+  setTimeout(() => {
+    state.selected = null;
+    if (state.view === 'three') three?.highlight(set, null);
+    else applyHighlightSVG(set, null);
+    onBanner(`${ids.length} artifacts highlighted — click any node to open it`);
+  }, 80);
+}
+
+/* ---------------------------------------------------------------- scope */
+export function showPbi(id){
+  const sub = buildSubgraph(id, state.depth);
+  if (sub.nodes.length <= 1){ onBanner(`No subgraph for "${id}".`, true); return false; }
+  state.cur = sub; state.selected = null; onBanner(null); render();
+  return true;
+}
+export function showOverview(pbiIds, cap = 600){
+  if (!pbiIds.length){ onBanner('No PBIs in that selection.', true); return; }
+  const d = Math.min(state.depth, 2);   // an overview stays shallow or it is a hairball
+  const ov = buildOverview(pbiIds, d, cap);
+  state.cur = { root:ov.root, nodes:ov.nodes, edges:ov.edges };
+  state.selected = null;
+  render();
+  onBanner((ov.capped ? `Overview capped at ${cap} nodes — ` : `Overview of ${pbiIds.length} PBIs — `)
+    + `${state.cur.nodes.length} nodes at depth ${d}. Pick a single PBI for its full subgraph.`);
+}
+
+/* ---------------------------------------------------------------- view / zoom */
+export function setView(v){ state.view = v; render(); }
+export function fit(){
+  if (state.view === 'three'){ three?.fit(); return; }
+  pan = { x:0, y:0, s:1 }; applyPan();
+}
+export function zoom(f){
+  if (state.view === 'three'){ three?.zoom(f); return; }
+  pan.s = Math.max(.15, Math.min(6, pan.s * f)); applyPan();
+}
+export const resize = () => three?.resize();
+export const svgMarkup = () => new XMLSerializer().serializeToString(svg);

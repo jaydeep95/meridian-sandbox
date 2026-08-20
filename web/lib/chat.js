@@ -1,0 +1,217 @@
+/* ==========================================================================
+   chat.js — the floating assistant. Present on every authenticated screen.
+
+   Two interaction patterns, per the UX spec:
+     1. NAVIGATE + POPULATE (Coverage, Impact) — reply plus an action chip.
+        Clicking it closes the panel and navigates with the filter applied.
+        No state persists in chat; the screen owns it once you land.
+     2. NAVIGATE + BUILD (Automation) — no checklist inside the bubble. It
+        navigates to the Automation queue pre-filtered to that PBI's gaps;
+        the checkboxes live on the screen.
+
+   Graph questions go to the reasoning service. On the QCF console the answer's
+   ids are live handles onto the canvas; elsewhere they navigate to it.
+   ========================================================================== */
+
+import { esc, kindOf } from './fabric.js';
+import * as service from './service.js';
+
+const ID_RE = /\b(?:PBI-\d{3}(?:-AC\d+)?|TC-\d{3}|PW-\d{3}|DEF-\d{3}|WF-[A-Z][A-Z-]*)\b|code:[^\s,;]+/gi;
+
+/* Navigation intents are matched BEFORE the reasoning service is consulted:
+   "show me coverage" is a request to go somewhere, not a graph question. */
+const ROUTES = [
+  // `action:true` means no query primitive can answer this — it is a request to
+  // DO something, not to know something. Writing a script is generative work the
+  // deterministic engine cannot produce and the fabrication guard would reject,
+  // so it always hands off to the Automation screen instead of burning a model
+  // call on an answer that will miss.
+  { id:'automation', action:true,
+    test:/automat|automate|create tests?|write tests?|generate tests?|write .*(script|spec)|build tests?/i,
+    reply:'I can’t write a script here — generated code needs the review step. '
+        + 'I’ve queued the gaps so you can pick a design, choose a framework, and review the output.',
+    chip:'Open Automation queue ▸', href:'qa-automation.html',
+    param:(ids) => ids.length ? `?seed=${encodeURIComponent(ids[0])}` : '' },
+  { id:'impact', test:/impact|blast radius|if i change|if we change|regression|ripple|downstream/i,
+    reply:'I can trace the blast radius of a change.',
+    chip:'Open Impact Analysis ▸', href:'qa-impact.html',
+    param:(ids) => { const c = ids.find(i => kindOf(i) === 'code'); return c ? `?seed=${encodeURIComponent(c)}` : ''; } },
+  { id:'coverage', test:/coverage|covered|uncovered|untested|no test|gap|risk rank/i,
+    reply:'Here’s the coverage baseline for Meridian.',
+    chip:'Open Coverage ▸', href:'qa-coverage.html',
+    param:(ids, text) => /uncovered|no test|untested|gap/i.test(text) ? '?filter=uncovered' : '' },
+  { id:'trace', test:/trace|traceability|lineage|end to end|graph|show me pbi/i,
+    reply:'Opening traceability for that.',
+    chip:'Open Traceability ▸', href:'qcf-console.html',
+    param:(ids) => ids.length ? `?pbi=${encodeURIComponent(ids[0])}` : '' },
+];
+
+/* A route keyword alone does not mean "take me there". "show me coverage" is a
+   navigation request; "which requirements have no test coverage?" is a question
+   that happens to contain the word. Only the first kind short-circuits — the
+   second gets a real answer, with the chip offered underneath it. */
+const PURE_NAV = /^\s*(?:please\s+)?(?:show|open|go\s+to|take\s+me\s+to|jump\s+to|navigate\s+to|switch\s+to|launch|view|display)\b/i;
+const BARE_SCREEN = /^\s*(?:the\s+)?(?:coverage|impact(?:\s+analysis)?|automation(?:\s+queue)?|traceability|graph)\s*(?:screen|page|view|queue|tab)?\s*[?.!]?\s*$/i;
+const isPureNav = t => PURE_NAV.test(t) || BARE_SCREEN.test(t);
+
+const SUGGESTIONS = [
+  'which requirements have no test coverage?',
+  'critical stories nobody tests',
+  'which specs should we retire?',
+  'let’s automate the biggest gap',
+  'impact of changing ExposureCalcService',
+];
+
+let cfg = {};
+let body, panel;
+
+export function mountChat(options = {}){
+  cfg = options;
+
+  const fab = document.createElement('button');
+  fab.className = 'chat-fab'; fab.id = 'chat-fab'; fab.title = 'Ask QCF';
+  fab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'
+    + '<path d="M12 2l1.9 5.8L20 10l-6.1 2.2L12 18l-1.9-5.8L4 10l6.1-2.2L12 2z"/></svg>';
+  document.body.appendChild(fab);
+
+  panel = document.createElement('div');
+  panel.className = 'chat-panel'; panel.id = 'chat-panel';
+  panel.innerHTML = `
+    <div class="chat-head"><span>Ask QCF</span><span class="tag">deterministic</span>
+      <button class="x" id="chat-x">×</button></div>
+    <div class="chat-body" id="chat-body"></div>
+    <div class="chat-chips" id="chat-chips"></div>
+    <form class="chat-input-row" id="chat-form">
+      <input type="text" id="chat-input" placeholder="e.g. let's cover the biggest gap and automate it" />
+      <button type="submit">➤</button>
+    </form>`;
+  document.body.appendChild(panel);
+  body = document.getElementById('chat-body');
+
+  fab.onclick = () => { panel.classList.add('open'); fab.style.display = 'none'; if (!body.dataset.init) greet(); };
+  document.getElementById('chat-x').onclick = close;
+  document.getElementById('chat-form').onsubmit = e => {
+    e.preventDefault();
+    const input = document.getElementById('chat-input');
+    const text = input.value.trim(); input.value = '';
+    if (text) ask(text);
+  };
+
+  const chips = document.getElementById('chat-chips');
+  for (const s of SUGGESTIONS){
+    const b = document.createElement('button');
+    b.className = 'qchip'; b.textContent = s;
+    b.onclick = () => ask(s);
+    chips.appendChild(b);
+  }
+}
+
+function close(){
+  panel.classList.remove('open');
+  document.getElementById('chat-fab').style.display = '';
+}
+
+function greet(){
+  body.dataset.init = '1';
+  msg('bot', 'Ask about coverage, impact, automation, or a specific PBI. '
+    + 'Answers come from the graph — the model only words them. '
+    + '<b>Click any id to jump to it.</b>');
+}
+
+function msg(who, html){
+  const d = document.createElement('div');
+  d.className = 'chat-msg ' + who;
+  d.innerHTML = html;
+  body.appendChild(d);
+  body.scrollTop = body.scrollHeight;
+  return d;
+}
+
+function actionChip(label, href){
+  const a = document.createElement('a');
+  a.className = 'chat-action-chip';
+  a.textContent = label;
+  a.href = href;
+  a.onclick = () => close();          // the screen owns the state once you land
+  body.appendChild(a);
+  body.scrollTop = body.scrollHeight;
+}
+
+async function ask(text){
+  msg('user', esc(text));
+  const ids = [...new Set((text.match(ID_RE) || []))];
+
+  const route = ROUTES.find(r => r.test.test(text));
+  const here = location.pathname.split('/').pop();
+  // no point offering a chip to the screen you are already looking at
+  const chipHref = route && here !== route.href
+    ? route.href + (route.param?.(ids, text) || '') : null;
+  const offerChip = () => { if (chipHref) actionChip(route.chip, chipHref); };
+
+  // 1. pure navigation, or an action no primitive can answer — go there directly
+  if (route && chipHref && (route.action || isPureNav(text))){
+    msg('bot', esc(route.reply));
+    offerChip();
+    return;
+  }
+
+  // 2. everything else is a real question: answer it, then offer the chip too
+  if (!service.state.up){
+    msg('bot', '<span style="color:var(--red)">The reasoning service is offline.</span> '
+      + 'Start it with <b>python reasoning_server.py</b>'
+      + (chipHref ? ' — or jump straight to the screen:' : '.'));
+    offerChip();
+    return;
+  }
+  const pending = msg('bot', '<span style="color:var(--text-500)">asking the reasoning service…</span>');
+  try {
+    const res = await service.ask(text);
+    pending.remove();
+    renderAnswer(res);
+  } catch {
+    pending.remove();
+    msg('bot', '<span style="color:var(--red)">The reasoning service did not answer.</span>');
+  }
+  offerChip();
+}
+
+function renderAnswer(res){
+  // answer_prose is the model's wording; summary is the deterministic sentence it
+  // was asked to reword. If the fabrication guard rejected it, they are identical.
+  const prose = res.answer_prose || res.summary || '';
+  let html = esc(prose);
+
+  const plan = res.plan || {};
+  if (plan.primitive){
+    const via = plan.source === 'llm' ? 'llm plan' : plan.source === 'keyword' ? 'keyword route' : 'fallback';
+    const params = Object.keys(plan.params || {}).filter(k => k !== 'entity')
+      .map(k => `${k}=${plan.params[k]}`).join(' ');
+    html += `<div class="planline">${esc(plan.primitive)}`
+      + (plan.params?.entity ? ` · ${esc(plan.params.entity)}` : '')
+      + (params ? ` · ${esc(params)}` : '')
+      + (plan.then ? ` → filter ${esc(Object.entries(plan.then.params || {}).map(([k, v]) => `${k}=${v}`).join(' '))}` : '')
+      + ` · ${via}</div>`;
+  }
+  if (res.narration_rejected)
+    html += '<div class="planline warn">narration failed verification — showing the deterministic answer</div>';
+  if (res.answer_prose && res.summary && res.answer_prose !== res.summary)
+    html += `<div class="planline">source of truth: ${esc(res.summary)}</div>`;
+
+  const ids = (res.entities || []).map(e => e.id).filter(id => !String(id).startsWith('file:'));
+  if (ids.length){
+    html += '<div class="ids">'
+      + ids.slice(0, 40).map(id => `<span class="idchip" data-id="${esc(id)}">${esc(id)}</span>`).join('')
+      + (ids.length > 40 ? ` …+${ids.length - 40}` : '') + '</div>';
+    if (cfg.onHighlight) html += `<button class="hl">◉ Highlight all in graph (${ids.length})</button>`;
+  }
+
+  const el = msg('bot', html);
+  el.querySelectorAll('.idchip').forEach(chip => {
+    chip.onclick = () => {
+      const id = chip.dataset.id;
+      if (cfg.onEntity){ close(); cfg.onEntity(id); }        // QCF console: focus on canvas
+      else location.href = `qcf-console.html?pbi=${encodeURIComponent(id)}`;
+    };
+  });
+  el.querySelector('.hl')?.addEventListener('click', () => { close(); cfg.onHighlight(ids); });
+}

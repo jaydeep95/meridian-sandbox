@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QA Console · Automation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <div id="topbar-slot"></div>
+
+  <div class="qa-page" style="padding-bottom:90px">
+    <div class="qa-topline">
+      <div>
+        <h2>Automation candidates</h2>
+        <div class="qa-sub">Sourced from coverage gaps and automation health. Review the proposed design,
+          then select what to automate — nothing is generated until you do.</div>
+      </div>
+      <div class="qa-actions">
+        <div class="switcher" id="source-switcher">
+          <span id="source-label">Source: All gaps</span><span class="chev">▾</span>
+          <div class="dropdown-panel" id="source-dd">
+            <div class="dropdown-item selected" data-v="all"><span class="dd-lab">All gaps</span></div>
+            <div class="dropdown-item" data-v="test"><span class="dd-lab">Manual tests (no automation)</span></div>
+            <div class="dropdown-item" data-v="ac"><span class="dd-lab">Uncovered acceptance criteria</span></div>
+            <div class="dropdown-item" data-v="playwright"><span class="dd-lab">Unhealthy automation</span></div>
+          </div>
+        </div>
+        <button class="btn-outline" id="add-btn">+ Automate a PBI…</button>
+      </div>
+    </div>
+
+    <div id="seed-note"></div>
+    <div id="queue"></div>
+  </div>
+
+  <div class="candidate-footer" id="footer">
+    <span id="footer-label" style="font-size:13px;color:var(--text-700)">0 selected</span>
+    <button class="btn-solid" id="automate-btn">Automate selected</button>
+  </div>
+</div>
+
+<!-- stage 2: framework config — project default pre-selected, overridable per run -->
+<div class="modal-overlay" id="fw-modal">
+  <div class="modal-box auto">
+    <div class="modal-header">
+      <div><h3>Configure automation</h3>
+        <p>Project default is <b>Playwright · TypeScript</b>. Override below for this run only.</p></div>
+      <div class="icon-btn" id="fw-x" title="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="connector-list" id="fw-list" style="width:230px;flex:0 0 230px"></div>
+      <div class="connector-config" id="fw-config"></div>
+    </div>
+  </div>
+</div>
+
+<!-- stage 3: review before anything leaves the browser -->
+<div class="modal-overlay" id="review-modal">
+  <div class="modal-box auto">
+    <div class="modal-header">
+      <div><h3>Review generated tests</h3><p id="review-sub"></p></div>
+      <div class="icon-btn" id="review-x" title="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </div>
+    </div>
+    <div class="modal-body" style="flex-direction:column;padding:20px 22px;overflow-y:auto">
+      <pre class="codeblock" id="review-code"></pre>
+      <div style="display:flex;gap:10px">
+        <button class="btn-secondary" id="copy-btn">Copy code</button>
+        <button class="btn-secondary" id="export-btn">Export spec</button>
+        <button class="btn-primary-inline" id="pr-btn">Open as PR</button>
+      </div>
+      <div class="qa-sub" style="margin-top:10px">Nothing is committed and no PR is opened automatically —
+        these are three explicit choices.</div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as fabric from './lib/fabric.js';
+import { mountShell, bindDropdown, closeAllDD, openModal, closeModal, params, download } from './lib/shell.js';
+import { mountChat } from './lib/chat.js';
+
+const $ = id => document.getElementById(id);
+mountShell({ consoleId:'qa', view:'automation' });
+mountChat({ consoleId:'qa' });
+
+let ALL = [], filter = 'all', seedFilter = null;
+const selected = new Set();
+
+const FRAMEWORKS = {
+  pw:       { name:'Playwright', tag:'PW', badge:'Default',
+              desc:'Generates TypeScript specs matching the existing page-object structure.',
+              fields:[{ label:'Language', type:'select', options:['TypeScript','JavaScript','Python'] },
+                      { label:'Target repo', type:'text', placeholder:'github.com/waynautic/meridian-e2e' },
+                      { label:'Browsers', type:'select', options:['Chromium only','Chromium + Firefox','All browsers'] }] },
+  selenium: { name:'Selenium (Python)', tag:'SEL', desc:'Generates pytest-style Selenium scripts.',
+              fields:[{ label:'Test style', type:'select', options:['pytest','unittest'] },
+                      { label:'Target repo', type:'text', placeholder:'github.com/waynautic/meridian-qa' },
+                      { label:'Driver', type:'select', options:['Chrome','Firefox','Remote grid'] }] },
+  cypress:  { name:'Cypress', tag:'CY', desc:'Generates Cypress specs in JavaScript.',
+              fields:[{ label:'Target repo', type:'text', placeholder:'github.com/waynautic/meridian-e2e' },
+                      { label:'Config file', type:'text', placeholder:'cypress.config.js' }] },
+  existing: { name:'Existing framework', tag:'EX',
+              desc:'Point at your current test repo — QCF infers its naming and folder conventions and '
+                 + 'matches them rather than imposing new ones.',
+              fields:[{ label:'Repository URL', type:'text', placeholder:'https://github.com/waynautic/…' },
+                      { label:'Access token', type:'password', placeholder:'••••••••' }] },
+};
+let framework = 'pw';   // project default, not asked fresh every time
+
+/* ---------------------------------------------------------------- queue */
+function visible(){
+  let rows = ALL;
+  if (filter !== 'all') rows = rows.filter(c => c.kind === filter);
+  if (seedFilter){
+    const rel = fabric.relatedSets(seedFilter).all;
+    rows = rows.filter(c => rel.has(c.id) || c.id === seedFilter);
+  }
+  return rows;
+}
+
+function renderQueue(){
+  const rows = visible();
+  $('queue').innerHTML = rows.length ? rows.slice(0, 120).map(c => `
+    <div class="candidate-card" data-id="${fabric.esc(c.id)}">
+      <div class="candidate-head">
+        <input type="checkbox" class="candidate-check" data-id="${fabric.esc(c.id)}"
+          ${selected.has(c.id) ? 'checked' : ''}>
+        <div class="candidate-info">
+          <div class="candidate-title"><span class="mono">${fabric.esc(c.id)}</span> ${fabric.esc(c.title)}</div>
+          <div class="candidate-sub">${fabric.esc(c.source)}${c.priority ? ` · ${fabric.esc(c.priority)} priority` : ''}</div>
+        </div>
+        <div class="candidate-status">${c.origin === 'health' ? 'Needs fixing' : 'Suggested'}</div>
+      </div>
+      <div class="candidate-detail">
+        ${c.steps.length
+          ? c.steps.map((s, i) => `<div class="tc-step"><b>${i + 1}</b> ${fabric.esc(s)}</div>`).join('')
+          : '<div class="tc-step">No step design on file — open the artifact to review it.</div>'}
+        <div class="provenance-note">${fabric.esc(c.note)}</div>
+        <div style="margin-top:10px">
+          <button class="btn-outline" data-open="${fabric.esc(c.id)}">Open in graph</button>
+        </div>
+      </div>
+    </div>`).join('')
+    : '<div class="empty-state">Nothing matches this filter.</div>';
+
+  if (rows.length > 120)
+    $('queue').insertAdjacentHTML('beforeend',
+      `<div class="qa-sub">Showing 120 of ${rows.length} candidates.</div>`);
+
+  $('queue').querySelectorAll('.candidate-head').forEach(head => head.onclick = e => {
+    if (e.target.classList.contains('candidate-check')) return;
+    head.parentElement.classList.toggle('expanded');
+  });
+  $('queue').querySelectorAll('.candidate-check').forEach(cb => cb.onclick = e => {
+    e.stopPropagation();
+    cb.checked ? selected.add(cb.dataset.id) : selected.delete(cb.dataset.id);
+    updateFooter();
+  });
+  $('queue').querySelectorAll('[data-open]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    location.href = `qcf-console.html?pbi=${encodeURIComponent(b.dataset.open)}`;
+  });
+}
+
+function updateFooter(){
+  $('footer').classList.toggle('show', selected.size > 0);
+  $('footer-label').textContent = `${selected.size} selected`;
+}
+
+/* ---------------------------------------------------------------- framework modal */
+function renderFrameworkList(){
+  $('fw-list').innerHTML = '<div class="connector-group-label">Framework</div>'
+    + Object.entries(FRAMEWORKS).map(([k, f]) => `
+      <div class="connector-item${k === framework ? ' selected' : ''}" data-key="${k}">
+        <div class="c-tag">${f.tag}</div><div class="c-name">${f.name}</div>
+        ${f.badge ? `<div class="c-badge">${f.badge}</div>` : ''}
+      </div>`).join('');
+  $('fw-list').querySelectorAll('.connector-item').forEach(i => i.onclick = () => {
+    framework = i.dataset.key; renderFrameworkList(); renderFrameworkConfig();
+  });
+}
+function renderFrameworkConfig(){
+  const f = FRAMEWORKS[framework];
+  $('fw-config').innerHTML = `
+    <div class="cc-header"><div class="cc-tag-row"><div class="c-tag">${f.tag}</div><h4>${f.name}</h4></div>
+      <p>${f.desc}</p></div>
+    <div class="cc-fields">${f.fields.map(x => x.type === 'select'
+      ? `<div class="field"><label>${x.label}</label><select>${x.options.map(o => `<option>${o}</option>`).join('')}</select></div>`
+      : `<div class="field"><label>${x.label}</label><input type="${x.type}" placeholder="${x.placeholder || ''}"/></div>`
+    ).join('')}</div>
+    <div class="cc-footer">
+      <button class="btn-secondary" id="fw-cancel">Cancel</button>
+      <button class="btn-primary-inline" id="fw-go">Generate tests</button>
+    </div>`;
+  $('fw-cancel').onclick = () => closeModal('fw-modal');
+  $('fw-go').onclick = generate;
+}
+
+/* ---------------------------------------------------------------- generate */
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+function generate(){
+  closeModal('fw-modal');
+  const chosen = ALL.filter(c => selected.has(c.id));
+  const code = chosen.map(c => renderSpec(c)).join('\n\n');
+  $('review-code').textContent = code;
+  $('review-sub').textContent =
+    `${chosen.length} spec(s) generated with ${FRAMEWORKS[framework].name}, from the step designs you reviewed.`;
+  openModal('review-modal');
+
+  $('copy-btn').onclick = () => navigator.clipboard?.writeText(code)
+    .then(() => $('copy-btn').textContent = 'Copied')
+    .catch(() => $('copy-btn').textContent = 'Copy failed');
+  $('export-btn').onclick = () => download(
+    framework === 'selenium' ? 'generated_tests.py' : 'generated.spec.ts', code, 'text/plain');
+  $('pr-btn').onclick = () => {
+    $('pr-btn').textContent = 'Not wired in this build';
+    $('pr-btn').disabled = true;
+  };
+}
+
+function renderSpec(c){
+  const steps = c.steps.length ? c.steps : [`Verify ${c.title}`];
+  if (framework === 'selenium'){
+    return `def test_${slug(c.id).replace(/-/g, '_')}(driver):\n`
+      + `    """${c.id} — ${c.title}"""\n`
+      + steps.map(s => `    # ${s}\n    raise NotImplementedError`).join('\n');
+  }
+  if (framework === 'cypress'){
+    return `it('${c.id} — ${c.title.replace(/'/g, "\\'")}', () => {\n`
+      + steps.map(s => `  // ${s}\n  cy.log('${s.replace(/'/g, "\\'")}');`).join('\n') + '\n});';
+  }
+  return `test('${c.id} — ${c.title.replace(/'/g, "\\'")}', async ({ page }) => {\n`
+    + steps.map(s => `  // ${s}`).join('\n')
+    + `\n  // TODO: drive the page objects for ${c.id}\n});`;
+}
+
+/* ---------------------------------------------------------------- wiring */
+bindDropdown($('source-switcher'));
+$('source-dd').querySelectorAll('.dropdown-item').forEach(it => it.onclick = e => {
+  e.stopPropagation(); closeAllDD();
+  filter = it.dataset.v;
+  $('source-dd').querySelectorAll('.dropdown-item').forEach(i => i.classList.toggle('selected', i === it));
+  $('source-label').textContent = 'Source: ' + it.querySelector('.dd-lab').textContent;
+  renderQueue();
+});
+$('add-btn').onclick = () => { seedFilter = null; filter = 'all'; $('seed-note').innerHTML = ''; renderQueue(); };
+$('automate-btn').onclick = () => { renderFrameworkList(); renderFrameworkConfig(); openModal('fw-modal'); };
+$('fw-x').onclick = () => closeModal('fw-modal');
+$('review-x').onclick = () => closeModal('review-modal');
+for (const id of ['fw-modal','review-modal'])
+  $(id).addEventListener('click', e => { if (e.target.id === id) closeModal(id); });
+
+/* ---------------------------------------------------------------- boot */
+const ok = await fabric.loadFabric();
+if (!ok){
+  $('queue').innerHTML = '<div class="empty-state">Could not load /data. Serve the repo root and reload.</div>';
+} else {
+  ALL = fabric.automationCandidates();
+  // "let's cover PBI-317 and create automation" lands here pre-filtered to that
+  // PBI's gaps — the checklist lives on this screen, not in the chat bubble.
+  const seed = params().get('seed');
+  if (seed){
+    seedFilter = fabric.resolveId(seed);
+    const n = visible().length;
+    $('seed-note').innerHTML = `<div class="banner-warning"><span>Queue filtered to the gaps under
+      <b class="mono">${fabric.esc(seedFilter)}</b> — ${n} candidate(s).
+      <a id="clear-seed">Show all gaps</a></span></div>`;
+    $('clear-seed').onclick = () => { seedFilter = null; $('seed-note').innerHTML = ''; renderQueue(); };
+  }
+  renderQueue();
+  updateFooter();
+}
+</script>
+</body>
+</html>

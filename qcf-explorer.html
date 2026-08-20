@@ -274,6 +274,9 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
 .msg .idchip:hover{border-color:var(--teal-600);color:var(--teal-700);background:var(--teal-50)}
 .msg .num{font-size:21px;font-weight:700;color:var(--teal-700);font-family:var(--mono)}
 .msg .ml{margin-top:8px}
+.planline{font-family:var(--mono);font-size:10px;color:var(--text-400);margin-top:6px;
+  padding-top:5px;border-top:1px dotted var(--border-strong);line-height:1.5;word-break:break-word}
+.planline.warn{color:var(--red);border-top-color:#F0C4C0}
 .chips{flex:0 0 auto;padding:8px 12px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:5px;
   max-height:110px;overflow:auto}
 .qchip{font-size:11px;border:1px solid var(--border);background:#fff;border-radius:999px;padding:5px 9px;cursor:pointer;
@@ -1702,7 +1705,24 @@ function renderAnswer(res){
   wireChips(d,res.ids||[]);}
 
 function renderServiceAnswer(res){
-  let html='<b>'+esc(res.intent||'answer')+'</b><br>'+esc(res.summary||'');
+  // answer_prose is the model's wording; summary is the deterministic sentence it was
+  // asked to reword. If the fabrication guard rejected the prose, they are identical.
+  const prose=res.answer_prose||res.summary||'';
+  let html=esc(prose);
+  const plan=res.plan||{};
+  if(plan.primitive){
+    const via=plan.source==='llm'?'llm plan':(plan.source==='keyword'?'keyword route':'fallback');
+    const params=Object.keys(plan.params||{}).filter(k=>k!=='entity')
+      .map(k=>k+'='+plan.params[k]).join(' ');
+    html+='<div class="planline">'+esc(plan.primitive)
+      +(plan.params&&plan.params.entity?' · '+esc(plan.params.entity):'')
+      +(params?' · '+esc(params):'')
+      +(plan.then?' → filter '+esc(Object.keys(plan.then.params||{}).map(k=>k+'='+plan.then.params[k]).join(' ')):'')
+      +' · '+via+'</div>';}
+  if(res.narration_rejected)
+    html+='<div class="planline warn">narration failed verification — showing the deterministic answer</div>';
+  if(res.answer_prose&&res.summary&&res.answer_prose!==res.summary)
+    html+='<div class="planline">source of truth: '+esc(res.summary)+'</div>';
   if(res.evidence&&res.evidence.length){
     html+='<div class="ml">Evidence ('+res.evidence.length+')</div>';
     res.evidence.slice(0,8).forEach(ev=>{
