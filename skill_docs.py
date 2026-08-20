@@ -130,10 +130,22 @@ class SkillView:
 # ---------------------------------------------------------------------------
 
 _VIEWS = (
-    ("coverage", "Coverage", "qa_lead",
-     ("1.", "2.", "3.", "4.", "13.", "15."),
-     ("Executive Summary", "Requirement Quality", "Coverage", "Confidence"),
-     ("coverage_report", "coverage_gaps", "requirement_quality", "risk_rank")),
+    # QA Lead covers requirement quality, coverage AND test design. Sections 5, 6
+    # and 8 are the Test Design Engine, Test Case Recommendation and Test Data
+    # Intelligence -- so "write manual test cases for PBI-057" belongs here.
+    # It was routed to the Test Automation skill instead, which duly answered a
+    # request for MANUAL tests with an automation assessment classifying every
+    # criterion "Automate". The content was right and the framing was wrong,
+    # because the wrong document's contract was applied.
+    #
+    # Sections the DATA cannot fill are omitted by the prompt, so carrying Test
+    # Design and Test Data here costs a coverage question nothing.
+    ("coverage", "Coverage & Test Design", "qa_lead",
+     ("2.", "3.", "4.", "5.", "6.", "8.", "13."),
+     ("Executive Summary", "Requirement Quality", "Coverage",
+      "Test Design", "Test Data", "Confidence"),
+     ("coverage_report", "coverage_gaps", "requirement_quality", "risk_rank",
+      "propose_tests", "technique_advice", "stale_links")),
 
     # Sections 2/3/8/9/10/12/20: the decision rule, the Playwright reasoning
     # (selectors, synchronisation, page objects, assertions, isolation), the
@@ -142,19 +154,29 @@ _VIEWS = (
     # to a "should we retire this spec" question, not "how do we automate this".
     ("test_automation", "Test Automation", "test_automation",
      ("2.", "3.", "8.", "9.", "10.", "12.", "20."),
-     ("Automation Assessment", "Coverage", "New Automation", "Confidence"),
-     ("automation_design", "propose_tests", "technique_advice", "automation_health")),
+     ("Automation Assessment", "Coverage", "New Automation",
+      "Automation Health", "Maintenance", "Confidence"),
+     ("automation_design", "automation_health")),
 
     ("impact_analysis", "Impact Analysis", "impact_analysis",
      ("3.", "4.", "5.", "6.", "8.", "9.", "14.", "15.", "18."),
      ("Change Summary", "Impact Map", "Dependency Chain", "Regression Recommendation",
       "Automation Impact", "Historical Risk", "Exclusions", "Confidence"),
-     ("impact", "code_lookup", "defects", "stale_links")),
+     ("impact", "code_lookup", "defects")),
 )
 
 _FILES = {"qa_lead": "QA Lead",
           "impact_analysis": "Impact Analysis",
           "test_automation": "Test Automation"}
+
+
+_owned: dict[str, str] = {}
+for _n, _l, _s, _r, _o, _prims in _VIEWS:
+    for _p in _prims:
+        assert _p not in _owned, (
+            f"primitive {_p!r} is claimed by both {_owned[_p]!r} and {_n!r}; "
+            "for_primitive would pick one arbitrarily")
+        _owned[_p] = _n
 
 
 def load() -> dict[str, SkillView]:
