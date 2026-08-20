@@ -28,14 +28,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
+import time
 from dataclasses import dataclass, field, asdict
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlparse, parse_qs, unquote
+from urllib.request import Request, urlopen
+
+import reasoning_skills as skills
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -51,9 +56,20 @@ SOURCE_EXTENSIONS = {".ts", ".tsx", ".js", ".jsx", ".css"}
 
 
 def read_json(*parts: str) -> Any:
-    path = DATA.joinpath(*parts)
+    """Read a JSON file under /data, refusing anything under ground_truth.
+
+    RESOLVE BEFORE CHECKING. Testing the unnormalized path let
+    `read_json('..','data','ground_truth', ...)` past the guard entirely, because
+    `data/../data/ground_truth` is not equal to `data/ground_truth` as a path
+    object even though it names the same file. The whole isolation guarantee
+    rests on this comparison, so it happens on resolved paths only.
+    """
+    path = DATA.joinpath(*parts).resolve()
     if FORBIDDEN == path or FORBIDDEN in path.parents:
         raise PermissionError(f"ground truth is evaluation-only: {path}")
+    # also refuse anything that resolves outside /data at all
+    if DATA != path and DATA not in path.parents:
+        raise PermissionError(f"outside the data directory: {path}")
     with path.open(encoding="utf-8") as handle:
         return json.load(handle)
 
@@ -77,6 +93,70 @@ def read_source(rel_path: str) -> str | None:
 # ===========================================================================
 
 API_RE = re.compile(r"^(GET|POST|PUT|DELETE|PATCH)\s+/")
+
+
+# ---------------------------------------------------------------------------
+# English agreement. These summaries are the source of truth shown beside the
+# model's prose, so "1 are not" and "asset(s)" both read as machine output in
+# what is meant to be a QA lead's report. Counting and phrasing belong together.
+# ---------------------------------------------------------------------------
+
+IRREGULAR = {"criterion": "criteria", "analysis": "analyses", "index": "indices"}
+
+
+def qty(n: int, noun: str, plural: str | None = None) -> str:
+    """'1 story' / '3 stories' -- never '1 stories', never 'criterions'.
+
+    Only the HEAD noun inflects: "acceptance criterion" -> "acceptance criteria",
+    not "acceptance criterions". Keying the irregular table on the whole phrase
+    was the bug that produced exactly that.
+    """
+    if n == 1:
+        return f"{n} {noun}"
+    if plural:
+        return f"{n} {plural}"
+    head, _, last = noun.rpartition(" ")
+    if last in IRREGULAR:
+        inflected = IRREGULAR[last]
+    elif last.endswith(("s", "x", "z", "ch", "sh")):
+        inflected = last + "es"
+    elif last.endswith("y") and last[-2:-1] not in "aeiou":
+        inflected = last[:-1] + "ies"
+    else:
+        inflected = last + "s"
+    return f"{n} {(head + ' ' + inflected).strip()}"
+
+
+def be(n: int) -> str:
+    """'is' for one, 'are' for anything else -- including zero."""
+    return "is" if n == 1 else "are"
+
+
+def verb(n: int, singular: str, plural: str) -> str:
+    return singular if n == 1 else plural
+
+# These ACs usually write the consequence WITHOUT the word "then" --
+#   "Given a fully approved facility, when Operations activates it, the state becomes Active."
+# so the third clause must be optional-`then`, or nothing splits.
+GWT_RE = re.compile(r"^\s*given\s+(.+?)[,;]\s*when\s+(.+?)[,;]\s*(?:then\s+)?(.+)$", re.I)
+WHEN_RE = re.compile(r"^\s*when\s+(.+?)[,;]\s*(?:then\s+)?(.+)$", re.I)
+
+
+def given_when_then(text: str) -> list[str]:
+    """Reshape an acceptance criterion into Given/When/Then using only its own words."""
+    text = (text or "").strip().rstrip(".")
+    match = GWT_RE.match(text)
+    if match:
+        return [f"Given {match.group(1).strip()}",
+                f"When {match.group(2).strip()}",
+                f"Then {match.group(3).strip()}"]
+    match = WHEN_RE.match(text)
+    if match:
+        return [f"When {match.group(1).strip()}", f"Then {match.group(2).strip()}"]
+    parts = [p.strip() for p in re.split(r"\.\s+", text) if p.strip()]
+    if len(parts) >= 2:
+        return [f"Given {parts[0]}"] + [f"Then {p}" for p in parts[1:]]
+    return [f"Then {text}"] if text else []
 
 
 def node_kind(node_id: str) -> str:
@@ -271,6 +351,57 @@ class SourceIndex:
         }
 
 
+class EntityIndex:
+    """Typed fields parsed from src/entities/*.ts.
+
+    This is the only place the engine learns what a value may actually BE --
+    that `Application.status` is one of five states, that `committed_amount` is a
+    number, that `submitted_at` is nullable. State-transition testing and
+    boundary data both need that, and neither can be inferred from the QA graph.
+    """
+
+    FIELD = re.compile(r"^\s{2}(\w+)\??:\s*([^;]+);", re.MULTILINE)
+    IFACE = re.compile(r"export interface (\w+)")
+
+    def __init__(self, src_dir: Path) -> None:
+        self.entities: dict[str, dict] = {}
+        folder = src_dir / "entities"
+        if not folder.is_dir():
+            return
+        for path in sorted(folder.glob("*.ts")):
+            text = path.read_text(encoding="utf-8", errors="replace")
+            match = self.IFACE.search(text)
+            if not match:
+                continue
+            fields = {}
+            for name, raw in self.FIELD.findall(text):
+                raw = raw.strip()
+                union = re.findall(r"'([^']+)'", raw)
+                fields[name] = {
+                    "type": raw,
+                    "states": union if len(union) > 1 else [],
+                    "numeric": "number" in raw,
+                    "nullable": "null" in raw,
+                }
+            self.entities[match.group(1)] = {
+                "name": match.group(1),
+                "path": path.relative_to(ROOT).as_posix(),
+                "fields": fields,
+            }
+
+    def state_machines(self) -> list[tuple[str, str, list[str]]]:
+        """(entity, field, states) for every field with a state union."""
+        return [(e["name"], f, spec["states"])
+                for e in self.entities.values()
+                for f, spec in e["fields"].items() if len(spec["states"]) > 2]
+
+    def find(self, text: str) -> list[dict]:
+        """Entities named in a piece of text, longest name first."""
+        lowered = (text or "").lower()
+        hits = [e for name, e in self.entities.items() if name.lower() in lowered]
+        return sorted(hits, key=lambda e: -len(e["name"]))
+
+
 # ===========================================================================
 # answer shape
 # ===========================================================================
@@ -282,6 +413,10 @@ class Entity:
     kind: str
     title: str = ""
     key_fields: dict = field(default_factory=dict)
+    # QA artifacts carry their content; code nodes deliberately do not -- see
+    # ReasoningEngine.artifact_body for why the two are treated differently.
+    body: dict = field(default_factory=dict)
+    history: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -315,12 +450,63 @@ class Answer:
     evidence: list[Evidence] = field(default_factory=list)
     sourceRefs: list[SourceRef] = field(default_factory=list)
     facts: dict = field(default_factory=dict)
+    # --- narration layer. `summary` is deterministic and always authoritative;
+    #     `answer_prose` is the model's wording of it, or a copy when there is none.
+    answer_prose: str = ""
+    plan: dict = field(default_factory=dict)
+    narration_rejected: bool = False
+    # --- provenance. Set explicitly by a skill, or derived from the evidence.
+    #     `basis` must never be raised: an inferred relationship stays inferred.
+    basis: str = ""          # confirmed | inferred | suspected | unknown
+    confidence: str = ""     # high | medium | low
+    missing: list[str] = field(default_factory=list)   # what would raise confidence
+
+    def grade(self) -> None:
+        """Derive basis and confidence from the evidence, unless a skill set them.
+
+        The graph already carries the answer: an edge is `structural` when a
+        connector recorded it and `derived` when something inferred it, and every
+        edge carries its own confidence and status. That maps straight onto the
+        QA vocabulary -- confirmed / inferred / suspected -- so provenance is a
+        projection of evidence already gathered, not a second judgement.
+        """
+        if self.basis and self.confidence:
+            return
+        flags = {f for e in self.evidence for f in e.flags}
+        classes = {e.status for e in self.evidence if e.status}
+        confs = [e.confidence for e in self.evidence if e.confidence is not None]
+
+        if not self.evidence and not self.entities:
+            basis, conf = "unknown", "low"
+        elif "proposed" in flags:
+            # a draft the engine invites a human to accept -- never a finding
+            basis, conf = "suspected", "low"
+        elif "stale" in flags or "stale" in classes:
+            basis, conf = "suspected", "low"
+        elif "low-confidence" in flags or (confs and min(confs) < 0.8):
+            basis, conf = "inferred", "low"
+        elif confs and min(confs) < 1.0:
+            basis, conf = "inferred", "medium"
+        elif self.evidence:
+            basis, conf = "confirmed", "high"
+        else:
+            # entities but no per-edge evidence: read off records, not traversal
+            basis, conf = "confirmed", "medium"
+
+        self.basis = self.basis or basis
+        self.confidence = self.confidence or conf
 
     def to_dict(self) -> dict:
         return {
             "intent": self.intent,
             "question": self.question,
             "summary": self.summary,
+            "answer_prose": self.answer_prose or self.summary,
+            "plan": self.plan,
+            "narration_rejected": self.narration_rejected,
+            "basis": self.basis,
+            "confidence": self.confidence,
+            "missing": self.missing,
             "entities": [asdict(e) for e in self.entities],
             "evidence": [asdict(e) for e in self.evidence],
             "sourceRefs": [asdict(s) for s in self.sourceRefs],
@@ -349,9 +535,526 @@ class TemplateNarrator:
         return f"{head.id} ({head.kind}) -- {head.title}".strip()
 
 
-# A future OllamaNarrator implements the same one-method interface and receives the
-# fully-populated Answer. It rewords; it does not decide. Wiring it needs no change
-# anywhere in the resolution, traversal or evidence code below.
+# ===========================================================================
+# LLM seam -- Ollama. TRANSLATION ONLY.
+#
+# The model does exactly two jobs, and neither of them is thinking:
+#   FRONT DOOR  free-form question  -> a structured plan (which primitive, what params)
+#   BACK DOOR   deterministic result -> prose
+# It never computes a number, never names an artifact of its own accord, and never
+# asserts a relationship. Both directions are validated on the way out; see
+# QueryPlanner.validate and OllamaNarrator.narrate.
+# ===========================================================================
+
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5-coder:3b")
+
+# How much evidence the narrator may see. The old value was 900 CHARACTERS, which
+# is why answers were thin: the model was shown ids and asked about content.
+# ~12k chars is roughly 3k tokens -- immaterial for a hosted model, and the reason
+# it is a constant is that a small local model wants it lower. Raising this raises
+# the ceiling on answer quality; it never relaxes the fabrication guard, which
+# verifies against exactly this text.
+CONTEXT_BUDGET = int(os.environ.get("QCF_CONTEXT_BUDGET", "12000"))
+CONTEXT_MAX_ENTITIES = 14
+CONTEXT_MAX_EVIDENCE = 12
+CONTEXT_MAX_CODE = 2
+
+
+class OllamaClient:
+    """Thin generate() client with a circuit breaker.
+
+    A dead Ollama must cost one timeout, not one per question -- three consecutive
+    failures open the breaker, and it half-opens after BREAKER_COOLDOWN so the
+    service heals on its own when Ollama comes back.
+    """
+
+    BREAKER_TRIP = 3
+    BREAKER_COOLDOWN = 60.0
+
+    def __init__(self, url: str = OLLAMA_URL, model: str = OLLAMA_MODEL,
+                 enabled: bool = True, timeout: float = 25.0) -> None:
+        self.url = url.rstrip("/")
+        self.model = model
+        self.enabled = enabled
+        self.timeout = timeout
+        self.failures = 0
+        self.opened_at = 0.0
+        self.last_error: str | None = None
+        self.calls = 0
+
+    @property
+    def breaker_open(self) -> bool:
+        if self.failures < self.BREAKER_TRIP:
+            return False
+        if time.time() - self.opened_at > self.BREAKER_COOLDOWN:
+            self.failures = 0          # half-open: let the next call probe
+            return False
+        return True
+
+    def reachable(self) -> bool:
+        try:
+            with urlopen(f"{self.url}/api/tags", timeout=3) as response:
+                return response.status == 200
+        except Exception:
+            return False
+
+    def generate(self, prompt: str, *, fmt: Any = None, num_predict: int = 256,
+                 temperature: float = 0.0) -> str | None:
+        """Return the completion, or None for any failure at all. Never raises."""
+        if not self.enabled or self.breaker_open:
+            return None
+        body: dict[str, Any] = {
+            "model": self.model, "prompt": prompt, "stream": False,
+            # keep_alive keeps the weights resident: without it every question pays
+            # the model load again, which dominates the round trip on CPU
+            "keep_alive": "30m",
+            "options": {"temperature": temperature, "num_predict": num_predict, "top_p": 0.9},
+        }
+        if fmt is not None:
+            body["format"] = fmt
+        request = Request(f"{self.url}/api/generate",
+                          data=json.dumps(body).encode("utf-8"),
+                          headers={"Content-Type": "application/json"})
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            self.failures = 0
+            self.last_error = None
+            self.calls += 1
+            return (payload.get("response") or "").strip()
+        except Exception as exc:
+            self.failures += 1
+            self.last_error = f"{type(exc).__name__}: {exc}"
+            if self.failures >= self.BREAKER_TRIP:
+                self.opened_at = time.time()
+            return None
+
+
+# ===========================================================================
+# query primitives -- the deterministic vocabulary the planner may choose from
+# ===========================================================================
+
+ENUMS = skills.ENUMS
+SHARED_FILTERS = skills.SHARED_FILTERS
+
+# Everything below is DERIVED from the skill registry in reasoning_skills.py.
+# Adding a capability is one entry there; none of this changes.
+PRIMITIVES = skills.primitives()
+INTENT_TO_PRIMITIVE = {name: (name, defaults)
+                       for name, defaults in skills.intent_defaults().items()}
+PLAN_SCHEMA = skills.plan_schema()
+PROMPT_PREFIX = skills.prompt_prefix()
+
+
+CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-opus-5")
+
+
+class ClaudeClient:
+    """Anthropic-backed generator, duck-typed to OllamaClient.
+
+    It exposes exactly the surface the rest of the service already consumes --
+    `enabled`, `breaker_open`, `reachable()`, `generate()` -- so the planner, the
+    narrator and /health work against it unchanged. Swapping the provider is a
+    constructor choice in main(), not an edit to the reasoning layer.
+
+    WHAT THIS DOES NOT CHANGE: the fabrication guard. A stronger model is still
+    only allowed to reword facts the deterministic layer produced, and
+    OllamaNarrator._verify still rejects any identifier or number that is not in
+    the payload. Provider quality is not a substitute for verification.
+
+    Opus 5 specifics that differ from the local seam, and will 400 if ignored:
+      * `temperature` / `top_p` / `top_k` are removed -- the argument is accepted
+        for interface compatibility and deliberately not forwarded.
+      * `budget_tokens` is removed; thinking is adaptive and on by default.
+        Narration is a rewrite, so it runs at effort "low".
+    """
+
+    BREAKER_TRIP = 3
+    BREAKER_COOLDOWN = 60.0
+
+    def __init__(self, model: str = CLAUDE_MODEL, enabled: bool = True,
+                 timeout: float = 30.0) -> None:
+        self.model = model
+        self.enabled = enabled
+        self.timeout = timeout
+        self.failures = 0
+        self.opened_at = 0.0
+        self.last_error: str | None = None
+        self.calls = 0
+        self.url = "https://api.anthropic.com"
+        self._client: Any = None
+        if not enabled:
+            return
+        try:
+            import anthropic
+            self._client = anthropic.Anthropic(timeout=timeout)
+            self._errors = anthropic
+        except Exception as exc:                       # SDK absent or unconfigured
+            self.enabled = False
+            self.last_error = f"{type(exc).__name__}: {exc}"
+
+    @property
+    def breaker_open(self) -> bool:
+        if self.failures < self.BREAKER_TRIP:
+            return False
+        if time.time() - self.opened_at > self.BREAKER_COOLDOWN:
+            self.failures = 0       # half-open: let the next call probe
+            return False
+        return True
+
+    def reachable(self) -> bool:
+        """Metadata call, not a generation -- verifies credentials resolve."""
+        if not self.enabled or self._client is None:
+            return False
+        try:
+            self._client.models.retrieve(self.model)
+            return True
+        except Exception as exc:
+            self.last_error = f"{type(exc).__name__}: {exc}"
+            return False
+
+    def generate(self, prompt: str, *, fmt: Any = None, num_predict: int = 256,
+                 temperature: float = 0.0) -> str | None:
+        """Return the completion, or None for any failure at all. Never raises.
+
+        `fmt` (a JSON schema) is honoured as a PROMPT-level instruction rather
+        than a structured-output constraint: the planner already validates and
+        repairs the model's JSON, so routing through that existing path keeps one
+        code path for both providers instead of two that can disagree.
+        """
+        if not self.enabled or self.breaker_open or self._client is None:
+            return None
+        body = prompt
+        if fmt is not None:
+            body += ("\n\nReply with ONE json object matching this schema and "
+                     f"nothing else:\n{json.dumps(fmt, separators=(',', ':'))}")
+        try:
+            message = self._client.messages.create(
+                model=self.model,
+                max_tokens=max(num_predict, 64),
+                # effort low: this is a rewrite, not a reasoning task. Thinking
+                # stays adaptive (the Opus 5 default) -- disabling it is the
+                # documented cause of stray tags leaking into visible text.
+                output_config={"effort": "low"},
+                messages=[{"role": "user", "content": body}],
+            )
+            self.failures = 0
+            self.last_error = None
+            self.calls += 1
+            if getattr(message, "stop_reason", None) == "refusal":
+                detail = getattr(message, "stop_details", None)
+                self.last_error = f"refusal: {getattr(detail, 'category', None)}"
+                return None
+            return "".join(b.text for b in message.content
+                           if getattr(b, "type", None) == "text").strip()
+        except Exception as exc:
+            # One chain, most specific first -- a 404 must not be retried like a 429.
+            name = type(exc).__name__
+            self.failures += 1
+            self.last_error = f"{name}: {exc}"
+            if self.failures >= self.BREAKER_TRIP:
+                self.opened_at = time.time()
+            return None
+
+
+class QueryPlanner:
+    """Front door. Question -> validated plan. Falls back to keyword routing."""
+
+    def __init__(self, llm: OllamaClient | None, keyword_router, mode: str = "llm") -> None:
+        self.llm = llm
+        self.keyword_router = keyword_router
+        self.mode = mode          # "llm" = model plans; "keyword" = skip the model
+        self.cache: dict[str, dict] = {}
+
+    # --- public -------------------------------------------------------------
+
+    def plan(self, question: str, entities: list[tuple[str, str, str]]) -> dict:
+        key = " ".join(question.lower().split()) + "|" + ",".join(e[0] for e in entities)
+        if key in self.cache:
+            return dict(self.cache[key])
+
+        result = None
+        if self.mode == "llm" and self.llm is not None and self.llm.enabled:
+            raw = self.llm.generate(self._prompt(question, entities),
+                                    fmt=PLAN_SCHEMA, num_predict=220)
+            if raw is None:                       # schema rejected by older Ollama?
+                raw = self.llm.generate(self._prompt(question, entities),
+                                        fmt="json", num_predict=220)
+            if raw:
+                result = self.validate(raw, entities)
+
+        if result is None:
+            result = self._keyword_plan(question, entities)
+
+        result = self._fill_entity(result, entities)
+        self.cache[key] = dict(result)
+        return result
+
+    # --- prompt -------------------------------------------------------------
+
+    def _prompt(self, question: str, entities: list[tuple[str, str, str]]) -> str:
+        if entities:
+            listing = "\n".join(
+                f"  [{i}] {eid}  ({kind})  \"{(title or '')[:60]}\""
+                for i, (eid, kind, title) in enumerate(entities))
+        else:
+            listing = "  (none -- the question names no artifact; omit entity_ref)"
+        # PROMPT_PREFIX is byte-identical every call, so Ollama caches its KV; only
+        # this variable tail is evaluated. Never move anything variable above it.
+        return (PROMPT_PREFIX
+                + "ENTITIES FOUND IN THE QUESTION (choose entity_ref by INDEX, or omit it):\n"
+                + listing
+                + f"\n\nQUESTION: {question.strip()}\n")
+
+    # --- validation ---------------------------------------------------------
+
+    def validate(self, raw: str, entities: list[tuple[str, str, str]]) -> dict | None:
+        obj = self._loads(raw)
+        if not isinstance(obj, dict):
+            return None
+        name = str(obj.get("primitive", "")).strip().lower()
+        if name not in PRIMITIVES or name == "unknown":
+            return None                            # let keyword routing have a turn
+
+        params = self._clean(name, obj.get("params"), entities)
+        then = obj.get("then")
+        # A resolved entity that the chosen skill has no slot for is silently
+        # discarded -- that is how "coverage report for PBI-057" became a
+        # portfolio sweep. Record it so the loss is visible in the plan.
+        dropped = [e[0] for e in entities] if entities and "entity" not in params else []
+        step2 = None
+        if isinstance(then, dict) and str(then.get("primitive", "")).lower() == "filter_entities":
+            narrowed = self._clean("filter_entities", then.get("params"), entities)
+            if narrowed:
+                step2 = {"primitive": "filter_entities", "params": narrowed}
+        plan = {"primitive": name, "params": params, "then": step2,
+                "why": str(obj.get("why", ""))[:80], "source": "llm"}
+        if dropped:
+            plan["dropped_entities"] = dropped
+        return plan
+
+    @staticmethod
+    def _loads(raw: str) -> Any:
+        try:
+            return json.loads(raw)
+        except Exception:
+            pass
+        match = re.search(r"\{.*\}", raw, re.S)     # models like to add prose or fences
+        if not match:
+            return None
+        try:
+            return json.loads(match.group(0))
+        except Exception:
+            return None
+
+    def _clean(self, name: str, params: Any, entities: list[tuple[str, str, str]]) -> dict:
+        if not isinstance(params, dict):
+            return {}
+        allowed = dict(PRIMITIVES[name]["params"])
+        allowed.update(SHARED_FILTERS)
+        out: dict[str, Any] = {}
+
+        for key, value in params.items():
+            spec = allowed.get(str(key))
+            if spec is None:
+                continue                            # unknown param: silently dropped
+            if spec == "ref":
+                # THE rule that makes this safe: an index, never a name. A model that
+                # writes "PBI-042" here loses the argument entirely.
+                if isinstance(value, bool) or not isinstance(value, int):
+                    continue
+                if not 0 <= value < len(entities):
+                    continue
+                # A valid index can still be the WRONG KIND -- a 3B model will happily
+                # hand code_lookup a story id, which then resolves to nothing. The
+                # primitive declares what it can accept; anything else is dropped and
+                # _fill_entity gets a chance to supply a suitable one instead.
+                entity_id, entity_kind, _title = entities[value]
+                wanted = PRIMITIVES[name].get("entity_kinds")
+                if wanted and entity_kind not in wanted:
+                    continue
+                out["entity"] = entity_id
+            elif spec == "depth":
+                try:
+                    out[key] = max(1, min(6, int(value)))
+                except Exception:
+                    continue
+            elif spec == "int":
+                try:
+                    out[key] = max(1, min(500, int(value)))
+                except Exception:
+                    continue
+            elif spec.startswith("enum:"):
+                choice = str(value).strip().lower()
+                if choice in ENUMS[spec.split(":", 1)[1]]:
+                    out[key] = choice
+            else:
+                text = str(value).strip()
+                if text and len(text) <= 40:
+                    out[key] = text
+        return out
+
+    def _keyword_plan(self, question: str, entities: list[tuple[str, str, str]]) -> dict:
+        intent = self.keyword_router(question, [e[0] for e in entities])
+        name, params = INTENT_TO_PRIMITIVE.get(intent, ("describe", {}))
+        if intent == "unknown":
+            name, params = "unknown", {}
+        return {"primitive": name, "params": dict(params), "then": None,
+                "why": f"keyword route ({intent})", "source": "keyword"}
+
+    @staticmethod
+    def _fill_entity(plan: dict, entities: list[tuple[str, str, str]]) -> dict:
+        """Supply the entity deterministically when the primitive needs one."""
+        wanted = PRIMITIVES.get(plan["primitive"], {}).get("entity_kinds")
+        if not wanted or plan["params"].get("entity"):
+            return plan
+        for eid, kind, _title in entities:
+            if kind in wanted:
+                plan["params"]["entity"] = eid
+                return plan
+        # An entity-shaped primitive with nothing of the right kind to point at
+        # degrades honestly rather than answering "I could not find anything".
+        if plan["primitive"] == "trace":
+            plan.update({"primitive": "coverage_gaps", "params": {"gap": "no_test"},
+                         "why": plan.get("why", "") + " (no entity; portfolio coverage)"})
+        elif entities:
+            # describe accepts every kind, so a named artifact always gets an answer
+            plan.update({"primitive": "describe", "params": {"entity": entities[0][0]},
+                         "why": plan.get("why", "") + f" (no {'/'.join(wanted)} named; describing instead)"})
+        return plan
+
+
+ID_TOKEN_RE = re.compile(
+    r"\bPBI-\d{3}(?:-AC\d+)?\b|\bTC-\d{3}\b|\bPW-\d{3}\b|\bDEF-\d{3}\b|\bWF-[A-Z][A-Z-]*\b"
+    r"|code:[^\s,;.]+")
+NUMBER_RE = re.compile(r"\b\d+(?:\.\d+)?\b")
+
+
+class OllamaNarrator:
+    """Back door. Deterministic result -> prose, with a hard fabrication check.
+
+    Instructions alone do not make a 3B model honest, so the prose is verified
+    before it is allowed out: every identifier and every number it contains must
+    already appear in the evidence payload the model was given. Anything else means
+    the model invented something, and the deterministic summary is returned instead.
+    """
+
+    NARRATION_PROMPT = """You are a technical writer. Rewrite the FINDING below as at most
+two short sentences of plain prose for a QA lead. Be brief.
+
+ABSOLUTE RULES
+- Use ONLY the facts given below. Invent nothing.
+- Every identifier and every number you write MUST appear verbatim in the DATA.
+- Do not compute, total, average or estimate anything.
+- Do not add advice, caveats or opinions that the DATA does not contain.
+- No markdown, no bullet points, no headings. Plain sentences only.
+
+FINDING: {summary}
+
+DATA:
+{data}
+
+PROSE:"""
+
+    def __init__(self, llm: OllamaClient, fallback: "TemplateNarrator") -> None:
+        self.llm = llm
+        self.fallback = fallback
+        self.rejections = 0
+
+    def narrate(self, answer: Answer) -> str:
+        base = answer.summary or self.fallback.narrate(answer)
+        if not self.llm.enabled or self.llm.breaker_open:
+            return base
+
+        context = self._context(answer)
+        prose = self.llm.generate(
+            self.NARRATION_PROMPT.format(summary=base, data=context),
+            num_predict=90, temperature=0.1)
+        if not prose:
+            return base
+
+        prose = prose.strip().strip("`").strip()
+        ok, reason = self._verify(prose, base + " " + context)
+        if not ok:
+            self.rejections += 1
+            answer.narration_rejected = True
+            print(f"[reasoning] narration rejected ({reason}) -- serving deterministic summary",
+                  file=sys.stderr)
+            return base
+        return prose
+
+    @staticmethod
+    def _context(answer: Answer) -> str:
+        """Everything the model is allowed to say, as JSON.
+
+        This function used to send bare ids and cut the result at 900 characters.
+        Three things were wrong with that, and all three are fixed here:
+
+          1. `entity_of()` had already computed a title and key_fields for every
+             entity, and `artifact_body()` can supply the content. All of it was
+             thrown away and only `e.id` survived -- so the model was asked
+             whether a test covers a criterion while being shown neither.
+          2. `sourceRefs` carry a snippet the engine paid to fetch. Only the path
+             was forwarded, and usually not even that.
+          3. `[:900]` cut mid-token, so the model received invalid JSON ending
+             in things like `...facilityRoutes.ts#requestDrawdow`.
+
+        The budget is now spent per entity and checked BEFORE appending, so the
+        payload is always well-formed no matter where it stops. The guard checks
+        prose against this same text, so widening it widens what may be said --
+        which is the point: the previous width was the ceiling on answer quality.
+        """
+        # Reserve the fixed sections FIRST, then spend what is left on artifacts.
+        # Budgeting only the artifacts (the obvious way) let evidence, facts and a
+        # code snippet push the payload past the limit afterwards -- measured at
+        # 14.5k against a 12k budget on the impact question.
+        evidence = [e.claim for e in answer.evidence[:CONTEXT_MAX_EVIDENCE]]
+        facts = {k: (v[:20] if isinstance(v, list) else v)
+                 for k, v in answer.facts.items() if k != "ids"}
+        code = [{"path": s.path, "symbol": s.symbol, "lines": s.lines,
+                 "source": s.snippet} for s in answer.sourceRefs[:CONTEXT_MAX_CODE]]
+        fixed = len(json.dumps({"evidence": evidence, "facts": facts, "code": code},
+                               ensure_ascii=False, default=str))
+
+        budget = max(CONTEXT_BUDGET - fixed, 1200)   # always room for a few artifacts
+        parts: list[dict] = []
+        for entity in answer.entities[:CONTEXT_MAX_ENTITIES]:
+            item = {"id": entity.id, "kind": entity.kind, "title": entity.title}
+            if entity.key_fields:
+                item["fields"] = entity.key_fields
+            if entity.body:
+                item["content"] = entity.body
+            if entity.history:
+                item["history"] = entity.history
+            rendered = len(json.dumps(item, ensure_ascii=False, default=str))
+            if rendered > budget and parts:
+                break                      # stop on a whole entity, never mid-token
+            parts.append(item)
+            budget -= rendered
+
+        payload = {
+            "artifacts": parts,
+            "evidence": evidence,
+            "facts": facts,
+            # the code detail the engine already fetched on demand -- forwarded,
+            # not discarded, because a snippet is why an impact claim is credible
+            "code": code,
+        }
+        if len(answer.entities) > len(parts):
+            payload["artifacts_omitted"] = len(answer.entities) - len(parts)
+        return json.dumps(payload, ensure_ascii=False, default=str)
+
+    @staticmethod
+    def _verify(prose: str, context: str) -> tuple[bool, str]:
+        for token in ID_TOKEN_RE.findall(prose):
+            if token not in context:
+                return False, f"invented id {token}"
+        allowed_numbers = set(NUMBER_RE.findall(context))
+        for number in NUMBER_RE.findall(prose):
+            if number not in allowed_numbers:
+                return False, f"invented number {number}"
+        return True, ""
 
 
 # ===========================================================================
@@ -371,29 +1074,20 @@ ID_PATTERNS = [
 # Ordered MOST SPECIFIC FIRST. The first intent whose keywords appear wins, so a
 # question like "which tests are stale" resolves to `stale` rather than `coverage`
 # even though it also contains "which tests". Keep generic intents last.
-INTENT_KEYWORDS = [
-    ("stale", ["stale", "out of date", "outdated", "no longer match", "drifted",
-               "still assert"]),
-    ("impact", ["impact", "blast radius", "if i change", "if we change", "if the",
-                "affected", "ripple", "downstream", "regression"]),
-    ("automation_health", ["flaky", "broken", "obsolete", "duplicate", "unhealthy",
-                           "retire", "automation health", "spec health"]),
-    ("traceability", ["trace", "traceability", "end to end", "end-to-end",
-                      "from requirement", "full chain", "lineage"]),
-    ("workflow", ["workflow", "process", "wf-"]),
-    ("code_lookup", ["where is", "which file", "source", "implementation", "code for",
-                     "exports", "imports", "defined"]),
-    ("defects", ["defect", "bug", "root cause"]),
-    ("coverage", ["coverage", "covered", "uncovered", "untested", "gap", "tested by",
-                  "which tests", "no automation"]),
-]
+INTENT_KEYWORDS = skills.intent_keywords()
 
 
 class ReasoningEngine:
-    def __init__(self, data: DataIndex, source: SourceIndex, narrator: Narrator) -> None:
+    def __init__(self, data: DataIndex, source: SourceIndex, narrator: Narrator,
+                 llm: OllamaClient | None = None, plan_mode: str = "llm",
+                 draft_llm: "OllamaClient | None" = None) -> None:
         self.data = data
         self.source = source
         self.narrator = narrator
+        self.entity_index = EntityIndex(SRC)
+        self.llm = llm
+        self.draft_llm = draft_llm
+        self.planner = QueryPlanner(llm, self.classify, mode=plan_mode)
 
     # --- resolution ---------------------------------------------------------
 
@@ -437,10 +1131,19 @@ class ReasoningEngine:
         # Entity-kind overrides: the thing being asked about outranks the phrasing.
         # "How well covered is WF-ONBOARD" is a workflow question, not a generic
         # coverage sweep, because a workflow was actually named.
-        if "workflow" in kinds and intent in (None, "coverage", "describe"):
-            return "workflow"
+        if "workflow" in kinds and intent in (None, "coverage_gaps", "describe"):
+            return "workflow_coverage"
         if "code" in kinds and intent is None:
             return "code_lookup"
+
+        # NAMING A STORY OUTRANKS A PORTFOLIO KEYWORD. `coverage_gaps` claims the
+        # bare word "covered", so any phrasing the narrower keyword list misses --
+        # "how well is PBI-014 covered?" is the one that broke -- fell through to a
+        # 98-story sweep that DROPPED the story the user asked about. No keyword
+        # list is ever complete, so the structural rule is the fix: if the question
+        # resolved a specific story or criterion, answer about that story.
+        if intent == "coverage_gaps" and kinds & {"story", "ac"}:
+            return "coverage_report"
 
         if intent:
             return intent
@@ -481,7 +1184,89 @@ class ReasoningEngine:
             key_fields = {k: record.get(k) for k in ("modules", "pbis")}
 
         return Entity(id=node_id, kind=kind, title=self.data.title(node_id),
-                      key_fields={k: v for k, v in key_fields.items() if v is not None})
+                      key_fields={k: v for k, v in key_fields.items() if v is not None},
+                      body=self.artifact_body(node_id),
+                      history=self.artifact_history(node_id))
+
+    def artifact_body(self, node_id: str) -> dict:
+        """The CONTENT of a QA artifact -- the part you cannot reason without.
+
+        THE ASYMMETRY THIS ENCODES, and it is deliberate:
+
+          QA artifacts  ->  content is supplied UP FRONT.
+          Source code   ->  metadata only; the body arrives on demand via
+                            code_source_ref() / GET /node/{id}?source=1.
+
+        Both directions are wrong the other way round. Asking whether a test
+        covers a criterion is unanswerable from `{id, title, status}` -- the
+        answer lives in the steps and the criterion text, so withholding them
+        guarantees a guess. Meanwhile the repository is far too large to inline,
+        and a symbol plus its exports is genuinely enough to decide WHETHER to
+        fetch a file. Hence: code nodes return {} here on purpose.
+        """
+        record = self.data.records.get(node_id) or {}
+        kind = node_kind(node_id)
+
+        if kind == "story":
+            return {k: v for k, v in {
+                "business_problem": record.get("business_problem"),
+                "description": record.get("description"),
+                "acceptance_criteria": [
+                    {"id": ac["id"], "text": ac.get("text"), "kind": ac.get("kind")}
+                    for ac in record.get("acceptance_criteria", [])],
+                "business_rules": record.get("business_rules"),
+                "negative_scenarios": record.get("negative_scenarios"),
+            }.items() if v}
+
+        if kind == "ac":
+            return {k: v for k, v in {
+                "text": record.get("text"),
+                "kind": record.get("kind"),
+                "of_story": self.data.ac_parent.get(node_id),
+            }.items() if v}
+
+        if kind == "test":
+            return {k: v for k, v in {
+                "objective": record.get("objective"),
+                "preconditions": record.get("preconditions"),
+                "test_data": record.get("test_data"),
+                # flattened: "3. Navigate to /facilities/:id -> FacilityDetailPage is displayed"
+                "steps": [f"{s['n']}. {s['action']}"
+                          + (f" -> {s['expected']}" if s.get("expected") else "")
+                          for s in record.get("steps", [])],
+                "verifies": record.get("ac_coverage"),
+                "automation_status": record.get("automation_status"),
+            }.items() if v}
+
+        if kind == "defect":
+            return {k: v for k, v in {
+                "description": record.get("description"),
+                "expected": record.get("expected"),
+                "actual": record.get("actual"),
+                "root_cause": record.get("root_cause"),
+                "component": record.get("component"),
+            }.items() if v}
+
+        if kind == "playwright":
+            return {k: v for k, v in {
+                "spec_path": record.get("spec_path"),
+                "page_objects": record.get("page_objects"),
+                "routes": (record.get("surface") or {}).get("routes"),
+                "apis": (record.get("surface") or {}).get("apis"),
+                "selectors": (record.get("surface") or {}).get("selectors"),
+                "problems": record.get("problems"),
+            }.items() if v}
+
+        return {}      # code, workflow, source_file: metadata only, by design
+
+    def artifact_history(self, node_id: str, limit: int = 3) -> list[str]:
+        """Recent change entries, as one line each.
+
+        The single best piece of evidence on the golden path is a history entry
+        ("AC1 tightened; TC-026 not updated"), and no handler was surfacing it.
+        """
+        return [f"v{h['version']} {h['date']} {h['change_type']}: {h.get('note', '')}".strip()
+                for h in self.data.history_by_artifact.get(node_id, [])[-limit:]]
 
     def edge_evidence(self, claim: str, node_id: str, other: str, edge: dict) -> Evidence:
         flags = []
@@ -511,26 +1296,551 @@ class ReasoningEngine:
     # --- intent executors ---------------------------------------------------
 
     def ask(self, question: str) -> Answer:
+        # 1. resolve ids DETERMINISTICALLY, before any model sees the question
         entity_ids = self.resolve(question)
-        intent = self.classify(question, entity_ids)
-        handler = {
-            "describe": self._describe,
-            "coverage": self._coverage,
-            "traceability": self._traceability,
-            "impact": self._impact,
-            "automation_health": self._automation_health,
-            "stale": self._stale,
-            "defects": self._defects,
-            "code_lookup": self._code_lookup,
-            "workflow": self._workflow,
-        }.get(intent, self._unknown)
+        entities = [(i, node_kind(i), self.data.title(i)) for i in entity_ids]
 
-        answer = handler(question, entity_ids)
-        answer.intent = intent
+        # 2. front door: question -> validated plan (llm, else keyword routing)
+        t0 = time.time()
+        plan = self.planner.plan(question, entities)
+        t1 = time.time()
+
+        # 3. execute deterministically
+        answer = self.run_plan(plan, question)
+        answer.plan = plan
         answer.question = question
         if not answer.summary:
-            answer.summary = self.narrator.narrate(answer)
+            answer.summary = TemplateNarrator().narrate(answer)
+        answer.grade()          # basis + confidence, from the evidence just gathered
+        t2 = time.time()
+
+        # 4. back door: deterministic result -> prose, verified before release
+        answer.answer_prose = self.narrator.narrate(answer)
+        t3 = time.time()
+
+        plan["timing_ms"] = {"plan": int((t1 - t0) * 1000),
+                             "execute": int((t2 - t1) * 1000),
+                             "narrate": int((t3 - t2) * 1000)}
         return answer
+
+    def run_plan(self, plan: dict, question: str) -> Answer:
+        """Dispatch a validated plan. Every branch ends in deterministic code."""
+        name = plan.get("primitive", "unknown")
+        params = plan.get("params") or {}
+        entity = params.get("entity")
+        ids = [entity] if entity else []
+
+        # Dispatch is a registry lookup, not a chain: the skill names its handler
+        # and declares whether that handler is params-style or legacy ids-style.
+        skill = skills.BY_NAME.get(name)
+        if skill is None:
+            answer = self._unknown(question, ids)
+        else:
+            handler = getattr(self, skill.handler)
+            answer = handler(question, ids) if skill.takes == "ids" else handler(question, params)
+
+        answer.intent = name
+        self._apply_filters(answer, params)
+        step2 = plan.get("then")
+        if step2:
+            self._apply_filters(answer, step2.get("params") or {}, chained=True)
+        return answer
+
+    # --- primitives ---------------------------------------------------------
+
+    def _p_coverage_gaps(self, question: str, params: dict) -> Answer:
+        gap = params.get("gap", "no_test")
+        answer = Answer(intent="coverage_gaps", question=question)
+        ids: list[str] = []
+
+        if gap == "no_ac":
+            ids = [p["id"] for p in self.data.pbis
+                   if not self.data.neighbours(p["id"], rel="has_ac", direction="out")]
+            answer.summary = (f"{len(ids)} of {qty(len(self.data.pbis), 'story', 'stories')} "
+                              f"{verb(len(ids), 'has', 'have')} no acceptance criteria at all.")
+
+        elif gap == "no_test":
+            for pbi in self.data.pbis:
+                acs = [ac["id"] for ac in pbi.get("acceptance_criteria", [])]
+                on_story = self.data.neighbours(pbi["id"], rel="verified_by", direction="out")
+                on_acs = any(self.data.neighbours(a, rel="verified_by", direction="out") for a in acs)
+                if not on_story and not on_acs:
+                    ids.append(pbi["id"])
+            answer.summary = (f"{len(ids)} of {qty(len(self.data.pbis), 'story', 'stories')} "
+                              f"{verb(len(ids), 'has', 'have')} no verifying test on the story "
+                              f"or on any of its acceptance criteria.")
+
+        elif gap == "partial_ac":
+            uncovered_total = 0
+            for pbi in self.data.pbis:
+                acs = [ac["id"] for ac in pbi.get("acceptance_criteria", [])]
+                if not acs:
+                    continue
+                covered = [a for a in acs
+                           if self.data.neighbours(a, rel="verified_by", direction="out")]
+                if 0 < len(covered) < len(acs):
+                    ids.append(pbi["id"])
+                    missing = [a for a in acs if a not in covered]
+                    uncovered_total += len(missing)
+                    if len(answer.evidence) < 40:
+                        answer.evidence.append(Evidence(
+                            claim=f"{pbi['id']}: {len(covered)} of {len(acs)} acceptance criteria "
+                                  f"verified; no test for {', '.join(missing)}",
+                            via=[f"{a} --verified_by--> (none)" for a in missing[:3]]))
+            answer.summary = (f"{qty(len(ids), 'story', 'stories')} {be(len(ids))} only partially "
+                              f"covered at acceptance-criteria level; "
+                              f"{qty(uncovered_total, 'individual criterion')} "
+                              f"{verb(uncovered_total, 'has', 'have')} no test.")
+
+        elif gap == "orphan_test":
+            ids = [t["id"] for t in self.data.test_cases
+                   if not self.data.neighbours(t["id"], rel="verified_by", direction="in")]
+            answer.summary = (f"{len(ids)} of {qty(len(self.data.test_cases), 'test case')} "
+                              f"{be(len(ids))} {verb(len(ids), 'an orphan', 'orphans')}: no story "
+                              f"or acceptance criterion links to them.")
+
+        elif gap == "no_automation":
+            ids = [t["id"] for t in self.data.test_cases
+                   if not self.data.neighbours(t["id"], rel="automated_by", direction="out")]
+            answer.summary = (f"{len(ids)} of {qty(len(self.data.test_cases), 'test case')} "
+                              f"{verb(len(ids), 'has', 'have')} no automation asset.")
+
+        answer.facts = {"gap": gap, "ids": ids, "count": len(ids)}
+        answer.entities = [self.entity_of(i) for i in ids[:40]]
+        return answer
+
+    def _p_propose_tests(self, question: str, params: dict) -> Answer:
+        """Which acceptance criteria have no test, and a starting design for each.
+
+        The GAP is a fact read off the graph. The step wording is a DRAFT: it
+        reshapes the acceptance criterion's own words into Given/When/Then and
+        invents nothing, so it stays inside the rule that the engine states facts
+        and only ever proposes -- never asserts -- new content.
+        """
+        entity = params.get("entity")
+        if not entity:
+            return self._unknown(question, [])
+
+        answer = Answer(intent="propose_tests", question=question)
+        if node_kind(entity) == "ac":
+            story = self.data.ac_parent.get(entity, entity)
+            acs = [entity]
+        else:
+            story = entity
+            record = self.data.records.get(story, {})
+            acs = [ac["id"] for ac in record.get("acceptance_criteria", [])]
+
+        uncovered = [a for a in acs
+                     if not self.data.neighbours(a, rel="verified_by", direction="out")]
+
+        answer.entities.append(self.entity_of(story))
+        proposals = []
+        for ac_id in uncovered:
+            text = self.data.title(ac_id)
+            steps = given_when_then(text)
+            proposals.append({"ac": ac_id, "text": text, "steps": steps})
+            answer.entities.append(self.entity_of(ac_id))
+            answer.evidence.append(Evidence(
+                claim=f"{ac_id} has NO verifying test. Proposed: " + " / ".join(steps),
+                via=[f"{ac_id} --verified_by--> (none)"],
+                flags=["proposed"]))
+
+        covered = len(acs) - len(uncovered)
+        answer.summary = (
+            f"{story} has {qty(len(acs), 'acceptance criterion')}; {covered} {be(covered)} "
+            f"verified by a test and {len(uncovered)} {be(len(uncovered))} not."
+            + (f" {verb(len(uncovered), 'Needs a new test case', 'Needs new test cases')}: "
+               f"{', '.join(uncovered)}." if uncovered
+               else " No new test cases are needed."))
+        answer.facts = {"story": story, "acceptance_criteria": acs,
+                        "uncovered": uncovered, "proposals": proposals}
+        return answer
+
+    # =======================================================================
+    # QA LEAD SKILLS  (see QA_Lead_Skill_Quality_Context_Fabric.md)
+    # Each finding carries: problem, evidence, why it matters, risk, suggested
+    # clarification. A label without evidence is exactly what the doc forbids.
+    # =======================================================================
+
+    VAGUE = re.compile(r"\b(appropriate|reasonable|properly|correctly|adequate|as expected|"
+                       r"user[- ]friendly|fast|slow|quickly|efficient|sufficient|valid|"
+                       r"relevant|suitable|acceptable|etc\.?)\b", re.I)
+    # DELIBERATELY NOT a verb list. Two attempts at detecting testability from an
+    # outcome vocabulary failed badly: 15 verbs flagged 279 of 355 criteria, and a
+    # 60-verb list still rejected "clears", "transitions", "demotes", "re-derives".
+    # Natural language has unbounded outcome verbs, so any keyword set produces
+    # false positives, and a rule that fires on half the backlog is worse than no
+    # rule at all. Length is the one signal that holds: in this corpus the only
+    # criteria under FRAGMENT_LEN are the genuinely contentless ones ("The system
+    # responds in a suitable manner."). The vague-term rule below carries the rest,
+    # and it cites the offending words as evidence rather than guessing.
+    FRAGMENT_LEN = 45
+
+    def _quality_findings(self, pbi: dict) -> list[dict]:
+        """§3 -- every testability problem this story has, with its evidence."""
+        pid = pbi["id"]
+        acs = pbi.get("acceptance_criteria", [])
+        text = " ".join(filter(None, [pbi.get("description"), pbi.get("business_context"),
+                                      pbi.get("business_problem")]))
+        found = []
+
+        def add(label, problem, evidence, why, risk, ask, confidence):
+            found.append({"requirement": pid, "quality": label, "problem": problem,
+                          "evidence": evidence, "why_it_matters": why, "qa_risk": risk,
+                          "suggested_clarification": ask, "confidence": confidence})
+
+        if not acs:
+            add("missing_acs", "No acceptance criteria on the story.",
+                f"{pid}.acceptance_criteria is empty",
+                "There is nothing objective to verify against, so any test is an assumption.",
+                "high", "Add acceptance criteria stating the observable outcome for each rule.",
+                "high")
+
+        if len(text.strip()) < 120:
+            add("one_liner", f"Description carries only {len(text.strip())} characters of context.",
+                f"{pid}.description + business_context + business_problem",
+                "Business intent cannot be established, so tests verify wording rather than behaviour.",
+                "medium", "Add the business problem and what the user is trying to achieve.",
+                "medium")
+
+        flags = [f for f in (pbi.get("quality_flags") or [])]
+        vague_acs = [(ac["id"], sorted({m.group(0).lower() for m in self.VAGUE.finditer(ac["text"])}))
+                     for ac in acs if self.VAGUE.search(ac["text"])]
+        if flags or vague_acs:
+            terms = sorted({t for _a, ts in vague_acs for t in ts})
+            where = ", ".join(a for a, _ in vague_acs) or pid
+            add("ambiguous",
+                ("Unmeasurable wording: " + ", ".join(f'"{t}"' for t in terms)) if terms
+                else f"Source flags this story as {', '.join(flags)}.",
+                f"{where}" + (f"; quality_flags={flags}" if flags else ""),
+                "Two testers will disagree on what passes, so defects are argued rather than fixed.",
+                "high",
+                "Replace each term with a threshold, a state, or an exact message.",
+                "high" if terms else "medium")
+
+        untestable = [ac["id"] for ac in acs if len(ac["text"].strip()) < self.FRAGMENT_LEN]
+        if untestable:
+            add("not_testable",
+                f"{qty(len(untestable), 'acceptance criterion')} "
+                f"{verb(len(untestable), 'is', 'are')} too short to state an outcome: "
+                + "; ".join(f'"{a["text"]}"' for a in acs if a["id"] in untestable),
+                ", ".join(untestable),
+                "Without an expected result there is no pass/fail line to automate against.",
+                "high", "State what the system does, displays or blocks when the rule fires.",
+                "medium")
+
+        if acs and not (pbi.get("negative_scenarios") or []):
+            add("incomplete", "No negative scenarios recorded.",
+                f"{pid}.negative_scenarios is empty",
+                "Error handling and rejection paths go untested; these are where defects cluster.",
+                "medium", "List what must be refused, and the error the user should see.",
+                "high")
+
+        # a test still asserting the pre-change wording IS a contradiction
+        drifted = [e for e in self.data.history
+                   if e.get("artifact") == pid and e.get("change_type") == "ac_modified"]
+        stale_edges = [e for e in self.data.edges
+                       if e.get("status") == "stale" and pid in (e["from"], e["to"])]
+        if drifted and stale_edges:
+            add("contradictory",
+                "An acceptance criterion changed but a linked test still asserts the old wording.",
+                f"history[{pid}].ac_modified x{len(drifted)}; "
+                f"{qty(len(stale_edges), 'edge')} with status=stale",
+                "The suite reports green against a requirement that no longer says that.",
+                "high", "Confirm which wording is current, then re-point or rewrite the test.",
+                "high")
+        elif drifted:
+            add("outdated", f"Acceptance criteria were modified {len(drifted)}x after creation.",
+                f"history[{pid}].ac_modified",
+                "Tests written against earlier wording may no longer verify the current rule.",
+                "medium", "Re-read the linked tests against the current AC text.", "medium")
+
+        if not found:
+            add("clear", "No testability problems detected.",
+                f"{qty(len(acs), 'acceptance criterion')}, all with an observable outcome",
+                "Story can be tested as written.", "low", "None.", "medium")
+        return found
+
+    def _p_requirement_quality(self, question: str, params: dict) -> Answer:
+        """§3 Requirement Quality Assessment."""
+        answer = Answer(intent="requirement_quality", question=question)
+        entity = params.get("entity")
+        if entity:
+            pid = self.data.ac_parent.get(entity, entity)
+            pbis = [self.data.records.get(pid)] if self.data.records.get(pid) else []
+        else:
+            pbis = self.data.pbis
+
+        findings, by_label = [], defaultdict(list)
+        for pbi in pbis:
+            if not pbi or "acceptance_criteria" not in pbi:
+                continue
+            for f in self._quality_findings(pbi):
+                if f["quality"] == "clear" and not entity:
+                    by_label["clear"].append(pbi["id"])
+                    continue
+                findings.append(f)
+                by_label[f["quality"]].append(pbi["id"])
+
+        for f in findings[:40]:
+            answer.evidence.append(Evidence(
+                claim=f"{f['requirement']} [{f['quality']}] {f['problem']} "
+                      f"Risk: {f['qa_risk']}. Ask: {f['suggested_clarification']}",
+                via=[f["evidence"]], flags=[f["quality"]]))
+        for pid in list(dict.fromkeys(f["requirement"] for f in findings))[:30]:
+            answer.entities.append(self.entity_of(pid))
+
+        if entity and pbis:
+            labels = [f["quality"] for f in findings] or ["clear"]
+            answer.summary = (f"{pbis[0]['id']} is {', '.join(sorted(set(labels)))}. "
+                              + " ".join(f["problem"] for f in findings[:3]))
+        else:
+            ranked = sorted(((k, len(set(v))) for k, v in by_label.items() if k != "clear"),
+                            key=lambda kv: -kv[1])
+            answer.summary = (
+                f"Assessed {qty(len(pbis), 'story', 'stories')} for testability. "
+                + ("; ".join(f"{n} {k.replace('_', ' ')}" for k, n in ranked[:5]) + "."
+                   if ranked else "No testability problems detected.")
+                + f" {len(set(by_label.get('clear', [])))} are clear.")
+
+        answer.facts = {"findings": findings[:60],
+                        "counts": {k: len(set(v)) for k, v in by_label.items()}}
+        answer.missing = ["No production incidents or execution history in /data, so "
+                          "'previously missed scenarios' cannot be assessed."]
+        return answer
+
+    def _p_risk_rank(self, question: str, params: dict) -> Answer:
+        """§5 Risk-Based Testing -- business impact x change x defect signal."""
+        answer = Answer(intent="risk_rank", question=question)
+        weight = {"critical": 40, "high": 25, "medium": 10, "low": 3}
+        churn = defaultdict(int)
+        for e in self.data.history:
+            churn[e.get("artifact")] += 1
+        defects = defaultdict(list)
+        for d in self.data.defects:
+            for pid in d.get("pbi_relationship", []):
+                defects[pid].append(d["id"])
+
+        rows = []
+        for pbi in self.data.pbis:
+            pid = pbi["id"]
+            acs = [a["id"] for a in pbi.get("acceptance_criteria", [])]
+            uncovered = [a for a in acs
+                         if not self.data.neighbours(a, rel="verified_by", direction="out")]
+            crit = weight.get(str(pbi.get("business_criticality", "")).lower(), 5)
+            score = (crit + len(uncovered) * 8 + churn[pid] * 3 + len(defects[pid]) * 10
+                     + (15 if not acs else 0))
+            rows.append({"id": pid, "score": score, "criticality": pbi.get("business_criticality"),
+                         "uncovered_acs": uncovered, "churn": churn[pid],
+                         "defects": defects[pid], "module": pbi.get("module")})
+        rows.sort(key=lambda r: (-r["score"], r["id"]))
+        limit = int(params.get("limit") or 15)
+
+        for r in rows[:limit]:
+            answer.entities.append(self.entity_of(r["id"]))
+            answer.evidence.append(Evidence(
+                claim=f"{r['id']} risk {r['score']}: {r['criticality']} criticality, "
+                      f"{qty(len(r['uncovered_acs']), 'uncovered AC')}, "
+                      f"{qty(r['churn'], 'change')} in history, {qty(len(r['defects']), 'defect')}",
+                via=[f"business_criticality + history[{r['id']}] + defects[].pbi_relationship"]))
+        answer.summary = (
+            f"Ranked {qty(len(rows), 'story', 'stories')} by business impact x change x defect "
+            f"signal. Highest: " + ", ".join(r["id"] for r in rows[:5]) + ".")
+        answer.facts = {"ranked": rows[:limit], "formula":
+                        "criticality + 8*uncovered_ACs + 3*history_changes + 10*defects + 15 if no ACs"}
+        return answer
+
+    def _p_defect_patterns(self, question: str, params: dict) -> Answer:
+        """§12 Defect Intelligence -- where failure actually concentrates."""
+        answer = Answer(intent="defect_patterns", question=question)
+        by_component, by_category, by_root = defaultdict(list), defaultdict(list), defaultdict(list)
+        for d in self.data.defects:
+            by_component[d.get("component", "?")].append(d["id"])
+            by_category[d.get("category", "?")].append(d["id"])
+            by_root[str(d.get("root_cause", "?"))[:60]].append(d["id"])
+
+        hot = sorted(by_component.items(), key=lambda kv: -len(kv[1]))[:6]
+        cats = sorted(by_category.items(), key=lambda kv: -len(kv[1]))
+        for comp, ids in hot:
+            answer.evidence.append(Evidence(
+                claim=f"{comp} carries {qty(len(ids), 'defect')}: {', '.join(ids)}. "
+                      f"Prioritise boundary and negative testing here.",
+                via=["defects[].component"], flags=["hot-component"]))
+            for did in ids[:3]:
+                answer.entities.append(self.entity_of(did))
+        answer.summary = (
+            f"{qty(len(self.data.defects), 'defect')} across "
+            f"{qty(len(by_component), 'component')}. Highest concentration: "
+            + ", ".join(f"{c} ({len(i)})" for c, i in hot[:3])
+            + ". By category: " + ", ".join(f"{k} {len(v)}" for k, v in cats[:4]) + ".")
+        answer.facts = {"by_component": {k: v for k, v in hot},
+                        "by_category": {k: len(v) for k, v in cats},
+                        "recurring_root_causes": {k: len(v) for k, v in
+                                                  sorted(by_root.items(), key=lambda kv: -len(kv[1]))[:5]}}
+        answer.missing = ["No execution history in /data, so flakiness is a recorded label "
+                          "rather than a measured rate."]
+        return answer
+
+    def _p_technique_advice(self, question: str, params: dict) -> Answer:
+        """§5 -- which test-design techniques apply HERE, and why. Never all of them."""
+        entity = params.get("entity")
+        if not entity:
+            return self._unknown(question, [])
+        pid = self.data.ac_parent.get(entity, entity)
+        pbi = self.data.records.get(pid)
+        if not pbi or "acceptance_criteria" not in pbi:
+            return self._unknown(question, [entity])
+
+        answer = Answer(intent="technique_advice", question=question)
+        acs = pbi.get("acceptance_criteria", [])
+        blob = " ".join([pbi.get("description", ""), *(a["text"] for a in acs),
+                         *(pbi.get("business_rules") or [])])
+        rules = pbi.get("business_rules") or []
+        negatives = pbi.get("negative_scenarios") or []
+        numeric = re.findall(r"\b(?:more than|at least|at most|less than|exceeds|over|under|"
+                             r"within|maximum|minimum|limit|threshold)\b|\b\d+\s*(?:%|days?|MB|"
+                             r"months?|years?)\b", blob, re.I)
+        entities_hit = self.entity_index.find(blob)
+        machines = [(e["name"], f, spec["states"]) for e in entities_hit
+                    for f, spec in e["fields"].items() if len(spec["states"]) > 2]
+        components = {d["component"] for d in self.data.defects
+                      if pid in d.get("pbi_relationship", [])}
+        in_workflow = [w for w, d in self.data.workflows.items() if pid in d.get("pbis", [])]
+
+        verdicts = [
+            ("Boundary Value Analysis", bool(numeric),
+             f"threshold language present: {', '.join(sorted(set(numeric))[:4])}" if numeric
+             else "no numeric threshold in the AC or business rules"),
+            ("State Transition Testing", bool(machines),
+             f"{machines[0][0]}.{machines[0][1]} has states "
+             f"{' -> '.join(machines[0][2][:5])}" if machines
+             else "no state machine reachable from this story's vocabulary"),
+            ("Decision Table Testing", len(rules) >= 2,
+             f"{qty(len(rules), 'business rule')} combine on this story" if len(rules) >= 2
+             else f"only {qty(len(rules), 'business rule')} recorded"),
+            ("Negative / Error Handling", bool(negatives),
+             f"{qty(len(negatives), 'negative scenario')} recorded" if negatives
+             else "no negative scenarios recorded -- add them before relying on this"),
+            ("Error Guessing (defect history)", bool(components),
+             f"prior defects on {', '.join(sorted(components))}" if components
+             else "no defect history against this story"),
+            ("Use-Case / End-to-End", bool(in_workflow),
+             f"step of {', '.join(in_workflow)}" if in_workflow
+             else "not part of any recorded end-to-end process"),
+            ("Equivalence Partitioning", bool(machines or numeric),
+             "value classes exist to partition" if (machines or numeric)
+             else "no bounded input domain found in the evidence"),
+        ]
+        for name, applies, why in verdicts:
+            answer.evidence.append(Evidence(
+                claim=f"{name}: {'APPLICABLE' if applies else 'not applicable'} -- {why}",
+                via=[f"{pid} acceptance criteria, business rules, defects, entities"],
+                flags=["applicable"] if applies else []))
+        answer.entities.append(self.entity_of(pid))
+        applicable = [n for n, a, _ in verdicts if a]
+        answer.summary = (
+            f"For {pid}, {qty(len(applicable), 'technique')} "
+            f"{verb(len(applicable), 'adds', 'add')} meaningful coverage: "
+            + ", ".join(applicable) + "." if applicable
+            else f"For {pid} the evidence does not justify any specific technique yet.")
+        answer.facts = {"story": pid, "applicable": applicable,
+                        "considered": [{"technique": n, "applicable": a, "reason": w}
+                                       for n, a, w in verdicts],
+                        "state_machines": [{"entity": e, "field": f, "states": st}
+                                           for e, f, st in machines[:3]]}
+        if not machines and not numeric:
+            answer.missing = ["No API request/response contracts in /data, which would "
+                              "reveal further input domains to partition."]
+        return answer
+
+    _POOLS = {"story": "pbis", "test": "test_cases", "playwright": "playwright",
+              "defect": "defects", "code": "code_nodes"}
+
+    def _p_filter_entities(self, question: str, params: dict) -> Answer:
+        kind = params.get("kind", "story")
+        answer = Answer(intent="filter_entities", question=question)
+        if kind == "ac":
+            ids = list(self.data.ac_parent)
+        else:
+            ids = [r["id"] for r in getattr(self.data, self._POOLS.get(kind, "pbis"))]
+        answer.facts = {"kind": kind, "ids": ids, "count": len(ids)}
+        answer.summary = f"{qty(len(ids), kind + ' record')} in the graph."
+        answer.entities = [self.entity_of(i) for i in ids[:40]]
+        return answer
+
+    # --- attribute filtering ------------------------------------------------
+
+    _FIELD_ALIASES = {
+        "module": ("module",),
+        "priority": ("priority",),
+        "criticality": ("business_criticality", "criticality"),
+        "test_type": ("test_type",),
+        "status": ("status", "automation_status"),
+        "health": ("health",),
+    }
+
+    def _record_for(self, node_id: str) -> dict:
+        record = self.data.records.get(node_id)
+        if record is not None:
+            return record
+        parent = self.data.ac_parent.get(node_id)
+        return self.data.records.get(parent, {}) if parent else {}
+
+    def _attribute(self, node_id: str, key: str) -> Any:
+        """Read an attribute, walking up the chain when a node does not own it.
+
+        A test has no `module` of its own -- it inherits the module of the stories
+        it verifies, which is what someone asking for "M2 tests" means.
+        """
+        record = self._record_for(node_id)
+        for field_name in self._FIELD_ALIASES.get(key, (key,)):
+            if record.get(field_name) is not None:
+                return record[field_name]
+
+        kind = node_kind(node_id)
+        if key == "module":
+            if kind == "test":
+                for pbi_id in record.get("pbi_mapping", []):
+                    owner = self.data.records.get(pbi_id, {}).get("module")
+                    if owner:
+                        return owner
+            if kind == "playwright":
+                for tc_id in record.get("tc_mapping", []):
+                    inherited = self._attribute(tc_id, "module")
+                    if inherited:
+                        return inherited
+            if kind == "ac":
+                parent = self.data.ac_parent.get(node_id)
+                if parent:
+                    return self.data.records.get(parent, {}).get("module")
+        return None
+
+    def _matches(self, node_id: str, attrs: dict) -> bool:
+        for key, wanted in attrs.items():
+            got = self._attribute(node_id, key)
+            if got is None or str(wanted).lower() not in str(got).lower():
+                return False
+        return True
+
+    def _apply_filters(self, answer: Answer, params: dict, chained: bool = False) -> None:
+        attrs = {k: v for k, v in params.items() if k in self._FIELD_ALIASES}
+        limit = params.get("limit")
+        if not attrs and not limit:
+            return
+
+        ids = answer.facts.get("ids") or [e.id for e in answer.entities]
+        if attrs:
+            kept = [i for i in ids if self._matches(i, attrs)]
+            described = ", ".join(f"{k}={v}" for k, v in sorted(attrs.items()))
+            answer.summary += (f" Narrowed to {described}: {len(kept)} of {len(ids)} remain.")
+            ids = kept
+            answer.facts["filter" + ("_2" if chained else "")] = attrs
+        if limit:
+            ids = ids[:limit]
+
+        answer.facts["ids"] = ids
+        answer.facts["count"] = len(ids)
+        answer.entities = [self.entity_of(i) for i in ids[:40]]
 
     def _unknown(self, question: str, ids: list[str]) -> Answer:
         return Answer(
@@ -556,7 +1866,7 @@ class ReasoningEngine:
 
         for rel, others in sorted(by_rel.items()):
             answer.evidence.append(Evidence(
-                claim=f"{head} has {len(others)} {rel} link(s): {', '.join(sorted(others)[:8])}"
+                claim=f"{head} has {qty(len(others), rel + ' link')}: {', '.join(sorted(others)[:8])}"
                       + ("..." if len(others) > 8 else ""),
                 via=[f"{head} --{rel}--> ..."],
             ))
@@ -567,7 +1877,8 @@ class ReasoningEngine:
 
         kind = node_kind(head)
         answer.summary = (f"{head} is a {kind}: {self.data.title(head)}. "
-                          f"It has {len(links)} link(s) across {len(by_rel)} relationship type(s).")
+                          f"It has {qty(len(links), 'link')} across "
+                          f"{qty(len(by_rel), 'relationship type')}.")
         answer.facts = {"link_count": len(links), "relationships": {k: len(v) for k, v in by_rel.items()}}
         # keep the entity list manageable
         answer.entities = answer.entities[:40]
@@ -595,32 +1906,62 @@ class ReasoningEngine:
         acs = [ac["id"] for ac in record.get("acceptance_criteria", [])]
         answer.entities.append(self.entity_of(story))
 
-        covered_acs, uncovered_acs, tests = [], [], set()
+        # A STALE EDGE IS NOT COVERAGE. `verified_by` with status='stale' means the
+        # test still asserts a PREVIOUS version of the criterion -- the requirement
+        # moved and the test did not follow. Counting it as coverage is how a
+        # Critical story reports 100% while half its criteria are unverified in
+        # practice, which is the single most misleading number this engine can
+        # produce. An AC is covered only when at least one ACTIVE edge verifies it;
+        # an AC whose only verifiers are stale is called out separately, because
+        # "never tested" and "tested against the old wording" need different fixes.
+        covered_acs, stale_only_acs, uncovered_acs = [], [], []
+        tests, stale_tests = set(), set()
         for ac_id in acs:
             verifiers = self.data.neighbours(ac_id, rel="verified_by", direction="out")
-            if verifiers:
+            live = [(o, e) for o, e, _d in verifiers if e.get("status") == "active"]
+            stale = [(o, e) for o, e, _d in verifiers if e.get("status") != "active"]
+
+            for other, edge in live:
+                tests.add(other)
+                answer.evidence.append(self.edge_evidence(
+                    f"{ac_id} is verified by {other}", ac_id, other, edge))
+            for other, edge in stale:
+                stale_tests.add(other)
+                answer.evidence.append(self.edge_evidence(
+                    f"{ac_id} is verified by {other} but that link is STALE -- "
+                    f"{other} asserts an earlier version of the criterion",
+                    ac_id, other, edge))
+
+            if live:
                 covered_acs.append(ac_id)
-                for other, edge, _d in verifiers:
-                    tests.add(other)
-                    answer.evidence.append(self.edge_evidence(
-                        f"{ac_id} is verified by {other}", ac_id, other, edge))
+            elif stale:
+                stale_only_acs.append(ac_id)
             else:
                 uncovered_acs.append(ac_id)
                 answer.evidence.append(Evidence(
                     claim=f"{ac_id} has NO verifying test", via=[f"{ac_id} --verified_by--> (none)"]))
 
-        for test_id in sorted(tests):
+        for test_id in sorted(tests | stale_tests):
             answer.entities.append(self.entity_of(test_id))
 
         automated = [t for t in tests if self.data.neighbours(t, rel="automated_by", direction="out")]
+        at_risk = stale_only_acs + uncovered_acs
         answer.summary = (
-            f"{story} has {len(acs)} acceptance criteria; {len(covered_acs)} are verified by "
-            f"{len(tests)} test(s), {len(uncovered_acs)} are not. "
-            f"{len(automated)} of those tests have automation."
-            + (f" Unverified: {', '.join(uncovered_acs)}." if uncovered_acs else "")
+            f"{story} has {len(acs)} acceptance criteria; {len(covered_acs)} "
+            f"{be(len(covered_acs))} verified by {qty(len(tests), 'current test')}. "
+            + (f"{len(stale_only_acs)} rest only on a stale test "
+               f"({', '.join(sorted(stale_tests))}) and {be(len(stale_only_acs))} "
+               f"effectively unverified: {', '.join(stale_only_acs)}. "
+               if stale_only_acs else "")
+            + (f"{len(uncovered_acs)} have no test at all: {', '.join(uncovered_acs)}. "
+               if uncovered_acs else "")
+            + f"{len(automated)} of the current tests have automation."
         )
-        answer.facts = {"acs": len(acs), "covered": covered_acs, "uncovered": uncovered_acs,
-                        "tests": sorted(tests), "automated_tests": sorted(automated)}
+        answer.facts = {"acs": len(acs), "covered": covered_acs,
+                        "stale_only": stale_only_acs, "uncovered": uncovered_acs,
+                        "at_risk": at_risk, "tests": sorted(tests),
+                        "stale_tests": sorted(stale_tests),
+                        "automated_tests": sorted(automated)}
         return answer
 
     def _traceability(self, question: str, ids: list[str]) -> Answer:
@@ -684,10 +2025,13 @@ class ReasoningEngine:
 
         stale = [e for e in answer.evidence if "stale" in e.flags]
         answer.summary = (
-            f"{story} -> {len(chain['acceptance_criteria'])} AC -> {len(chain['tests'])} test(s) -> "
-            f"{len(chain['automation'])} automation asset(s) -> {len(chain['surface'])} surface target(s). "
-            f"{len(chain['defects'])} defect(s), {len(chain['code'])} code node(s) reached via defects."
-            + (f" {len(stale)} link(s) on this chain are stale." if stale else "")
+            f"{story} -> {qty(len(chain['acceptance_criteria']), 'acceptance criterion')} -> "
+            f"{qty(len(chain['tests']), 'test')} -> "
+            f"{qty(len(chain['automation']), 'automation asset')} -> "
+            f"{qty(len(chain['surface']), 'surface target')}. "
+            f"{qty(len(chain['defects']), 'defect')}, and "
+            f"{qty(len(chain['code']), 'code node')} reached via defects."
+            + (f" {qty(len(stale), 'link')} on this chain {be(len(stale))} stale." if stale else "")
         )
         answer.facts = chain
         return answer
@@ -730,7 +2074,8 @@ class ReasoningEngine:
             answer.sourceRefs.append(ref)
 
         answer.evidence.append(Evidence(
-            claim=f"{len(dependents)} code node(s) transitively depend on {record.get('symbol', seed)}",
+            claim=f"{qty(len(dependents), 'code node')} transitively "
+                  f"{verb(len(dependents), 'depends', 'depend')} on {record.get('symbol', seed)}",
             via=[f"reverse closure over code_edges from {seed}"],
         ))
         answer.evidence.append(Evidence(
@@ -745,10 +2090,11 @@ class ReasoningEngine:
 
         answer.summary = (
             f"Changing {record.get('symbol', seed)} ({record.get('path', '?')}) reaches "
-            f"{len(dependents)} code node(s) across {len(modules)} module(s) "
+            f"{qty(len(dependents), 'code node')} across {qty(len(modules), 'module')} "
             f"({', '.join(modules)}). Downstream QA: {len(impacted_pbis)} stories, "
-            f"{len(impacted_tests)} tests, {len(impacted_pw)} automation assets, "
-            f"{len(related_defects)} prior defect(s) on this component."
+            f"{qty(len(impacted_tests), 'test')}, "
+            f"{qty(len(impacted_pw), 'automation asset')}, and "
+            f"{qty(len(related_defects), 'prior defect')} on this component."
         )
         answer.facts = {"seed": seed, "modules": modules, "code_nodes": sorted(dependents),
                         "pbis": impacted_pbis, "test_cases": impacted_tests,
@@ -777,7 +2123,7 @@ class ReasoningEngine:
             answer.entities.append(self.entity_of(asset["id"]))
             if missing:
                 answer.evidence.append(Evidence(
-                    claim=f"{asset['id']} drives {len(missing)} selector(s) no page declares: "
+                    claim=f"{asset['id']} drives {qty(len(missing), 'selector')} no page declares: "
                           f"{', '.join(missing)}",
                     via=[f"{asset['id']}.surface.selectors vs code_nodes[page].summary"],
                     flags=["broken-selector"],
@@ -790,7 +2136,8 @@ class ReasoningEngine:
                 ))
 
         answer.summary = (
-            f"{len(suspect)} of {len(assets)} automation asset(s) look unhealthy: they either "
+            f"{len(suspect)} of {qty(len(assets), 'automation asset')} "
+            f"{verb(len(suspect), 'looks', 'look')} unhealthy: they either "
             f"drive a selector no page declares, or record problems. Note the `health` field is "
             f"NOT trusted here -- it is inferred from the surface and the problems list."
         )
@@ -831,9 +2178,10 @@ class ReasoningEngine:
             answer.entities.append(self.entity_of(test_id))
 
         answer.summary = (
-            f"{len(stale_tests)} test(s) still assert the previous wording of an acceptance "
+            f"{qty(len(stale_tests), 'test')} still "
+            f"{verb(len(stale_tests), 'asserts', 'assert')} the previous wording of an acceptance "
             f"criterion that changed in a later release. Separately, {len(stale_edges)} "
-            f"relationship edge(s) carry status=stale."
+            f"relationship {verb(len(stale_edges), 'edge carries', 'edges carry')} status=stale."
         )
         answer.facts = {"stale_tests": [t for t, _p in stale_tests],
                         "stale_edge_count": len(stale_edges),
@@ -872,7 +2220,8 @@ class ReasoningEngine:
                        if target in d["pbi_relationship"] + d["test_case_relationship"]
                        + d["automation_relationship"]]
             answer.entities = [self.entity_of(d["id"]) for d in related]
-            answer.summary = f"{len(related)} defect(s) reference {target}."
+            answer.summary = (f"{qty(len(related), 'defect')} "
+                              f"{verb(len(related), 'references', 'reference')} {target}.")
             answer.facts = {"defects": [d["id"] for d in related]}
             return answer
 
@@ -902,9 +2251,9 @@ class ReasoningEngine:
             if found:
                 answer.sourceRefs.append(SourceRef(path=path, symbol=None,
                                                    lines=found["lines"], snippet=found["snippet"]))
-            answer.summary = (f"{path} exports {len(info['exports'])} symbol(s) "
+            answer.summary = (f"{path} exports {qty(len(info['exports']), 'symbol')} "
                               f"({', '.join(info['exports'][:8])}) and imports from "
-                              f"{len(info['imports'])} module(s). {info['loc']} lines.")
+                              f"{qty(len(info['imports']), 'module')}. {info['loc']} lines.")
             answer.facts = info
             return answer
 
@@ -934,7 +2283,7 @@ class ReasoningEngine:
         answer.summary = (
             f"{record['symbol']} is a {record['type']} in module {record['module']}, at {path} "
             f"({info.get('loc', '?')} lines). {record.get('summary', '')}"
-            + (f" WARNING: {len(drift)} declared export(s) not found in the file." if drift else "")
+            + (f" WARNING: {qty(len(drift), 'declared export')} not found in the file." if drift else "")
         )
         answer.facts = {"path": path, "graph_exports": sorted(graph_exports),
                         "file_exports": sorted(real_exports), "drift": drift,
@@ -966,14 +2315,14 @@ class ReasoningEngine:
                     via=[f"workflows[{wf_id}].steps[].automation"], flags=["no-automation"]))
             else:
                 answer.evidence.append(Evidence(
-                    claim=f"step {step['pbi']} covered by {len(step['test_cases'])} test(s), "
-                          f"{len(step['automation'])} automation asset(s)",
+                    claim=f"step {step['pbi']} covered by {qty(len(step['test_cases']), 'test')}, "
+                          f"{qty(len(step['automation']), 'automation asset')}",
                     via=[f"workflows[{wf_id}].steps[]"]))
 
         answer.summary = (
-            f"{wf_id} ({wf.get('title', '')}) spans {len(wf.get('modules', []))} module(s) and "
-            f"{len(wf.get('steps', []))} step(s). "
-            + (f"Weakest: {len(weak)} step(s) with no automation ({', '.join(weak)})."
+            f"{wf_id} ({wf.get('title', '')}) spans {qty(len(wf.get('modules', [])), 'module')} and "
+            f"{qty(len(wf.get('steps', [])), 'step')}. "
+            + (f"Weakest: {qty(len(weak), 'step')} with no automation ({', '.join(weak)})."
                if weak else "Every step has automation.")
         )
         answer.facts = {"workflow": wf_id, "steps": len(wf.get("steps", [])), "unautomated": weak}
@@ -1053,11 +2402,26 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/health":
             data = self.engine.data
+            llm = self.engine.llm
             self._json({
                 "status": "ok",
                 "service": "meridian-reasoning",
                 "narrator": type(self.engine.narrator).__name__,
                 "ground_truth_read": False,
+                "primitives": sorted(PRIMITIVES),
+                "skills": skills.catalogue(),
+                "domains": skills.DOMAINS,
+                "plan_mode": self.engine.planner.mode,
+                "llm": {
+                    "enabled": bool(llm and llm.enabled),
+                    "model": llm.model if llm else None,
+                    "url": llm.url if llm else None,
+                    "reachable": bool(llm and llm.enabled and llm.reachable()),
+                    "breaker_open": bool(llm and llm.breaker_open),
+                    "calls": llm.calls if llm else 0,
+                    "draft_model": self.engine.draft_llm.model if self.engine.draft_llm else None,
+                    "last_error": llm.last_error if llm else None,
+                },
                 "counts": {
                     "edges": len(data.edges), "pbis": len(data.pbis),
                     "test_cases": len(data.test_cases), "defects": len(data.defects),
@@ -1103,8 +2467,23 @@ def main() -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8077)
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--narrator", default="template", choices=["template"],
-                        help="narration layer; 'ollama' can be added later behind the same interface")
+    parser.add_argument("--narrator", default="auto", choices=["auto", "template", "ollama"],
+                        help="auto = ollama when reachable, template otherwise")
+    parser.add_argument("--no-llm", action="store_true",
+                        help="pure deterministic mode: keyword routing + templated prose")
+    parser.add_argument("--llm-model", default=OLLAMA_MODEL,
+                        help="planning + narration model; a 3B is enough, it is classification")
+    parser.add_argument("--draft-model", default=os.environ.get("OLLAMA_DRAFT_MODEL", ""),
+                        help="larger model used ONLY for drafting prose behind the human review "
+                             "gate (e.g. qwen2.5:7b). Empty = deterministic skeletons only.")
+    parser.add_argument("--llm-url", default=OLLAMA_URL)
+    parser.add_argument("--provider", default="auto", choices=["auto", "claude", "ollama"],
+                        help="auto = Claude when its credentials resolve, else ollama")
+    parser.add_argument("--claude-model", default=CLAUDE_MODEL,
+                        help="narration model when --provider selects claude")
+    parser.add_argument("--plan-mode", default="llm", choices=["llm", "keyword"],
+                        help="llm = the model plans every question (default); keyword = skip "
+                             "the planning call and route on keywords, roughly halving latency")
     args = parser.parse_args()
 
     print("[reasoning] indexing /data ...", file=sys.stderr)
@@ -1122,7 +2501,49 @@ def main() -> int:
         print(f"[reasoning] unresolved: {', '.join(missing[:6])}"
               + (" ..." if len(missing) > 6 else ""), file=sys.stderr)
 
-    Handler.engine = ReasoningEngine(data, source, TemplateNarrator())
+    use_llm = not args.no_llm and os.environ.get("USE_LLM", "1") not in ("0", "false", "no")
+
+    # Provider selection. `auto` prefers Claude when its credentials resolve and
+    # falls back to the local seam, so a machine with no ANTHROPIC_API_KEY keeps
+    # working exactly as before rather than failing to start.
+    llm: Any = None
+    narrator: Narrator = TemplateNarrator()
+    if not use_llm:
+        llm = OllamaClient(url=args.llm_url, model=args.llm_model, enabled=False)
+        print("[reasoning] LLM disabled: keyword routing + templated prose", file=sys.stderr)
+    else:
+        provider, up = args.provider, False
+        if provider in ("auto", "claude"):
+            candidate = ClaudeClient(model=args.claude_model)
+            up = candidate.reachable()
+            print(f"[reasoning] claude model={args.claude_model}: "
+                  f"{'reachable' if up else 'unavailable -- ' + str(candidate.last_error)}",
+                  file=sys.stderr)
+            if up or provider == "claude":
+                llm, provider = candidate, "claude"
+        if llm is None:
+            llm = OllamaClient(url=args.llm_url, model=args.llm_model, enabled=True)
+            up = llm.reachable()
+            provider = "ollama"
+            print(f"[reasoning] ollama {args.llm_url} model={args.llm_model}: "
+                  f"{'reachable' if up else 'UNREACHABLE -- falling back to templates'}",
+                  file=sys.stderr)
+
+        # One narrator serves both providers: it depends on generate(), not on who
+        # implements it, and the fabrication guard is identical either way.
+        if args.narrator != "template" and (up or args.narrator == "ollama"):
+            narrator = OllamaNarrator(llm, TemplateNarrator())
+        if not up:
+            print(f"[reasoning] no reachable {provider} -- deterministic answers, "
+                  f"templated prose. Set ANTHROPIC_API_KEY or start ollama, then restart.",
+                  file=sys.stderr)
+
+    draft = None
+    if args.draft_model:
+        draft = OllamaClient(url=args.llm_url, model=args.draft_model, enabled=use_llm)
+        print(f"[reasoning] drafting model: {args.draft_model} (review-gated)", file=sys.stderr)
+    Handler.engine = ReasoningEngine(data, source, narrator, llm=llm,
+                                     plan_mode=args.plan_mode, draft_llm=draft)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"[reasoning] listening on http://{args.host}:{args.port}  "
           f"(ground truth NOT loaded)", file=sys.stderr)
