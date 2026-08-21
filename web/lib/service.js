@@ -30,12 +30,27 @@ export async function probe(){
 /** Poll every 15s so the pill self-heals when the service starts or stops. */
 export function watch(interval = 15000){ probe(); return setInterval(probe, interval); }
 
-export async function ask(question){
+/* Which answering mode /ask uses. Persisted so a demo does not silently revert
+   to the other one on a page change -- the two answer the same question very
+   differently and finding out mid-sentence is the wrong time. */
+const MODE_KEY = 'qcf.mode';
+export function mode(){ return localStorage.getItem(MODE_KEY) || 'graph'; }
+export function setMode(next){ localStorage.setItem(MODE_KEY, next); }
+export function directAvailable(){ return !!state.health?.direct_mode?.available; }
+
+export async function ask(question, opts = {}){
+  const chosen = opts.mode || mode();
   const r = await fetch(`${SVC}/ask`, {
     method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ question }),
+    // brief keeps the report inside its token budget: the full contract wants
+    // more than 6k output tokens and comes back truncated mid-sentence.
+    body: JSON.stringify({ question, mode: chosen, brief: true }),
   });
-  if (!r.ok) throw new Error(`ask failed: ${r.status}`);
+  if (!r.ok){
+    let detail = '';
+    try { detail = (await r.json()).error || ''; } catch { /* body not json */ }
+    throw new Error(detail || `ask failed: ${r.status}`);
+  }
   return r.json();
 }
 

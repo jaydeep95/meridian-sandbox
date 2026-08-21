@@ -130,4 +130,37 @@ class DirectAnswerer:
                       ("input_tokens", "output_tokens", "cache_read", "cache_write")},
             "elapsed_s": round(time.time() - started, 1),
             "estate_digest": self.map.digest,
+            # --- keys the existing chat UI already reads -------------------
+            # Direct mode returns a different object from Answer.to_dict(), and
+            # the console reads answer_prose / summary / plan / basis. Emitting
+            # those here means the chat renders a direct answer with no UI change
+            # at all, which is the difference between testing this today and
+            # testing it after a frontend edit.
+            "answer_prose": report,
+            "summary": _headline(report, checked),
+            "plan": {"primitive": primitive, "source": "direct"},
+            "entities": [{"id": i, "kind": node_kind(i),
+                          "title": self.engine.data.title(i)} for i in ids],
+            "basis": "confirmed" if checked["ok"] and citations else "inferred",
+            "confidence": ("high" if checked["ok"] and citations
+                           else "medium" if checked["rate"] and checked["rate"] >= 0.8
+                           else "low"),
+            "narration_source": "model",
+            "narration_rejected": not checked["ok"],
         }
+
+
+def _headline(report: str, checked: dict) -> str:
+    """One line for the chat bubble, with the verification result attached.
+
+    The console shows `summary` above the prose. Putting the citation score there
+    means a reader sees how much of the answer was checkable without opening
+    anything -- which is the whole argument for direct mode being trustworthy,
+    and it should not be buried in a payload nobody reads.
+    """
+    first = next((line.strip() for line in report.splitlines()
+                  if line.strip() and len(line.strip()) > 30), report[:160].strip())
+    if not checked["cited"]:
+        return f"{first[:220]}  [no relationships cited]"
+    return (f"{first[:220]}  [{checked['verified']}/{checked['cited']} "
+            f"cited relationships verified against the graph]")

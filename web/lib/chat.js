@@ -77,7 +77,8 @@ export function mountChat(options = {}){
   panel = document.createElement('div');
   panel.className = 'chat-panel'; panel.id = 'chat-panel';
   panel.innerHTML = `
-    <div class="chat-head"><span>Ask QCF</span><span class="tag">deterministic</span>
+    <div class="chat-head"><span>Ask QCF</span>
+      <span class="tag" id="chat-mode" title="graph: traverses to a deterministic finding. direct: reads the whole estate and verifies its citations.">deterministic</span>
       <button class="x" id="chat-x">×</button></div>
     <div class="chat-body" id="chat-body"></div>
     <div class="chat-chips" id="chat-chips"></div>
@@ -96,6 +97,36 @@ export function mountChat(options = {}){
     const text = input.value.trim(); input.value = '';
     if (text) ask(text);
   };
+
+  // MODE TOGGLE. Clicking the tag swaps how the next question is answered, and
+  // the choice persists -- a demo that silently reverted between questions would
+  // be worse than having no toggle at all. Direct mode is offered only when the
+  // service reports a reachable Claude client, because it cannot work without one.
+  const modeTag = document.getElementById('chat-mode');
+  const paintMode = () => {
+    const direct = service.mode() === 'direct';
+    const ready = service.directAvailable();
+    modeTag.textContent = direct ? 'whole estate' : 'deterministic';
+    modeTag.style.cursor = ready ? 'pointer' : 'default';
+    modeTag.style.opacity = ready ? '1' : '0.55';
+    modeTag.title = !ready
+      ? 'direct mode needs a reachable Claude client — serving graph mode'
+      : direct
+        ? 'Direct: reads the whole estate and verifies every relationship it cites. '
+          + 'Slower. Click for graph mode.'
+        : 'Graph: traverses to a deterministic finding, then rewords it. '
+          + 'Fast. Click to read the whole estate instead.';
+  };
+  modeTag.onclick = () => {
+    if (!service.directAvailable()) return;
+    service.setMode(service.mode() === 'direct' ? 'graph' : 'direct');
+    paintMode();
+    msg('bot', `Answering mode: <b>${service.mode() === 'direct'
+      ? 'direct — the whole estate, with citations checked'
+      : 'graph — a deterministic traversal'}</b>.`);
+  };
+  paintMode();
+  service.onStatus(paintMode);   // repaint when /health arrives or the service drops
 
   const chips = document.getElementById('chat-chips');
   for (const s of SUGGESTIONS){
@@ -163,14 +194,22 @@ async function ask(text){
     offerChip();
     return;
   }
-  const pending = msg('bot', '<span style="color:var(--text-500)">asking the reasoning service…</span>');
+  // Direct mode reads the whole estate and takes tens of seconds; graph mode is
+  // a traversal and is quick. Saying which is running, and that it is slow,
+  // is the difference between waiting and assuming it has hung.
+  const chosen = service.mode();
+  const pending = msg('bot', chosen === 'direct'
+    ? '<span style="color:var(--text-500)">reading the whole estate — this takes '
+      + '30–60s…</span>'
+    : '<span style="color:var(--text-500)">asking the reasoning service…</span>');
   try {
     const res = await service.ask(text);
     pending.remove();
     renderAnswer(res);
-  } catch {
+  } catch (err) {
     pending.remove();
-    msg('bot', '<span style="color:var(--red)">The reasoning service did not answer.</span>');
+    msg('bot', '<span style="color:var(--red)">The reasoning service did not answer.</span>'
+      + (err?.message ? `<div class="planline warn">${esc(err.message)}</div>` : ''));
   }
   offerChip();
 }
@@ -192,7 +231,24 @@ function renderAnswer(res){
       + (plan.then ? ` → filter ${esc(Object.entries(plan.then.params || {}).map(([k, v]) => `${k}=${v}`).join(' '))}` : '')
       + ` · ${via}</div>`;
   }
-  if (res.narration_rejected)
+  // DIRECT MODE: the citation check is the reason to believe the answer, so it
+  // belongs on screen and not in a payload nobody opens. A rejected citation is
+  // shown rather than hidden -- there is no deterministic answer to fall back to
+  // here, and a report with two claims flagged is more useful than no report.
+  const v = res.verification;
+  if (v){
+    const cls = v.cited === 0 ? 'warn' : v.ok ? '' : 'warn';
+    html += `<div class="planline ${cls}">`
+      + (v.cited === 0
+          ? 'no relationships cited — nothing to verify'
+          : `${v.verified}/${v.cited} cited relationships verified against the graph`)
+      + (v.truncated ? ' · answer hit its length limit' : '') + '</div>';
+    for (const rej of (v.rejected || []).slice(0, 4))
+      html += `<div class="planline warn">unverified: ${esc(rej.edge)} — ${esc(rej.reason)}</div>`;
+    for (const problem of (v.arithmetic || []))
+      html += `<div class="planline warn">${esc(problem)}</div>`;
+  }
+  if (res.narration_rejected && !v)
     html += '<div class="planline warn">narration failed verification — showing the deterministic answer</div>';
   if (res.answer_prose && res.summary && res.answer_prose !== res.summary)
     html += `<div class="planline">source of truth: ${esc(res.summary)}</div>`;

@@ -42,6 +42,7 @@ from urllib.request import Request, urlopen
 
 import coverage_model
 import direct_map
+import direct_mode
 import reasoning_skills as skills
 import skill_docs
 
@@ -1134,7 +1135,7 @@ REPORT:"""
     # thinking and produced no text; the same question finished in 2,820 with a
     # 16,000 ceiling. 2,000 was a budget for the answer alone -- the wrong model
     # of what the number means.
-    SKILL_TOKENS = int(os.environ.get("QCF_SKILL_TOKENS", "16000"))
+    SKILL_TOKENS = int(os.environ.get("QCF_SKILL_TOKENS", "6000"))
     PLAIN_TOKENS = 90
 
     def __init__(self, llm: Any, fallback: "TemplateNarrator",
@@ -2996,6 +2997,8 @@ class ReasoningEngine:
 
 
 class Handler(BaseHTTPRequestHandler):
+    direct = None            # DirectAnswerer, when a Claude client is reachable
+    default_mode = "graph"   # --default-mode flips this for a demo
     engine: ReasoningEngine = None  # type: ignore[assignment]
 
     def _cors(self) -> None:
@@ -3036,6 +3039,14 @@ class Handler(BaseHTTPRequestHandler):
                 # are loaded and which sections each answer is shaped by, rather
                 # than a skill name with nothing behind it.
                 "skill_documents": skill_docs.catalogue(self.engine.skill_views),
+                "direct_mode": ({"available": True,
+                                 "default": self.default_mode == "direct",
+                                 "estate_digest": self.direct.map.digest,
+                                 "estate": self.direct.map.stats["chars"],
+                                 "portfolio": self.direct.map.payload["portfolio"]["counts"]}
+                                if self.direct else
+                                {"available": False,
+                                 "reason": "no reachable Claude client"}),
                 "plan_mode": self.engine.planner.mode,
                 "llm": {
                     "enabled": bool(llm and llm.enabled),
@@ -3081,6 +3092,24 @@ class Handler(BaseHTTPRequestHandler):
         if not question:
             self._json({"error": "missing 'question'"}, 400)
             return
+
+        # Two modes, one endpoint. Graph mode traverses to a deterministic
+        # finding and lets the model reword it; direct mode hands the model the
+        # whole estate and verifies the relationships it asserts. Keeping them on
+        # one endpoint makes "does this work on our repository" a one-word switch
+        # rather than an argument.
+        mode = (payload.get("mode") or self.default_mode).lower()
+        if mode == "direct":
+            if self.direct is None:
+                self._json({"error": "direct mode unavailable: no reachable Claude client",
+                            "mode": "direct"}, 503)
+                return
+            self._json(self.direct.ask(
+                question,
+                brief=bool(payload.get("brief", True)),
+                effort=payload.get("effort"),
+                max_tokens=int(payload.get("max_tokens") or direct_mode.MAX_TOKENS)))
+            return
         self._json(self.engine.ask(question).to_dict())
 
     def log_message(self, fmt: str, *args: Any) -> None:
@@ -3106,6 +3135,10 @@ def main() -> int:
                         help="auto = Claude when its credentials resolve, else ollama")
     parser.add_argument("--claude-model", default=CLAUDE_MODEL,
                         help="narration model when --provider selects claude")
+    parser.add_argument("--default-mode", default="graph", choices=["graph", "direct"],
+                        help="which mode /ask uses when the request does not say. "
+                             "direct answers from the whole estate and verifies its "
+                             "citations; graph traverses to a deterministic finding.")
     parser.add_argument("--plan-mode", default="llm", choices=["llm", "keyword"],
                         help="llm = the model plans every question (default); keyword = skip "
                              "the planning call and route on keywords, roughly halving latency")
@@ -3169,6 +3202,24 @@ def main() -> int:
         print(f"[reasoning] drafting model: {args.draft_model} (review-gated)", file=sys.stderr)
     Handler.engine = ReasoningEngine(data, source, narrator, llm=llm,
                                      plan_mode=args.plan_mode, draft_llm=draft)
+    Handler.default_mode = args.default_mode
+
+    # Direct mode needs a reachable Claude client -- the local seam cannot hold a
+    # 120k estate at demo speed. Building the map costs ~half a second and is done
+    # once, so the only reason to skip it is that there is no client to use it.
+    if isinstance(llm, ClaudeClient) and llm.enabled and use_llm:
+        try:
+            Handler.direct = direct_mode.DirectAnswerer(Handler.engine, llm)
+            stats = Handler.direct.map.stats
+            print(f"[reasoning] direct mode ready: estate {stats['chars']:,} chars, "
+                  f"digest {stats['digest']}, default mode {args.default_mode}",
+                  file=sys.stderr)
+        except Exception as exc:                       # never block graph mode
+            print(f"[reasoning] direct mode unavailable: {type(exc).__name__}: {exc}",
+                  file=sys.stderr)
+    elif args.default_mode == "direct":
+        print("[reasoning] --default-mode direct requested but no Claude client is "
+              "reachable; serving graph mode", file=sys.stderr)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"[reasoning] listening on http://{args.host}:{args.port}  "
           f"(ground truth NOT loaded)", file=sys.stderr)
