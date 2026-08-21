@@ -762,6 +762,51 @@ class ClaudeClient:
             return False
         return True
 
+    def complete(self, system: list[dict], user: str, *, max_tokens: int = 8000,
+                 effort: str = "high", timeout: float | None = None) -> dict | None:
+        """L5 -- a call with a cached system prefix. Returns text AND usage.
+
+        Separate from generate() because direct mode needs two things it does not
+        provide: a system block carrying its own `cache_control`, and the usage
+        figures back. Without `cache_read_input_tokens` a silently voided cache
+        is invisible -- the answers stay correct and the bill goes up tenfold,
+        which is not a failure any test would catch.
+        """
+        if not self.enabled or self.breaker_open or self._client is None:
+            return None
+        try:
+            message = self._client.messages.create(
+                model=self.model, max_tokens=max_tokens,
+                output_config={"effort": effort},
+                system=system,
+                messages=[{"role": "user", "content": user}],
+                timeout=timeout or max(self.timeout, 30.0 + max_tokens * 0.05),
+            )
+            self.failures = 0
+            self.last_error = None
+            self.calls += 1
+            if getattr(message, "stop_reason", None) == "refusal":
+                detail = getattr(message, "stop_details", None)
+                self.last_error = f"refusal: {getattr(detail, 'category', None)}"
+                return None
+            text = "".join(b.text for b in message.content
+                           if getattr(b, "type", None) == "text").strip()
+            usage = message.usage
+            return {
+                "text": text,
+                "stop_reason": message.stop_reason,
+                "input_tokens": usage.input_tokens,
+                "output_tokens": usage.output_tokens,
+                "cache_read": getattr(usage, "cache_read_input_tokens", 0) or 0,
+                "cache_write": getattr(usage, "cache_creation_input_tokens", 0) or 0,
+            }
+        except Exception as exc:
+            self.failures += 1
+            self.last_error = f"{type(exc).__name__}: {exc}"
+            if self.failures >= self.BREAKER_TRIP:
+                self.opened_at = time.time()
+            return None
+
     def reachable(self) -> bool:
         """Metadata call, not a generation -- verifies credentials resolve."""
         if not self.enabled or self._client is None:

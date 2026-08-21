@@ -1,0 +1,107 @@
+"""Direct mode -- answer from the whole estate, then check what was claimed.
+
+    engine  = ReasoningEngine(...)          # graph mode, unchanged
+    direct  = DirectAnswerer(engine, claude)
+    result  = direct.ask("what breaks if I refactor waiveBreach?")
+
+Graph mode traverses to a small answer and narrates it. Direct mode hands the
+model the whole estate and verifies the relationships it asserts. Both stay:
+graph mode is the answer to "does this work on our repository", direct mode is
+the answer to "can it answer this question", and they run off the same resolve,
+the same documents and the same data.
+
+WHERE THE TRUST COMES FROM, since it is not the same place as in graph mode:
+
+    graph    the FINDING is deterministic; the model only rewords it, and a
+             rejected rewording falls back to the deterministic sentence
+    direct   the finding is the model's; what is deterministic is the ESTATE it
+             reasoned over, the precomputed coverage verdicts it was told not to
+             recompute, and the check that every relationship it asserted exists
+
+Neither is "the model is trustworthy". One constrains what may be said, the
+other constrains what may be claimed.
+"""
+
+from __future__ import annotations
+
+import time
+
+import direct_context
+import direct_map
+import direct_verify
+import skill_docs
+
+# Effort per skill. Impact and authoring are reasoning; a coverage rollup is
+# mostly lookup over precomputed verdicts and does not need the same depth.
+# Effort is not free -- thinking tokens are output tokens, and output is what
+# costs latency.
+EFFORT = {"impact_analysis": "high", "test_automation": "high", "coverage": "medium"}
+
+# Measured: generation runs at 55-86 tok/s and IS the latency. An earlier run
+# wrote 16,000 tokens in 197 s because the ceiling allowed it. Nobody wants a
+# 12,000-word answer, so the ceiling is the demo's main speed control.
+MAX_TOKENS = 4000
+
+
+class DirectAnswerer:
+    """L1-L7. Owns the map; everything else it borrows from the engine."""
+
+    def __init__(self, engine, llm, views: dict | None = None) -> None:
+        self.engine = engine
+        self.llm = llm
+        self.views = views if views is not None else skill_docs.load()
+        self.map = direct_map.DirectMap(engine.data)
+        self.system = direct_context.system_blocks(self.map.text)
+        # Built once: the citation check is a set membership test, so the set is
+        # worth keeping rather than rebuilding per question.
+        self.edges = direct_verify.edge_set(engine.data)
+
+    def ask(self, question: str, *, effort: str | None = None,
+            max_tokens: int = MAX_TOKENS) -> dict:
+        from reasoning_server import node_kind
+
+        started = time.time()
+
+        ids = self.engine.resolve(question)                                   # L1
+        primitive = self.engine.classify(question, ids)
+        kinds = {node_kind(i) for i in ids}
+        view = skill_docs.select(self.views, primitive, kinds, question)      # L2
+        if view is None:
+            return {"mode": "direct", "question": question, "error": "no skill documents loaded"}
+
+        detail = direct_context.expand(self.engine, ids, view.name)           # L3
+        prompt = direct_context.build_prompt(view, detail, question)          # L4
+
+        call = self.llm.complete(self.system, prompt,                         # L5
+                                 max_tokens=max_tokens,
+                                 effort=effort or EFFORT.get(view.name, "high"))
+        if call is None:
+            return {"mode": "direct", "question": question,
+                    "error": getattr(self.llm, "last_error", "no completion"),
+                    "skill": view.name, "resolved": ids,
+                    "elapsed_s": round(time.time() - started, 1)}
+
+        citations, report = direct_verify.split(call["text"])                 # L6
+        checked = direct_verify.verify(citations, self.engine.data, self.edges)
+        arithmetic = direct_verify.check_portfolio(report, self.map.payload["portfolio"])
+
+        return {                                                              # L7
+            "mode": "direct",
+            "question": question,
+            "resolved": ids,
+            "primitive": primitive,
+            "skill": view.name,
+            "skill_doc": view.doc.path,
+            "output_sections": list(view.output_sections),
+            "report": report,
+            "citations": citations,
+            "verification": {**checked, "arithmetic": arithmetic,
+                             # A truncated report is a real finding: it means the
+                             # ceiling cut the answer off, not that the answer
+                             # ended.
+                             "truncated": call["stop_reason"] == "max_tokens"},
+            "usage": {k: call[k] for k in
+                      ("input_tokens", "output_tokens", "cache_read", "cache_write")},
+            "elapsed_s": round(time.time() - started, 1),
+            "estate_digest": self.map.digest,
+        }
