@@ -410,7 +410,7 @@ def prompt_prefix() -> str:
     """The constant head of the planner prompt, assembled from the registry.
 
     ORDERING IS LOad-BEARING: everything returned here is byte-identical on every
-    call, so Ollama reuses its KV cache for it and evaluates only the variable
+    call, so the provider can cache that prefix and evaluate only the variable
     tail (entities + question) that the caller appends. Prompt evaluation, not
     generation, dominates on CPU. Never append anything variable in here.
     """

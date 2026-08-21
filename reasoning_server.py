@@ -30,6 +30,7 @@ import argparse
 import json
 import os
 import re
+import socket
 import sys
 import time
 from dataclasses import dataclass, field, asdict
@@ -587,7 +588,7 @@ class TemplateNarrator:
 
 
 # ===========================================================================
-# LLM seam -- Ollama. TRANSLATION ONLY.
+# LLM seam -- Claude. TRANSLATION ONLY.
 #
 # The model does exactly two jobs, and neither of them is thinking:
 #   FRONT DOOR  free-form question  -> a structured plan (which primitive, what params)
@@ -597,8 +598,6 @@ class TemplateNarrator:
 # QueryPlanner.validate and SkillNarrator.narrate.
 # ===========================================================================
 
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5-coder:3b")
 
 # How much evidence the narrator may see. The old value was 900 CHARACTERS, which
 # is why answers were thin: the model was shown ids and asked about content.
@@ -610,85 +609,6 @@ CONTEXT_BUDGET = int(os.environ.get("QCF_CONTEXT_BUDGET", "12000"))
 CONTEXT_MAX_ENTITIES = 14
 CONTEXT_MAX_EVIDENCE = 12
 CONTEXT_MAX_CODE = 2
-
-
-class OllamaClient:
-    """Thin generate() client with a circuit breaker.
-
-    A dead Ollama must cost one timeout, not one per question -- three consecutive
-    failures open the breaker, and it half-opens after BREAKER_COOLDOWN so the
-    service heals on its own when Ollama comes back.
-    """
-
-    BREAKER_TRIP = 3
-    BREAKER_COOLDOWN = 60.0
-
-    def __init__(self, url: str = OLLAMA_URL, model: str = OLLAMA_MODEL,
-                 enabled: bool = True, timeout: float = 25.0) -> None:
-        self.url = url.rstrip("/")
-        self.model = model
-        self.enabled = enabled
-        self.timeout = timeout
-        self.failures = 0
-        self.opened_at = 0.0
-        self.last_error: str | None = None
-        self.calls = 0
-
-    @property
-    def breaker_open(self) -> bool:
-        if self.failures < self.BREAKER_TRIP:
-            return False
-        if time.time() - self.opened_at > self.BREAKER_COOLDOWN:
-            self.failures = 0          # half-open: let the next call probe
-            return False
-        return True
-
-    def reachable(self) -> bool:
-        try:
-            with urlopen(f"{self.url}/api/tags", timeout=3) as response:
-                return response.status == 200
-        except Exception:
-            return False
-
-    def generate(self, prompt: str, *, fmt: Any = None, num_predict: int = 256,
-                 temperature: float = 0.0, timeout: float | None = None) -> str | None:
-        """Return the completion, or None for any failure at all. Never raises.
-
-        `timeout` scales with the requested output because generation is the slow
-        part on CPU: a 900-token sectioned report needs minutes where a 90-token
-        sentence needs seconds. Leaving it fixed made every long answer time out
-        and fall back SILENTLY to the deterministic summary, which reads exactly
-        like a model that echoed its input -- a failure mode that cost real time
-        to diagnose.
-        """
-        if not self.enabled or self.breaker_open:
-            return None
-        timeout = timeout or max(self.timeout, 8.0 + num_predict * 0.18)
-        body: dict[str, Any] = {
-            "model": self.model, "prompt": prompt, "stream": False,
-            # keep_alive keeps the weights resident: without it every question pays
-            # the model load again, which dominates the round trip on CPU
-            "keep_alive": "30m",
-            "options": {"temperature": temperature, "num_predict": num_predict, "top_p": 0.9},
-        }
-        if fmt is not None:
-            body["format"] = fmt
-        request = Request(f"{self.url}/api/generate",
-                          data=json.dumps(body).encode("utf-8"),
-                          headers={"Content-Type": "application/json"})
-        try:
-            with urlopen(request, timeout=timeout) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            self.failures = 0
-            self.last_error = None
-            self.calls += 1
-            return (payload.get("response") or "").strip()
-        except Exception as exc:
-            self.failures += 1
-            self.last_error = f"{type(exc).__name__}: {exc}"
-            if self.failures >= self.BREAKER_TRIP:
-                self.opened_at = time.time()
-            return None
 
 
 # ===========================================================================
@@ -711,7 +631,7 @@ CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-opus-5")
 
 
 class ClaudeClient:
-    """Anthropic-backed generator, duck-typed to OllamaClient.
+    """Anthropic-backed generator. The only LLM provider in this service.
 
     It exposes exactly the surface the rest of the service already consumes --
     `enabled`, `breaker_open`, `reachable()`, `generate()` -- so the planner, the
@@ -887,7 +807,7 @@ class ClaudeClient:
 class QueryPlanner:
     """Front door. Question -> validated plan. Falls back to keyword routing."""
 
-    def __init__(self, llm: OllamaClient | None, keyword_router, mode: str = "llm") -> None:
+    def __init__(self, llm: ClaudeClient | None, keyword_router, mode: str = "llm") -> None:
         self.llm = llm
         self.keyword_router = keyword_router
         self.mode = mode          # "llm" = model plans; "keyword" = skip the model
@@ -904,7 +824,7 @@ class QueryPlanner:
         if self.mode == "llm" and self.llm is not None and self.llm.enabled:
             raw = self.llm.generate(self._prompt(question, entities),
                                     fmt=PLAN_SCHEMA, num_predict=220)
-            if raw is None:                       # schema rejected by older Ollama?
+            if raw is None:                       # model declined the schema
                 raw = self.llm.generate(self._prompt(question, entities),
                                         fmt="json", num_predict=220)
             if raw:
@@ -926,7 +846,7 @@ class QueryPlanner:
                 for i, (eid, kind, title) in enumerate(entities))
         else:
             listing = "  (none -- the question names no artifact; omit entity_ref)"
-        # PROMPT_PREFIX is byte-identical every call, so Ollama caches its KV; only
+        # PROMPT_PREFIX is byte-identical every call, so the provider can cache it; only
         # this variable tail is evaluated. Never move anything variable above it.
         return (PROMPT_PREFIX
                 + "ENTITIES FOUND IN THE QUESTION (choose entity_ref by INDEX, or omit it):\n"
@@ -1064,8 +984,8 @@ class SkillNarrator:
     """Back door. Deterministic result -> prose, with a hard fabrication check.
 
     Provider-agnostic: it depends on generate(), not on who implements it, so the
-    same narrator serves Claude and the local seam. (It was OllamaNarrator when
-    Ollama was the only provider.)
+    narrator is provider-agnostic: it depends on generate(), not on who
+    implements it. Claude is now the only implementation.
 
     Instructions alone do not make a model honest, so the prose is verified before
     it is allowed out: every identifier and every number it contains must already
@@ -1126,7 +1046,7 @@ REPORT:"""
     # was itself a cause of thin answers -- the model could not have produced the
     # document's sections even when it had the evidence to fill them.
     #
-    # MEASURED on this machine: a CPU-hosted qwen2.5:7b did not finish 900 tokens
+    # MEASURED when a CPU-hosted local model was the provider: 900 tokens did not finish
     # inside 172s, and the 3b did not finish inside 25s. The sectioned report is
     # therefore a hosted-model path in practice; set QCF_SKILL_TOKENS lower (250
     # is comfortable) to get an abbreviated report out of a local CPU model.
@@ -1331,8 +1251,8 @@ INTENT_KEYWORDS = skills.intent_keywords()
 
 class ReasoningEngine:
     def __init__(self, data: DataIndex, source: SourceIndex, narrator: Narrator,
-                 llm: OllamaClient | None = None, plan_mode: str = "llm",
-                 draft_llm: "OllamaClient | None" = None) -> None:
+                 llm: ClaudeClient | None = None, plan_mode: str = "llm",
+                 draft_llm: "ClaudeClient | None" = None) -> None:
         self.data = data
         self.source = source
         self.narrator = narrator
@@ -3116,23 +3036,52 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write(f"[reasoning] {fmt % args}\n")
 
 
+class ExclusiveHTTPServer(ThreadingHTTPServer):
+    """A server that REFUSES to start when the port is already taken.
+
+    THIS COST HOURS. ThreadingHTTPServer inherits allow_reuse_address = 1 from
+    HTTPServer, which means something different on Windows than it does on Unix.
+    On Unix it only permits rebinding a port in TIME_WAIT. On Windows it lets a
+    second socket bind a port another process is actively listening on -- the
+    bind SUCCEEDS, the new server prints a healthy startup banner, and the OLDEST
+    process keeps receiving every connection.
+
+    The visible symptom is a server that ignores your changes: restarts appear to
+    work, /health keeps describing the old build, and the code you are reading
+    has nothing to do with the answers you are getting. A stale process from the
+    previous day served requests through several restarts before anyone thought
+    to look at what was actually bound to the port.
+
+    Failing loudly is strictly better than binding a port we will not be served
+    on. SO_EXCLUSIVEADDRUSE makes the guarantee explicit on Windows.
+    """
+
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):        # Windows only
+            try:
+                self.socket.setsockopt(socket.SOL_SOCKET,
+                                       socket.SO_EXCLUSIVEADDRUSE, 1)
+            except OSError:
+                pass                                       # not fatal; bind still guards
+        super().server_bind()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8077)
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--narrator", default="auto", choices=["auto", "template", "ollama"],
-                        help="auto = ollama when reachable, template otherwise")
+    parser.add_argument("--narrator", default="auto", choices=["auto", "template"],
+                        help="auto = Claude when reachable, template otherwise")
     parser.add_argument("--no-llm", action="store_true",
                         help="pure deterministic mode: keyword routing + templated prose")
-    parser.add_argument("--llm-model", default=OLLAMA_MODEL,
+    parser.add_argument("--llm-model", default=CLAUDE_MODEL,
                         help="planning + narration model; a 3B is enough, it is classification")
-    parser.add_argument("--draft-model", default=os.environ.get("OLLAMA_DRAFT_MODEL", ""),
+    parser.add_argument("--draft-model", default="",
                         help="larger model used ONLY for drafting prose behind the human review "
-                             "gate (e.g. qwen2.5:7b). Empty = deterministic skeletons only.")
-    parser.add_argument("--llm-url", default=OLLAMA_URL)
-    parser.add_argument("--provider", default="auto", choices=["auto", "claude", "ollama"],
-                        help="auto = Claude when its credentials resolve, else ollama")
+                             "gate (a Claude model id). Empty = deterministic skeletons only.")
     parser.add_argument("--claude-model", default=CLAUDE_MODEL,
                         help="narration model when --provider selects claude")
     parser.add_argument("--default-mode", default="graph", choices=["graph", "direct"],
@@ -3161,44 +3110,35 @@ def main() -> int:
 
     use_llm = not args.no_llm and os.environ.get("USE_LLM", "1") not in ("0", "false", "no")
 
-    # Provider selection. `auto` prefers Claude when its credentials resolve and
-    # falls back to the local seam, so a machine with no ANTHROPIC_API_KEY keeps
-    # working exactly as before rather than failing to start.
+    # CLAUDE ONLY. The local Ollama seam has been removed. It used to answer
+    # whenever Claude's credentials failed to resolve, and a graph-mode answer
+    # from a 3B local model is indistinguishable in the UI from the real thing
+    # until you read /health -- which is exactly how a stale Ollama-backed
+    # process served a demo build for a day without anyone noticing.
+    #
+    # There is now one provider. When it is unreachable the service degrades to
+    # DETERMINISTIC answers and templated prose -- never to a different model.
     llm: Any = None
     narrator: Narrator = TemplateNarrator()
     if not use_llm:
-        llm = OllamaClient(url=args.llm_url, model=args.llm_model, enabled=False)
+        llm = ClaudeClient(model=args.claude_model, enabled=False)
         print("[reasoning] LLM disabled: keyword routing + templated prose", file=sys.stderr)
     else:
-        provider, up = args.provider, False
-        if provider in ("auto", "claude"):
-            candidate = ClaudeClient(model=args.claude_model)
-            up = candidate.reachable()
-            print(f"[reasoning] claude model={args.claude_model}: "
-                  f"{'reachable' if up else 'unavailable -- ' + str(candidate.last_error)}",
-                  file=sys.stderr)
-            if up or provider == "claude":
-                llm, provider = candidate, "claude"
-        if llm is None:
-            llm = OllamaClient(url=args.llm_url, model=args.llm_model, enabled=True)
-            up = llm.reachable()
-            provider = "ollama"
-            print(f"[reasoning] ollama {args.llm_url} model={args.llm_model}: "
-                  f"{'reachable' if up else 'UNREACHABLE -- falling back to templates'}",
-                  file=sys.stderr)
-
-        # One narrator serves both providers: it depends on generate(), not on who
-        # implements it, and the fabrication guard is identical either way.
-        if args.narrator != "template" and (up or args.narrator == "ollama"):
+        llm = ClaudeClient(model=args.claude_model)
+        up = llm.reachable()
+        print(f"[reasoning] claude model={args.claude_model}: "
+              f"{'reachable' if up else 'unavailable -- ' + str(llm.last_error)}",
+              file=sys.stderr)
+        if args.narrator != "template" and up:
             narrator = SkillNarrator(llm, TemplateNarrator(), views=skill_docs.load())
         if not up:
-            print(f"[reasoning] no reachable {provider} -- deterministic answers, "
-                  f"templated prose. Set ANTHROPIC_API_KEY or start ollama, then restart.",
+            print("[reasoning] no reachable Claude -- deterministic answers, "
+                  "templated prose. Put ANTHROPIC_API_KEY in .env, then restart.",
                   file=sys.stderr)
 
     draft = None
     if args.draft_model:
-        draft = OllamaClient(url=args.llm_url, model=args.draft_model, enabled=use_llm)
+        draft = ClaudeClient(model=args.draft_model, enabled=use_llm)
         print(f"[reasoning] drafting model: {args.draft_model} (review-gated)", file=sys.stderr)
     Handler.engine = ReasoningEngine(data, source, narrator, llm=llm,
                                      plan_mode=args.plan_mode, draft_llm=draft)
@@ -3220,7 +3160,18 @@ def main() -> int:
     elif args.default_mode == "direct":
         print("[reasoning] --default-mode direct requested but no Claude client is "
               "reachable; serving graph mode", file=sys.stderr)
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    try:
+        server = ExclusiveHTTPServer((args.host, args.port), Handler)
+    except OSError as exc:
+        print(f"[reasoning] cannot bind {args.host}:{args.port} -- {exc}",
+              file=sys.stderr)
+        print("[reasoning] another server already owns that port. Find it with:",
+              file=sys.stderr)
+        print(f"[reasoning]   Get-NetTCPConnection -LocalPort {args.port} -State Listen",
+              file=sys.stderr)
+        print("[reasoning] stop it before starting this one -- do NOT assume a "
+              "restart replaced it.", file=sys.stderr)
+        return 1
     print(f"[reasoning] listening on http://{args.host}:{args.port}  "
           f"(ground truth NOT loaded)", file=sys.stderr)
     try:
