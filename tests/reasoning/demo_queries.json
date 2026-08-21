@@ -1,0 +1,62 @@
+{
+  "_comment": [
+    "The 45 supplied queries, by family. This is the client's own list, which",
+    "makes it worth far more than the set I would have written -- my questions",
+    "flatter my implementation, and a three-question benchmark is how four waves",
+    "of work passed every gate and still failed on the fourth phrasing.",
+    "",
+    "Add anything that surprises anyone. A failing entry is a finding."
+  ],
+  "families": {
+    "coverage": [
+      "What's the current coverage status for PBI-057?",
+      "List all uncovered stories sorted by risk rank.",
+      "Which stories have 'Insufficient' evidence but are marked Covered?",
+      "Show me all PBIs with testable ACs but zero test cases.",
+      "What percentage of Meridian's 98 stories are fully covered vs partial vs uncovered?",
+      "Why is PBI-077 marked Uncovered even though it has 3 ACs?",
+      "List all stories with 'No testable ACs' - why are their ACs not testable?",
+      "Show me the top 10 highest-risk uncovered stories this sprint.",
+      "Which ACs under PBI-007 are contributing to its Uncovered status?",
+      "Compare coverage between this release and the last baseline - what changed?"
+    ],
+    "impact": [
+      "If I change permissionScope in src/util/permissionScope.ts, what breaks?",
+      "What stories are impacted if I modify the assignRole function?",
+      "Show me all high-risk gaps introduced by the change to authenticate.",
+      "Which test cases need re-verification after the listCovenants update?",
+      "Trace the blast radius of a change to recordCovenantTest - code, defects, tests, and stories.",
+      "How many artifacts are impacted if I refactor waiveBreach?",
+      "What defects were historically linked to authenticate, and are they still guarded by a test?",
+      "Of the 119 untested artifacts from this change, which ones touch high-risk PBIs?",
+      "If I merge this permissionScope change, what regression tests should I run first?",
+      "Show me the dependency chain between listUsers and PBI-002."
+    ],
+    "authoring": [
+      "Write positive and negative manual test cases for PBI-057's financial covenant ACs.",
+      "Generate test cases for PBI-064 covenant compliance certificate tracking, including edge cases.",
+      "Write a manual test case for PBI-007's entity-type-dependent field rendering, with a sample dataset for each entity type.",
+      "Create boundary test cases for PBI-002's 'Boundary: Capture borrower' scenario.",
+      "Write negative test cases for what happens when KYC data is incomplete for a non-controlling related party (PBI-003-AC4).",
+      "Generate a test dataset covering active, inactive, and edge-case borrower statuses for PBI-005's filtering AC.",
+      "Draft test cases for PBI-004's 'Confirmed Match' sanctions screening AC, including a true-positive and false-positive dataset.",
+      "Write a full AC-to-test-case mapping for PBI-057, flagging any AC without a corresponding case.",
+      "Suggest test data variations that would break the current implied logic in PBI-077's past-due facility report.",
+      "Generate regression test cases for TC-001 through TC-003 based on their linked defects."
+    ],
+    "automation": [
+      "Show me all Suggested automation candidates sourced from coverage gaps.",
+      "Explain why PBI-003-AC4 was proposed as an automation candidate.",
+      "What acceptance criterion text was used to generate the proposed test for PBI-004-AC4?",
+      "List automation candidates with 'no test' status ranked by risk.",
+      "Before I automate PBI-005-AC2, show me the exact AC text and proposed assertion it was derived from."
+    ],
+    "reporting": [
+      "What should the team prioritize this sprint - top 5 uncovered, high-risk stories with no automation coverage?",
+      "Give me a one-paragraph coverage summary I can share in standup, citing risk rank and evidence quality.",
+      "Which stories are 'Partial/Unknown' and what's missing to move them to Covered?",
+      "Are there any stories where AC quality is testable but evidence is still Insufficient - and why?",
+      "Summarize open high-risk gaps across all releases, not just the current filter."
+    ]
+  }
+}

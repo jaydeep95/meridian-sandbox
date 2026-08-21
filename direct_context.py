@@ -28,6 +28,7 @@ slightly unnatural prose order and worth roughly 10x on input cost.
 from __future__ import annotations
 
 import json
+import os
 
 # A question names one or two artifacts; their neighbourhood is what gives the
 # answer somewhere to go. Unbounded it is the whole graph again, so it is capped
@@ -44,6 +45,12 @@ MAX_NEIGHBOUR_BODIES = 12
 # and timed as a complete answer. Twelve load-bearing edges serve a reader better
 # than thirty-six exhaustive ones, and leave room for the answer they support.
 MAX_CITATIONS = 12
+
+# How long the cached estate survives between questions. The API default is 5m;
+# "1h" costs more to WRITE and is the right trade for a demo, where the gap
+# between questions is a conversation rather than a keystroke. Set QCF_CACHE_TTL
+# to "5m" for a service with steady traffic, which keeps the entry warm anyway.
+CACHE_TTL = os.environ.get("QCF_CACHE_TTL", "1h")
 
 
 def expand(engine, ids: list[str], skill_name: str = "") -> dict:
@@ -168,14 +175,24 @@ def build_prompt(view, detail: dict, question: str,
         question=question)
 
 
-def system_blocks(map_text: str) -> list[dict]:
+def system_blocks(map_text: str, ttl: str = CACHE_TTL) -> list[dict]:
     """The estate as a cached system block.
 
     `cache_control` marks the prefix; the map is byte-identical on every call so
     the whole thing is a cache hit from the second question onward. Anything
     varying must stay out of this block -- a timestamp here would not fail, it
     would silently cost ten times as much.
+
+    TTL MATTERS MORE IN A DEMO THAN IN A SERVICE. The default ephemeral window is
+    five minutes, which is fine for a user asking questions back to back and
+    wrong for a room: one discussion between questions and the next one pays the
+    full cold write again, slower and dearer, at the least convenient moment.
+    An hour covers a session. A long-running service can keep the default, since
+    a steady question rate keeps the entry warm on its own.
     """
-    return [{"type": "text",
+    block = {"type": "text",
              "text": "ESTATE -- the full QA context for this product.\n" + map_text,
-             "cache_control": {"type": "ephemeral"}}]
+             "cache_control": {"type": "ephemeral"}}
+    if ttl and ttl != "5m":
+        block["cache_control"]["ttl"] = ttl
+    return [block]

@@ -19,3 +19,4 @@ app/*.db
 # Local secrets -- never commit
 .env
 .env.*
+runs/

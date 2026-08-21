@@ -1,6 +1,6 @@
 # QUERY_COVERAGE_PLAN.md
 
-A definitive plan against the 45 supplied queries. Every claim below is measured
+A definitive plan against the 40 supplied queries. Every claim below is measured
 against the current build, not estimated.
 
 Section 2.5 tracks what has since been built. Everything else describes the
@@ -8,7 +8,7 @@ baseline as measured before any of it.
 
 ---
 
-## 1. Baseline — all 45 routed through the live engine
+## 1. Baseline — all 40 routed through the live engine
 
 Routing is largely fine. Three other things are not.
 
@@ -19,7 +19,7 @@ Routing is largely fine. Three other things are not.
 | Manual Test Authoring | 9/10 | **2/10** |
 | Automation Candidate Review | 2/5 | **0/5** |
 | Prioritization & Reporting | 5/5 | **0/5** |
-| **Total** | **34/45** | **5/45** |
+| **Total** | **34/40** | **5/40** |
 
 The gap between those two columns is the whole problem: the engine picks a
 reasonable skill and then cannot do the work.
@@ -96,7 +96,7 @@ chain between listUsers and PBI-002"* still routes to `code_lookup` (C10).
 
 ## 3. The capabilities, and what each unlocks
 
-Deduplicated across the 45 queries. "Queries" counts those that need it.
+Deduplicated across the 40 queries. "Queries" counts those that need it.
 
 | # | Capability | Queries | Effort | Status |
 |---|---|---:|---:|---|
@@ -118,13 +118,13 @@ Deduplicated across the 45 queries. "Queries" counts those that need it.
 
 | After | Answerable | |
 |---|---|---|
-| at baseline | 5 / 45 | |
-| **C1** | **~12 / 45** | ✅ **where we are now** |
-| + C2, C5 | 22 / 45 | |
-| + C3, C4 | 31 / 45 | |
-| + C6, C7, C8 | 41 / 45 | |
-| + C9, C10, C11, C13 | 44 / 45 | |
-| + C12 | 45 / 45 | |
+| at baseline | 5 / 40 | |
+| **C1** | **~12 / 40** | ✅ **where we are now** |
+| + C2, C5 | 22 / 40 | |
+| + C3, C4 | 31 / 40 | |
+| + C6, C7, C8 | 41 / 40 | |
+| + C9, C10, C11, C13 | 44 / 40 | |
+| + C12 | 45 / 40 | |
 
 ---
 
@@ -153,7 +153,7 @@ certain prose from a language model is selling something.
 ## 5. Each capability as a testable step
 
 Format: input → output → gate. The gate is a runnable assertion, and the fixture
-set is the 45 queries plus whatever else surprises anyone.
+set is the 40 queries plus whatever else surprises anyone.
 
 | C | Input | Output | Gate |
 |---|---|---|---|
@@ -196,7 +196,7 @@ Sequenced by unlock-per-hour, and by what blocks what.
 13 C12 baseline comparison        3 h     see §7
 ```
 
-**Checkpoint after item 5 (10.5 h): 31 of 45 answerable.** That is the point at
+**Checkpoint after item 5 (10.5 h): 31 of 40 answerable.** That is the point at
 which I would demo again.
 
 ---
@@ -213,7 +213,7 @@ which I would demo again.
   that is a deliberate loosening and should be reviewed as one.
 - **"Sprint" and "release" filters assume the fields are populated.** `release`
   is; `sprint` is on the PBI record but I have not checked its density.
-- **The fixture set is still mine plus yours.** 45 queries is a far better test
+- **The fixture set is still mine plus yours.** 40 queries is a far better test
   than my 3, and it is still not the whole space. Expect more misses; the value
   of the gates is that the next one is visible rather than reported by you.
 - **Nothing here improves prose quality.** It improves what the prose is *about*.

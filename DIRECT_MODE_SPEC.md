@@ -224,7 +224,7 @@ rollup counts deterministically and compares.
 | L4/L5 direct prompt + call | 1 h |
 | L6 citation verifier + rollup recompute | 2 h |
 | `mode=direct` wiring + `/health` + UI toggle | 1 h |
-| Run all 45, record answers | 1 h |
+| Run all 40, record answers | 1 h |
 | **Total** | **8 h** |
 
 ### Risks for a Sunday demo
