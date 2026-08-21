@@ -40,6 +40,8 @@ from typing import Any, Protocol
 from urllib.parse import urlparse, parse_qs, unquote
 from urllib.request import Request, urlopen
 
+import coverage_model
+import direct_map
 import reasoning_skills as skills
 import skill_docs
 
@@ -2312,32 +2314,37 @@ class ReasoningEngine:
         # produce. An AC is covered only when at least one ACTIVE edge verifies it;
         # an AC whose only verifiers are stale is called out separately, because
         # "never tested" and "tested against the old wording" need different fixes.
-        covered_acs, stale_only_acs, uncovered_acs = [], [], []
-        tests, stale_tests = set(), set()
+        # THE VERDICT COMES FROM coverage_model, NOT FROM HERE. Coverage was
+        # computed three times in this codebase and no two spellings agreed --
+        # this handler, _p_propose_tests, and coverageRows() in the UI. On
+        # PBI-014 the first two answered "2 verified, 2 effectively unverified"
+        # and "4 verified, no new tests needed" in the same session. There is now
+        # one definition and every consumer calls it.
+        verdict = coverage_model.story_verdict(self.data, story, record)
+        covered_acs = verdict["covered"]
+        stale_only_acs = verdict["stale_only"]
+        uncovered_acs = verdict["uncovered"]
+        tests = set(verdict["tests"])
+        stale_tests = set(verdict["stale_tests"])
+
+        # Evidence is still gathered here: the verdict says WHAT, the edges say
+        # why, and the narration guard checks prose against the latter.
         for ac_id in acs:
-            verifiers = self.data.neighbours(ac_id, rel="verified_by", direction="out")
-            live = [(o, e) for o, e, _d in verifiers if e.get("status") == "active"]
-            stale = [(o, e) for o, e, _d in verifiers if e.get("status") != "active"]
-
-            for other, edge in live:
-                tests.add(other)
-                answer.evidence.append(self.edge_evidence(
-                    f"{ac_id} is verified by {other}", ac_id, other, edge))
-            for other, edge in stale:
-                stale_tests.add(other)
-                answer.evidence.append(self.edge_evidence(
-                    f"{ac_id} is verified by {other} but that link is STALE -- "
-                    f"{other} asserts an earlier version of the criterion",
-                    ac_id, other, edge))
-
-            if live:
-                covered_acs.append(ac_id)
-            elif stale:
-                stale_only_acs.append(ac_id)
-            else:
-                uncovered_acs.append(ac_id)
+            state = verdict["acs"][ac_id]
+            for other, edge, _d in self.data.neighbours(ac_id, rel="verified_by",
+                                                        direction="out"):
+                if other in state["by"]:
+                    answer.evidence.append(self.edge_evidence(
+                        f"{ac_id} is verified by {other}", ac_id, other, edge))
+                elif other in state["stale_by"]:
+                    answer.evidence.append(self.edge_evidence(
+                        f"{ac_id} is verified by {other} but that link is STALE -- "
+                        f"{other} asserts an earlier version of the criterion",
+                        ac_id, other, edge))
+            if state["verdict"] == coverage_model.UNCOVERED:
                 answer.evidence.append(Evidence(
-                    claim=f"{ac_id} has NO verifying test", via=[f"{ac_id} --verified_by--> (none)"]))
+                    claim=f"{ac_id} has NO verifying test",
+                    via=[f"{ac_id} --verified_by--> (none)"]))
 
         for test_id in sorted(tests | stale_tests):
             answer.entities.append(self.entity_of(test_id))
