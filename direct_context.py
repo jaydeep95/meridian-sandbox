@@ -124,6 +124,14 @@ def expand(engine, ids: list[str], skill_name: str = "") -> dict:
 
 PREAMBLE = """You are an AI {label} for a software QA team.
 
+THE QUESTION YOU ARE ANSWERING:
+{question}
+
+Read that first and answer THAT. Everything below tells you how to think and how
+to lay the answer out; none of it replaces what was actually asked. Where the
+question asks for something specific -- a particular set of cases, a shape, a
+count, a level of detail -- the question WINS over the default layout.
+
 POLICY -- quoted from {doc}, your team's authored {label} skill. Follow it.
 {rules}
 
@@ -142,6 +150,11 @@ estate are for reading, not relation names -- defects list their stories under
 PART 2 -- REPORT. These sections, in this order, each name on its own line.
 Omit a section entirely when the data does not support it.
 {sections}
+
+The sections are the DEFAULT shape. If the question asked for a specific one --
+"one positive, one negative and one edge case per acceptance criterion", "a
+one-paragraph summary", "a table of X" -- deliver exactly that inside the
+relevant section, and do not flatten it back into the default.
 
 CONSTRAINTS
 - Use ONLY the ESTATE and DETAIL given. Invent nothing.
