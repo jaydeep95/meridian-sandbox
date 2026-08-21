@@ -38,6 +38,13 @@ MAX_NEIGHBOURS = 30
 MAX_CODE_REFS = 2
 MAX_NEIGHBOUR_BODIES = 12
 
+# CITATIONS, THINKING AND THE REPORT SHARE ONE max_tokens BUDGET, and they
+# compete. An impact question at effort=high produced 36 citations, spent the
+# rest of 8,000 tokens thinking, and emitted a FORTY-CHARACTER report -- billed
+# and timed as a complete answer. Twelve load-bearing edges serve a reader better
+# than thirty-six exhaustive ones, and leave room for the answer they support.
+MAX_CITATIONS = 12
+
 
 def expand(engine, ids: list[str], skill_name: str = "") -> dict:
     """L3 -- everything worth knowing about the artifacts this question named.
@@ -115,10 +122,12 @@ POLICY -- quoted from {doc}, your team's authored {label} skill. Follow it.
 
 ANSWER IN TWO PARTS, IN THIS ORDER.
 
-PART 1 -- CITATIONS. One json array, nothing before it:
+PART 1 -- CITATIONS. One json array, nothing before it, AT MOST {max_citations}
+entries -- the relationships your main findings actually rest on, not every edge
+you looked at:
 [{{"claim":"<short factual claim>","edge":"<A> --<rel>--> <B>"}}, ...]
-Every relationship your report asserts must appear here, and every edge must be
-one that exists in the data. If you assert no relationships, write [].
+Every edge must be one that exists in the data. If you assert no relationships,
+write [].
 <rel> MUST be one of the names in ESTATE._relations.types. Field names in the
 estate are for reading, not relation names -- defects list their stories under
 "stories", but the relation is raised_against.
@@ -142,11 +151,19 @@ QUESTION: {question}
 """
 
 
-def build_prompt(view, detail: dict, question: str) -> str:
-    """L4 -- the user message. The estate is NOT here; it is the cached system."""
+def build_prompt(view, detail: dict, question: str,
+                 sections: tuple | list | None = None,
+                 max_citations: int = MAX_CITATIONS) -> str:
+    """L4 -- the user message. The estate is NOT here; it is the cached system.
+
+    `sections` overrides the document's full contract so a demo can ask for the
+    five sections that matter and get a COMPLETE answer rather than a truncated
+    one. `max_citations` caps the other claim on the same budget.
+    """
     return PREAMBLE.format(
         label=view.label, doc=view.doc.path, rules=view.rules,
-        sections="\n".join(view.output_sections),
+        sections="\n".join(sections if sections else view.output_sections),
+        max_citations=max_citations,
         detail=json.dumps(detail, separators=(",", ":"), default=str),
         question=question)
 
