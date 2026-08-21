@@ -791,6 +791,15 @@ class ClaudeClient:
                 return None
             text = "".join(b.text for b in message.content
                            if getattr(b, "type", None) == "text").strip()
+            # Same trap as generate(), and I walked into it twice: thinking
+            # tokens come out of max_tokens, so a reasoning-heavy question can
+            # spend the whole ceiling thinking and return blocks=['thinking']
+            # with no text. Observed here at 4,000 on an impact question --
+            # 47 seconds and an empty report, reported as success.
+            if not text and message.stop_reason == "max_tokens":
+                self.last_error = (f"budget exhausted by thinking at max_tokens="
+                                   f"{max_tokens}; raise it for this question")
+                return None
             usage = message.usage
             return {
                 "text": text,

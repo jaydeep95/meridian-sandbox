@@ -119,6 +119,9 @@ PART 1 -- CITATIONS. One json array, nothing before it:
 [{{"claim":"<short factual claim>","edge":"<A> --<rel>--> <B>"}}, ...]
 Every relationship your report asserts must appear here, and every edge must be
 one that exists in the data. If you assert no relationships, write [].
+<rel> MUST be one of the names in ESTATE._relations.types. Field names in the
+estate are for reading, not relation names -- defects list their stories under
+"stories", but the relation is raised_against.
 
 PART 2 -- REPORT. These sections, in this order, each name on its own line.
 Omit a section entirely when the data does not support it.

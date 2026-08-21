@@ -100,10 +100,31 @@ def build(data) -> dict:
         "module": c["module"], "path": c["path"], "exports": c.get("exports") or [],
     } for c in sorted(data.code_nodes, key=lambda c: c["id"])]
 
+    # THE RELATION VOCABULARY, derived from the data so it cannot drift.
+    #
+    # The map names its fields for readability -- defects[].stories, tests[]
+    # .verifies -- and a model reasonably reads those as relation names. It duly
+    # cited "DEF-016 --stories--> PBI-065", which L6 rejected as no such
+    # relationship. The rejection was correct and the underlying claim was true;
+    # the vocabulary mismatch was mine. Naming the real relations here teaches
+    # the right words at source, which is better than teaching the verifier to
+    # forgive the wrong ones.
+    examples: dict[str, str] = {}
+    for edge in data.edges:
+        examples.setdefault(edge["rel"], f"{edge['from']} --{edge['rel']}--> {edge['to']}")
+    for edge in data.code_edges:
+        examples.setdefault(edge["edge_type"],
+                            f"{edge['from']} --{edge['edge_type']}--> {edge['to']}")
+
     return {
         "_note": ("Coverage verdicts are precomputed deterministically. An AC is "
                   "covered only if a verified_by edge leaving it is active; if its "
                   "only such edges are stale it is stale_only and NOT covered."),
+        "_relations": {
+            "note": ("These are the ONLY relation names that exist. Field names in "
+                     "this map are for reading; cite relations by these names."),
+            "types": dict(sorted(examples.items())),
+        },
         "portfolio": coverage_model.portfolio(data),
         "stories": stories,
         "tests": tests,
