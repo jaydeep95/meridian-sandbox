@@ -144,8 +144,11 @@ _VIEWS = (
      ("2.", "3.", "4.", "5.", "6.", "8.", "13."),
      ("Executive Summary", "Requirement Quality", "Coverage",
       "Test Design", "Test Data", "Confidence"),
+     # trace and workflow_coverage are traceability questions, which QA Lead
+     # section 4 owns. Leaving them unowned only pushed them into a fallback.
      ("coverage_report", "coverage_gaps", "requirement_quality", "risk_rank",
-      "propose_tests", "technique_advice", "stale_links")),
+      "propose_tests", "technique_advice", "stale_links", "trace",
+      "workflow_coverage")),
 
     # Sections 2/3/8/9/10/12/20: the decision rule, the Playwright reasoning
     # (selectors, synchronisation, page objects, assertions, isolation), the
@@ -162,7 +165,8 @@ _VIEWS = (
      ("3.", "4.", "5.", "6.", "8.", "9.", "14.", "15.", "18."),
      ("Change Summary", "Impact Map", "Dependency Chain", "Regression Recommendation",
       "Automation Impact", "Historical Risk", "Exclusions", "Confidence"),
-     ("impact", "code_lookup", "defects")),
+     # defect_patterns is Impact section 15, Historical Intelligence.
+     ("impact", "code_lookup", "defects", "defect_patterns")),
 )
 
 _FILES = {"qa_lead": "QA Lead",
@@ -221,3 +225,46 @@ def for_primitive(views: dict[str, SkillView], primitive: str) -> SkillView | No
         if primitive in view.primitives:
             return view
     return None
+
+
+# Primitives that answer about the graph itself rather than about a QA question,
+# so no document claims them. In GRAPH mode that is harmless -- the handler still
+# runs and the answer is simply unsectioned. In DIRECT mode it is not: the
+# document supplies the output contract, and without one the model is asked for a
+# report with no shape. Measured on 24 real queries, two landed here.
+_UNOWNED_DEFAULT = "coverage"
+_BY_KIND = {"test": "test_automation", "playwright": "test_automation",
+            "code": "impact_analysis", "defect": "impact_analysis",
+            "story": "coverage", "ac": "coverage", "workflow": "coverage"}
+
+
+def select(views: dict[str, SkillView], primitive: str, kinds: set[str],
+           question: str = "") -> SkillView | None:
+    """The skill governing an answer -- L2. Always returns one if any loaded.
+
+    DIRECT MODE CLASSIFIES MORE COARSELY THAN GRAPH MODE, and that is why it is
+    more robust. Graph mode must pick one of 18 primitives because the primitive
+    chooses the handler that does the retrieval. Direct mode only needs one of
+    three documents, because the retrieval already happened -- the whole estate
+    is in the prompt. A question that lands on the wrong primitive within the
+    right family still gets the right rules and the right contract.
+
+    So: try the primitive's owner, then the kind of thing being asked about, then
+    the question's own words, then coverage. The last fallback is deliberate --
+    an unsectioned report is worse than a slightly mis-shaped one.
+    """
+    owner = for_primitive(views, primitive)
+    if owner is not None:
+        return owner
+
+    for kind in ("code", "playwright", "test", "defect", "story", "ac", "workflow"):
+        if kind in kinds and _BY_KIND[kind] in views:
+            # "explain why PBI-003-AC4 was proposed as an automation candidate"
+            # names an AC but is an automation question; the words settle it.
+            lowered = question.lower()
+            if kind in ("story", "ac") and any(w in lowered for w in
+                                               ("automat", "spec", "playwright", "script")):
+                return views.get("test_automation") or views[_BY_KIND[kind]]
+            return views[_BY_KIND[kind]]
+
+    return views.get(_UNOWNED_DEFAULT) or (next(iter(views.values())) if views else None)
