@@ -298,6 +298,66 @@
         "describe",
         "trace"
       ]
+    },
+    {
+      "q": "what breaks if I change permissionScope",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "What stories are impacted if I modify the assignRole function?",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "Which test cases need re-verification after the listCovenants update?",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "How many artifacts are impacted if I refactor waiveBreach?",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "Trace the blast radius of a change to recordCovenantTest",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "What defects were historically linked to authenticate?",
+      "accept": [
+        "defects",
+        "impact"
+      ]
+    },
+    {
+      "q": "If I change permissionScope in src/util/permissionScope.ts, what breaks?",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "get me the list of all users",
+      "accept": [
+        "coverage_gaps",
+        "unknown",
+        "describe",
+        "filter_entities"
+      ]
+    },
+    {
+      "q": "what is the status of the main page",
+      "accept": [
+        "unknown",
+        "describe",
+        "coverage_gaps"
+      ]
     }
   ]
 }

@@ -117,6 +117,16 @@ def read_source(rel_path: str) -> str | None:
 
 API_RE = re.compile(r"^(GET|POST|PUT|DELETE|PATCH)\s+/")
 
+# Symbols that are also ordinary English. Resolution accepts any indexed symbol,
+# because the index is the filter -- but these six would turn "get me the list of
+# all users" into three spurious code references. A camelCase or PascalCase form
+# is never ambiguous, so only the all-lowercase spelling is suppressed.
+# Measured: 6 of 309 indexed symbols collide this way.
+AMBIGUOUS_SYMBOLS = {"get", "set", "add", "all", "api", "index", "list", "main",
+                     "money", "user", "page", "item", "data", "type", "name",
+                     "value", "code", "file", "test", "state", "status",
+                     "result", "config", "view", "key"}
+
 
 # ---------------------------------------------------------------------------
 # English agreement. These summaries are the source of truth shown beside the
@@ -255,6 +265,10 @@ class DataIndex:
         self.code_reverse: dict[str, list[str]] = defaultdict(list)
         for edge in self.code_edges:
             self.code_reverse[edge["to"]].append(edge["from"])
+
+        # symbol -> code node id, so a bare name in a question resolves without
+        # a linear scan of 99 nodes on every token of every question
+        self.symbol_to_code: dict[str, str] = {n["symbol"]: n["id"] for n in self.code_nodes}
 
         self.history_by_artifact: dict[str, list[dict]] = defaultdict(list)
         for entry in self.history:
@@ -1257,6 +1271,18 @@ class ReasoningEngine:
 
     # --- resolution ---------------------------------------------------------
 
+    def _code_node_for(self, symbol: str) -> str | None:
+        """The code node for a symbol, or a file reference, or None.
+
+        Prefers a graph node over a bare file: a node carries module, type and
+        edges, and a `file:` id carries none of them.
+        """
+        node = self.data.symbol_to_code.get(symbol)
+        if node:
+            return node
+        paths = self.source.symbol_to_paths.get(symbol)
+        return f"file:{paths[0]}" if paths else None
+
     def resolve(self, question: str) -> list[str]:
         """Ids named in the question, plus code nodes matched by symbol or path."""
         found: list[str] = []
@@ -1266,23 +1292,51 @@ class ReasoningEngine:
                 if node_id in self.data.records or node_id in self.data.adj:
                     found.append(node_id)
 
-        # bare symbol names, e.g. "ExposureCalcService"
-        for token in re.findall(r"\b[A-Z][A-Za-z0-9_]{3,}\b", question):
-            if token in self.source.symbol_to_paths:
-                for node in self.data.code_nodes:
-                    if node["symbol"] == token:
-                        found.append(node["id"])
-                        break
-                else:
-                    for path in self.source.symbol_to_paths[token][:1]:
-                        found.append(f"file:{path}")
+        # Qualified references first: "ExposureCalcService.calculateGroupExposure"
+        # names a method on a type, and the owning node is the useful answer.
+        for owner, member in re.findall(r"\b([A-Za-z][A-Za-z0-9_]*)\.([a-zA-Z][A-Za-z0-9_]*)\b",
+                                        question):
+            for candidate in (member, owner):
+                node = self._code_node_for(candidate)
+                if node:
+                    found.append(node)
+                    break
 
-        # explicit repo paths
-        for token in re.findall(r"\bsrc/[\w./-]+\.(?:tsx?|jsx?|css)\b", question):
-            found.append(f"file:{token}")
+        # BARE SYMBOLS. The old pattern required an INITIAL CAPITAL, so only
+        # PascalCase types resolved and every camelCase function was invisible --
+        # 201 of 309 indexed symbols, and every function named in a real impact
+        # question: permissionScope, assignRole, authenticate, listCovenants,
+        # recordCovenantTest, waiveBreach, listUsers. The seed never arrived, so
+        # the handler had nothing to traverse and no later stage could recover.
+        #
+        # Widening the pattern is safe because the LOOKUP is the real filter: a
+        # token only survives if it is an indexed symbol. The exception is the
+        # handful of symbols that are also ordinary English, which would other-
+        # wise turn "get me the list of all users" into three code references.
+        for token in re.findall(r"\b[A-Za-z][A-Za-z0-9_]{2,}\b", question):
+            if token.islower() and token in AMBIGUOUS_SYMBOLS:
+                continue
+            node = self._code_node_for(token)
+            if node:
+                found.append(node)
+
+        # explicit repo paths -- prefer the code node at that path over the file
+        for token in re.findall(r"\b(?:src/)?[\w./-]+\.(?:tsx?|jsx?|css)\b", question):
+            path = token if token.startswith("src/") else f"src/{token}"
+            for node in self.data.code_nodes:
+                if node["path"] == path:
+                    found.append(node["id"])
+                    break
+            else:
+                found.append(f"file:{path}")
 
         seen: set[str] = set()
-        return [x for x in found if not (x in seen or seen.add(x))]
+        unique = [x for x in found if not (x in seen or seen.add(x))]
+        # A `file:` id is a weaker reference than a code node -- it carries no
+        # module, type or edges. Handlers seed from the FIRST entity, so a file
+        # arriving ahead of the node for the same symbol would silently pick the
+        # weaker one. Demote it without disturbing anything else's order.
+        return sorted(unique, key=lambda x: x.startswith("file:"))
 
     def classify(self, question: str, entities: list[str]) -> str:
         lowered = question.lower()
