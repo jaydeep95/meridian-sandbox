@@ -1,0 +1,187 @@
+"""The Fix flow behind the Coverage screen: why a story is uncovered, then a
+design for the tests that would cover it.
+
+TWO STAGES, DELIBERATELY SPLIT ON COST.
+
+  evidence()  is pure graph. Which acceptance criteria have a verifying test,
+              which are held up by a stale edge, what defects have been raised,
+              which quality flags the requirement carries. It is deterministic,
+              instant and free, so clicking Fix is never a bill and never a wait.
+
+  design()    is one LLM call for the WHOLE story, not one per criterion. Five
+              criteria used to mean five calls, five caches, five chances to
+              contradict each other on the same facts, and five times the money.
+
+The split matters for a demo as much as for a budget: the first click always
+works, even with no Claude client, and the expensive step happens only when
+someone explicitly asks for test cases.
+
+WHY THE VERDICT IS NOT ASKED OF THE MODEL. Coverage is computed by
+coverage_model and passed IN. Letting the model decide what "covered" means is
+how three implementations of it came to disagree in the first place; here it
+reports the design, and the graph reports the facts.
+"""
+from __future__ import annotations
+
+import json
+
+import coverage_model
+
+# One call carries the whole story, so the ceiling has to hold every criterion's
+# cases at once. Three typed cases across six criteria is eighteen rows plus
+# their data and approach -- 6000 truncated it mid-table.
+MAX_TOKENS = 12000
+MAX_ACS = 8
+
+
+def evidence(engine, story_id: str) -> dict:
+    """Stage 1 -- why this story reads as it does. Graph only, no model, no cost."""
+    data = engine.data
+    record = data.records.get(story_id) or {}
+    acs = record.get("acceptance_criteria") or []
+    story = coverage_model.story_verdict(data, story_id)
+
+    rows = []
+    for ac in acs[:MAX_ACS]:
+        verdict = coverage_model.ac_verdict(data, ac["id"])
+        # The distinction that matters to a QA lead is not covered/uncovered but
+        # WHY: no test at all is a gap to fill, a stale link is a test that
+        # exists and can no longer be trusted, and they need different work.
+        if verdict["verdict"] == coverage_model.COVERED:
+            note = "Verified by " + ", ".join(verdict["by"]) + "."
+            warn = False
+        elif verdict["verdict"] == coverage_model.STALE_ONLY:
+            note = ("Linked to " + ", ".join(verdict["stale_by"])
+                    + ", but that link is stale or below confidence -- the test may "
+                      "still assert the criterion's previous wording.")
+            warn = True
+        else:
+            note = "No verifying test is linked to this criterion."
+            warn = False
+        rows.append({"id": ac["id"], "text": ac.get("text", ""), "kind": ac.get("kind", ""),
+                     "verdict": verdict["verdict"], "by": verdict["by"],
+                     "stale_by": verdict["stale_by"], "note": note, "warn": warn})
+
+    defects = [other for other, edge, _d in data.neighbours(story_id, direction="in")
+               if edge["rel"] == "raised_against"]
+    flags = record.get("quality_flags") or []
+
+    covered = sum(1 for r in rows if r["verdict"] == coverage_model.COVERED)
+    if not acs:
+        reason = (f"{story_id} has NO acceptance criteria, so coverage cannot be "
+                  "established at all. Nothing can be verified until the criteria exist.")
+    elif covered == len(rows):
+        reason = f"All {len(rows)} acceptance criteria are verified by an active test."
+    else:
+        stale = sum(1 for r in rows if r["verdict"] == coverage_model.STALE_ONLY)
+        parts = [f"{covered} of {len(rows)} acceptance criteria are verified by an active test"]
+        if stale:
+            parts.append(f"{stale} {'relies' if stale == 1 else 'rely'} only on a stale link")
+        reason = "; ".join(parts) + "."
+    if flags:
+        reason += f" The requirement itself is flagged: {', '.join(flags)}."
+    if defects:
+        reason += f" {len(defects)} defect(s) have been raised against it: {', '.join(defects)}."
+
+    return {"story": story_id, "title": data.title(story_id),
+            "verdict": story["rollup"], "reason": reason,
+            "acs": rows, "defects": defects, "quality_flags": flags,
+            "business_rules": record.get("business_rules") or [],
+            "negative_scenarios": record.get("negative_scenarios") or [],
+            "preconditions": record.get("preconditions") or [],
+            "priority": record.get("priority"), "module": record.get("module"),
+            "criticality": record.get("business_criticality")}
+
+
+PROMPT = """You are a QA lead designing test cases for one user story.
+
+STORY {story} -- {title}
+{description}
+
+PRECONDITIONS: {preconditions}
+BUSINESS RULES: {rules}
+AUTHORED NEGATIVE SCENARIOS: {negatives}
+
+ACCEPTANCE CRITERIA, with the coverage verdict already computed from the graph.
+Design cases for EVERY criterion listed, including ones already covered -- for
+those, design what is MISSING rather than repeating the existing test.
+{acs}
+
+TYPED ENTITY FIELDS -- the real schema. Use these for boundary and invalid
+values instead of inventing any:
+{entities}
+
+Return ONE json object and nothing else:
+{{"cases":[{{"ac":"<criterion id>","type":"positive|negative|edge",
+  "title":"<one line, what it proves>",
+  "data":"<the concrete input values this case runs with>",
+  "approach":"<how it is driven: UI, API, or both, and anything that must be mocked>",
+  "steps":["Given ...","When ...","Then ..."]}}]}}
+
+RULES
+- At least one positive, one negative and one edge case per criterion.
+- positive: the criterion met on its stated path.
+- negative: the criterion violated and correctly refused. Prefer the authored
+  negative scenarios where they apply; a criterion of kind business_rule implies
+  the rule broken; a state or permission guard implies the disallowed one.
+- edge: a value AT or just across a limit. A criterion of kind boundary names
+  the limit; the entity fields give ranges, permitted states and nullability.
+- `data` must contain actual values, not a description of values.
+- Invent no field, state or rule that is not given above.
+- steps: exactly three entries, Given / When / Then.
+"""
+
+
+def design(engine, client, ev: dict, max_tokens: int = MAX_TOKENS) -> dict:
+    """Stage 2 -- every case for every criterion, in ONE call."""
+    record = engine.data.records.get(ev["story"]) or {}
+
+    acs_text = "\n".join(
+        f'- {a["id"]} (kind: {a["kind"] or "unspecified"}; coverage: {a["verdict"]}) {a["text"]}'
+        for a in ev["acs"])
+
+    text = " ".join([ev["title"], record.get("description", ""),
+                     " ".join(a["text"] for a in ev["acs"])])
+    named = [x["name"] for x in engine.entity_index.find(text)]
+    entities = {name: {f: {"type": s["type"], "states": s["states"],
+                           "numeric": s["numeric"], "nullable": s["nullable"]}
+                       for f, s in engine.entity_index.entities[name]["fields"].items()}
+                for name in (named or [])}
+
+    prompt = PROMPT.format(
+        story=ev["story"], title=ev["title"],
+        description=record.get("description", ""),
+        preconditions="; ".join(ev["preconditions"]) or "none recorded",
+        rules="; ".join(ev["business_rules"]) or "none recorded",
+        negatives="; ".join(ev["negative_scenarios"]) or "none recorded",
+        acs=acs_text,
+        entities=json.dumps(entities, separators=(",", ":")) if entities
+                 else "none matched this story")
+
+    raw = client.generate(prompt, num_predict=max_tokens, timeout=600.0)
+    if raw is None:
+        return {"error": f"no completion ({client.last_error})", "cases": []}
+
+    body = raw[raw.find("{"): raw.rfind("}") + 1]
+    try:
+        cases = json.loads(body).get("cases", [])
+    except json.JSONDecodeError as exc:
+        return {"error": f"model did not return json: {exc}", "cases": [], "raw": raw[:400]}
+
+    # A case pinned to a criterion that does not exist is worse than a missing
+    # one: it would render under a heading it has nothing to do with.
+    valid = {a["id"] for a in ev["acs"]}
+    kept, dropped = [], []
+    for index, case in enumerate(cases, 1):
+        if case.get("ac") not in valid:
+            dropped.append(case.get("ac"))
+            continue
+        kind = str(case.get("type", "")).lower()
+        case["type"] = kind if kind in ("positive", "negative", "edge") else "positive"
+        case["id"] = f"{ev['story'].replace('PBI', 'TC')}-{index:02d}"
+        case["steps"] = [str(s) for s in (case.get("steps") or [])][:3]
+        kept.append(case)
+
+    missing = sorted(valid - {c["ac"] for c in kept})
+    return {"cases": kept, "dropped": dropped, "uncovered_by_design": missing,
+            "prompt_chars": len(prompt)}

@@ -56,6 +56,7 @@
 import * as fabric from './lib/fabric.js';
 import { mountShell, bindDropdown, openImport, params, download, closeAllDD } from './lib/shell.js';
 import { mountChat } from './lib/chat.js';
+import { toggleFix } from './lib/coverage_fix.js';
 
 const $ = id => document.getElementById(id);
 mountShell({ consoleId:'qa', view:'coverage' });
@@ -127,7 +128,8 @@ function renderTable(){
           <td><span class="risk-tag${r.rank <= 10 ? ' high' : ''}">#${r.rank}${
             r.defects.length ? ` · ${r.defects.length} defect${r.defects.length > 1 ? 's' : ''}` : ''}</span></td>
           <td style="white-space:nowrap">
-            <button class="btn-outline" data-trace="${fabric.esc(r.id)}">Trace</button>
+            <button class="btn-solid" data-fix="${fabric.esc(r.id)}">Fix</button>
+            <button class="btn-outline" data-trace="${fabric.esc(r.id)}" style="margin-left:6px">Trace</button>
             ${r.coverage === 'uncovered'
               ? `<button class="btn-solid" data-assign="${fabric.esc(r.id)}" style="margin-left:6px">Assign</button>` : ''}
           </td></tr>`;
@@ -136,6 +138,11 @@ function renderTable(){
     ${rows.length > 200 ? `<div class="qa-sub" style="margin-top:8px">Showing the 200 highest-risk of ${rows.length}.</div>` : ''}`;
 
   // Trace hands off to the graph; Assign hands off to the automation queue
+  // Fix expands in place instead of navigating: the reason a story reads as
+  // uncovered belongs next to the row that says so.
+  $('table-wrap').querySelectorAll('[data-fix]').forEach(b =>
+    b.onclick = () => toggleFix(b.dataset.fix, b.closest('tr')));
+
   $('table-wrap').querySelectorAll('[data-trace]').forEach(b =>
     b.onclick = () => location.href = `qcf-console.html?pbi=${encodeURIComponent(b.dataset.trace)}`);
   $('table-wrap').querySelectorAll('[data-assign]').forEach(b =>

@@ -41,6 +41,7 @@ from typing import Any, Protocol
 from urllib.parse import urlparse, parse_qs, unquote
 from urllib.request import Request, urlopen
 
+import coverage_fix
 import coverage_model
 import direct_map
 import direct_mode
@@ -2995,10 +2996,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(self.engine.node_detail(node_id, include))
             return
 
-        self._json({"error": "not found", "endpoints": ["/health", "/node/{id}", "POST /ask"]}, 404)
+        self._json({"error": "not found", "endpoints": ["/health", "/node/{id}", "POST /ask",
+                                    "POST /coverage/evidence", "POST /coverage/design"]}, 404)
 
     def do_POST(self) -> None:  # noqa: N802
-        if urlparse(self.path).path != "/ask":
+        route = urlparse(self.path).path
+        if route not in ("/ask", "/coverage/evidence", "/coverage/design"):
             self._json({"error": "not found"}, 404)
             return
         length = int(self.headers.get("Content-Length") or 0)
@@ -3008,6 +3011,40 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "invalid JSON body"}, 400)
             return
 
+
+        # THE COVERAGE FIX FLOW. Two routes, split on cost rather than on
+        # tidiness. /coverage/evidence is pure graph -- instant, free, and it
+        # works with no Claude client at all, so opening a story is never a
+        # bill and never a wait. /coverage/design is ONE model call for the
+        # whole story: per-criterion calls meant N caches, N chances to
+        # contradict each other about the same story, and N times the money.
+        if route in ("/coverage/evidence", "/coverage/design"):
+            story = (payload.get("story") or "").strip()
+            if not story:
+                self._json({"error": "missing 'story'"}, 400)
+                return
+            if story not in self.engine.data.records:
+                self._json({"error": f"unknown story {story}"}, 404)
+                return
+            ev = coverage_fix.evidence(self.engine, story)
+            if route == "/coverage/evidence":
+                self._json(ev)
+                return
+            llm = self.engine.llm
+            if llm is None or not getattr(llm, "enabled", False):
+                self._json({"error": "test design needs a reachable Claude client",
+                            **ev}, 503)
+                return
+            started = time.time()
+            designed = coverage_fix.design(self.engine, llm, ev,
+                                           max_tokens=int(payload.get("max_tokens")
+                                                          or coverage_fix.MAX_TOKENS))
+            self._json({**ev, **designed,
+                        "elapsed_s": round(time.time() - started, 1)})
+            return
+
+        # /ask needs a question; the coverage routes above need a story, and
+        # were rejected by this check when it sat above them.
         question = (payload.get("question") or "").strip()
         if not question:
             self._json({"error": "missing 'question'"}, 400)
