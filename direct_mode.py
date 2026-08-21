@@ -35,12 +35,20 @@ import skill_docs
 # mostly lookup over precomputed verdicts and does not need the same depth.
 # Effort is not free -- thinking tokens are output tokens, and output is what
 # costs latency.
-EFFORT = {"impact_analysis": "high", "test_automation": "high", "coverage": "medium"}
+# MEASURED, not chosen. effort=high on an impact question spent 8,000 tokens on
+# thinking and citations and emitted a 40-character report; effort=medium
+# produced a complete 3,636-character answer in 43 s. Thinking is output, output
+# is latency, and on this estate the extra depth bought nothing an answer could
+# carry. Raise it per call when a question genuinely needs it.
+EFFORT = {"impact_analysis": "medium", "test_automation": "high", "coverage": "medium"}
 
 # Measured: generation runs at 55-97 tok/s and IS the latency. An earlier run
 # wrote 16,000 tokens in 197 s because the ceiling allowed it. Nobody wants a
 # 12,000-word answer, so the ceiling is the demo's main speed control.
-MAX_TOKENS = 4000
+# 4,000 truncated a brief impact answer; 6,000 completed it with room to spare
+# (3,406 used). Headroom costs nothing when unused -- generation stops at
+# end_turn, not at the ceiling.
+MAX_TOKENS = 6000
 
 # THE SECOND LEVER, and the one that does not truncate. Raising the ceiling buys
 # a complete answer at a linear cost in seconds; asking for fewer sections buys
