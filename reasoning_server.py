@@ -803,8 +803,20 @@ class ClaudeClient:
                 detail = getattr(message, "stop_details", None)
                 self.last_error = f"refusal: {getattr(detail, 'category', None)}"
                 return None
-            return "".join(b.text for b in message.content
+            text = "".join(b.text for b in message.content
                            if getattr(b, "type", None) == "text").strip()
+            # THINKING TOKENS COUNT AGAINST max_tokens. On a reasoning-heavy
+            # answer the model can spend the entire budget thinking and return
+            # blocks=['thinking'] with no text at all -- measured at max_tokens
+            # 2000 on a counting question that succeeded at 16000. Returning ""
+            # made that indistinguishable from a network failure, so the service
+            # silently served the deterministic summary and reported
+            # narration_source=unavailable. Name it instead.
+            if not text and getattr(message, "stop_reason", None) == "max_tokens":
+                self.last_error = (f"budget exhausted by thinking at max_tokens="
+                                   f"{max(num_predict, 64)}; raise it for this question")
+                return None
+            return text
         except Exception as exc:
             # One chain, most specific first -- a 404 must not be retried like a 429.
             name = type(exc).__name__
@@ -1061,7 +1073,12 @@ REPORT:"""
     # inside 172s, and the 3b did not finish inside 25s. The sectioned report is
     # therefore a hosted-model path in practice; set QCF_SKILL_TOKENS lower (250
     # is comfortable) to get an abbreviated report out of a local CPU model.
-    SKILL_TOKENS = int(os.environ.get("QCF_SKILL_TOKENS", "2000"))
+    # Thinking counts against this on Opus 5, so the floor has to cover BOTH the
+    # reasoning and the report. Measured: a counting question spent 2,000 tokens
+    # thinking and produced no text; the same question finished in 2,820 with a
+    # 16,000 ceiling. 2,000 was a budget for the answer alone -- the wrong model
+    # of what the number means.
+    SKILL_TOKENS = int(os.environ.get("QCF_SKILL_TOKENS", "16000"))
     PLAIN_TOKENS = 90
 
     def __init__(self, llm: Any, fallback: "TemplateNarrator",
