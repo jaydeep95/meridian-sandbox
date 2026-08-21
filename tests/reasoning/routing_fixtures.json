@@ -1,0 +1,303 @@
+{
+  "_comment": [
+    "Question phrasings and the primitive each should route to.",
+    "",
+    "WHY THIS FILE EXISTS. Waves 1-4 were verified against three golden questions,",
+    "all three passed, and a fourth phrasing -- 'please write manual test cases for",
+    "PBI-057' -- fell straight through to `describe`. A three-question benchmark",
+    "cannot catch that. This one can, and it is meant to GROW: every phrasing that",
+    "ever surprised someone belongs here, whether or not it currently passes.",
+    "",
+    "`accept` is a LIST because several routings can be defensible. 'what tests are",
+    "missing on PBI-057' is a fair coverage question and a fair proposal question;",
+    "pinning it to one would encode a preference as a fact.",
+    "",
+    "Add cases freely. A case that fails is a finding, not a broken test suite --",
+    "run with --strict in CI only once the target rate is agreed."
+  ],
+  "cases": [
+    {
+      "q": "how well is PBI-014 covered?",
+      "accept": [
+        "coverage_report"
+      ]
+    },
+    {
+      "q": "coverage for PBI-014",
+      "accept": [
+        "coverage_report"
+      ]
+    },
+    {
+      "q": "is PBI-014 adequately tested",
+      "accept": [
+        "coverage_report",
+        "coverage_gaps"
+      ]
+    },
+    {
+      "q": "what's the test coverage story on PBI-014",
+      "accept": [
+        "coverage_report"
+      ]
+    },
+    {
+      "q": "do we have enough tests for PBI-014",
+      "accept": [
+        "coverage_report",
+        "coverage_gaps"
+      ]
+    },
+    {
+      "q": "which requirements have no test coverage at all?",
+      "accept": [
+        "coverage_gaps"
+      ]
+    },
+    {
+      "q": "which requirements are only partially covered?",
+      "accept": [
+        "coverage_gaps"
+      ]
+    },
+    {
+      "q": "which high-priority test cases have no automation?",
+      "accept": [
+        "coverage_gaps"
+      ]
+    },
+    {
+      "q": "please write manual test cases for PBI-057, cover all ACs",
+      "accept": [
+        "propose_tests"
+      ]
+    },
+    {
+      "q": "write testcases for PBI-057",
+      "accept": [
+        "propose_tests"
+      ]
+    },
+    {
+      "q": "draft test scenarios for PBI-057",
+      "accept": [
+        "propose_tests"
+      ]
+    },
+    {
+      "q": "I need test cases for every AC of PBI-057",
+      "accept": [
+        "propose_tests"
+      ]
+    },
+    {
+      "q": "what tests are missing on PBI-057",
+      "accept": [
+        "propose_tests",
+        "coverage_report",
+        "coverage_gaps"
+      ]
+    },
+    {
+      "q": "suggest new test cases for PBI-050",
+      "accept": [
+        "propose_tests"
+      ]
+    },
+    {
+      "q": "how should TC-027 be automated?",
+      "accept": [
+        "automation_design"
+      ]
+    },
+    {
+      "q": "can we automate TC-027",
+      "accept": [
+        "automation_design"
+      ]
+    },
+    {
+      "q": "what would it take to script TC-027",
+      "accept": [
+        "automation_design"
+      ]
+    },
+    {
+      "q": "which specs should we retire",
+      "accept": [
+        "automation_health"
+      ]
+    },
+    {
+      "q": "show me flaky automation",
+      "accept": [
+        "automation_health"
+      ]
+    },
+    {
+      "q": "which automation is broken or obsolete",
+      "accept": [
+        "automation_health"
+      ]
+    },
+    {
+      "q": "what breaks if I change ExposureCalcService",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "R1.3 tightens the exposure calculation. what do we test?",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "blast radius of ExposureCalcService",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "if we refactor ExposureCalcService what regression is needed",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "what should we regression test for ExposureCalcService",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "which tests are out of date",
+      "accept": [
+        "stale_links"
+      ]
+    },
+    {
+      "q": "which tests no longer match their requirement",
+      "accept": [
+        "stale_links"
+      ]
+    },
+    {
+      "q": "is PBI-081 well written",
+      "accept": [
+        "requirement_quality"
+      ]
+    },
+    {
+      "q": "is PBI-030 testable as written?",
+      "accept": [
+        "requirement_quality"
+      ]
+    },
+    {
+      "q": "where is ExposureCalcService defined",
+      "accept": [
+        "code_lookup"
+      ]
+    },
+    {
+      "q": "show me the source for ExposureCalcService",
+      "accept": [
+        "code_lookup"
+      ]
+    },
+    {
+      "q": "show me PBI-014 end to end",
+      "accept": [
+        "trace"
+      ]
+    },
+    {
+      "q": "trace PBI-014 from requirement to automation",
+      "accept": [
+        "trace"
+      ]
+    },
+    {
+      "q": "what should we test first",
+      "accept": [
+        "risk_rank"
+      ]
+    },
+    {
+      "q": "where do defects keep coming from?",
+      "accept": [
+        "defect_patterns"
+      ]
+    },
+    {
+      "q": "what is the weather today",
+      "accept": [
+        "unknown"
+      ]
+    },
+    {
+      "q": "prepare a test pack for PBI-057",
+      "accept": [
+        "propose_tests"
+      ]
+    },
+    {
+      "q": "we need scenarios written up for PBI-050",
+      "accept": [
+        "propose_tests"
+      ]
+    },
+    {
+      "q": "has anyone tested PBI-014 properly",
+      "accept": [
+        "coverage_report",
+        "coverage_gaps"
+      ]
+    },
+    {
+      "q": "is the coverage on PBI-020 sufficient",
+      "accept": [
+        "coverage_report"
+      ]
+    },
+    {
+      "q": "author negative tests for PBI-057",
+      "accept": [
+        "propose_tests"
+      ]
+    },
+    {
+      "q": "could TC-028 be turned into a playwright spec",
+      "accept": [
+        "automation_design"
+      ]
+    },
+    {
+      "q": "give me a spec for TC-042",
+      "accept": [
+        "automation_design"
+      ]
+    },
+    {
+      "q": "how much of PBI-030 is actually verified",
+      "accept": [
+        "coverage_report",
+        "coverage_gaps"
+      ]
+    },
+    {
+      "q": "what happens downstream of LimitService",
+      "accept": [
+        "impact"
+      ]
+    },
+    {
+      "q": "summarise PBI-014",
+      "accept": [
+        "describe",
+        "trace"
+      ]
+    }
+  ]
+}

@@ -1308,6 +1308,37 @@ class ReasoningEngine:
                 return "impact"
             return "code_lookup"
 
+        # INTENT FROM THE VERB WHEN NO KEYWORD MATCHED.
+        #
+        # Every keyword list is a list of phrasings someone thought of, so every
+        # keyword list is incomplete. When one misses, the question used to fall
+        # to `describe`, which answers "PBI-057 is a story, it has 4 links" --
+        # and reads to the user as though the system ignored them. Measured on
+        # the routing fixtures, that was 7 of 36 questions, ALL of them landing
+        # on describe.
+        #
+        # Naming an artifact and using a QA verb is enough to choose a family,
+        # even when the exact wording is one nobody listed. This is a class fix;
+        # adding a keyword would have fixed one phrasing.
+        if intent in (None, "describe") and kinds:
+            # STEMS, not words: "written up" and "writing" are the same intent as
+            # "write", and matching whole words meant each inflection had to be
+            # listed separately -- the keyword treadmill one level down.
+            wants_new = any(w in lowered for w in
+                            ("writ", "draft", "creat", "author", "need", "missing",
+                             "produc", "generat", "prepar"))
+            about_tests = any(w in lowered for w in
+                              ("test", "scenario", "spec", "coverage pack"))
+            if kinds & {"story", "ac"}:
+                if wants_new and about_tests:
+                    return "propose_tests"
+                if any(w in lowered for w in ("cover", "test", "verif", "exercis",
+                                              "enough", "adequate", "sufficient")):
+                    return "coverage_report"
+            if kinds & {"test"} and any(w in lowered for w in
+                                        ("automat", "script", "playwright", "spec")):
+                return "automation_design"
+
         # NAMING A STORY OUTRANKS A PORTFOLIO KEYWORD. `coverage_gaps` claims the
         # bare word "covered", so any phrasing the narrower keyword list misses --
         # "how well is PBI-014 covered?" is the one that broke -- fell through to a
