@@ -48,17 +48,35 @@ const MODE_KEY = 'qcf.mode';
 export function serverDefault(){
   return state.health?.direct_mode?.default ? 'direct' : 'graph';
 }
-/** The mode that WILL be used: an explicit choice, else whatever the server says. */
-export function mode(){ return localStorage.getItem(MODE_KEY) || serverDefault(); }
+/* THE UI ASKS FOR DIRECT MODE. Graph mode traverses to a deterministic finding
+   and rewords it, which cannot author test cases -- it reports which acceptance
+   criteria lack a test and stops. Direct mode reads the whole estate and writes
+   the cases. The screens are built to show the second kind of answer, so that is
+   what they request, rather than inheriting whatever the service happens to
+   default to.
+
+   Falling back to graph when the service reports direct as UNAVAILABLE is not a
+   preference, it is the difference between a deterministic answer and a 503:
+   /ask refuses mode=direct outright when it has no Claude client. */
+function preferred(){
+  if (state.health && !directAvailable()) return 'graph';   // direct would 503
+  if (state.health) return 'direct';
+  return null;                     // health not in yet -- let the server decide
+}
+/** The mode that WILL be used: an explicit choice, else direct where it works. */
+export function mode(){
+  return localStorage.getItem(MODE_KEY) || preferred() || serverDefault();
+}
 export function modeIsExplicit(){ return !!localStorage.getItem(MODE_KEY); }
 export function setMode(next){ localStorage.setItem(MODE_KEY, next); }
 export function clearMode(){ localStorage.removeItem(MODE_KEY); }
 export function directAvailable(){ return !!state.health?.direct_mode?.available; }
 
 export async function ask(question, opts = {}){
-  // Omitted when nothing was explicitly chosen, so the server's --default-mode
-  // decides. Sending a value here silently overrides it.
-  const chosen = opts.mode || (modeIsExplicit() ? mode() : null);
+  // Sent explicitly so the screens get the answering mode they were designed
+  // around, whatever the service was started with. Null only while /health is
+  // still in flight, in which case the server's --default-mode applies.
+  const chosen = opts.mode || (modeIsExplicit() ? mode() : preferred());
   const r = await fetch(`${SVC}/ask`, {
     method:'POST', headers:{'Content-Type':'application/json'},
     // brief keeps the report inside its token budget: the full contract wants
