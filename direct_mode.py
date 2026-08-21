@@ -37,10 +37,23 @@ import skill_docs
 # costs latency.
 EFFORT = {"impact_analysis": "high", "test_automation": "high", "coverage": "medium"}
 
-# Measured: generation runs at 55-86 tok/s and IS the latency. An earlier run
+# Measured: generation runs at 55-97 tok/s and IS the latency. An earlier run
 # wrote 16,000 tokens in 197 s because the ceiling allowed it. Nobody wants a
 # 12,000-word answer, so the ceiling is the demo's main speed control.
 MAX_TOKENS = 4000
+
+# THE SECOND LEVER, and the one that does not truncate. Raising the ceiling buys
+# a complete answer at a linear cost in seconds; asking for fewer sections buys
+# a complete answer at no cost at all. The impact contract has eight sections and
+# wanted more than 8,000 tokens to fill them -- 82 s, still cut off. These are
+# the sections a demo actually turns on, and the rest are available by asking for
+# the full contract.
+BRIEF = {
+    "impact_analysis": ("Change Summary", "Impact Map", "Regression Recommendation",
+                        "Exclusions", "Confidence"),
+    "coverage": ("Executive Summary", "Coverage", "Test Design", "Confidence"),
+    "test_automation": ("Automation Assessment", "New Automation", "Confidence"),
+}
 
 
 class DirectAnswerer:
@@ -57,7 +70,7 @@ class DirectAnswerer:
         self.edges = direct_verify.edge_set(engine.data)
 
     def ask(self, question: str, *, effort: str | None = None,
-            max_tokens: int = MAX_TOKENS) -> dict:
+            max_tokens: int = MAX_TOKENS, brief: bool = False) -> dict:
         from reasoning_server import node_kind
 
         started = time.time()
@@ -70,7 +83,12 @@ class DirectAnswerer:
             return {"mode": "direct", "question": question, "error": "no skill documents loaded"}
 
         detail = direct_context.expand(self.engine, ids, view.name)           # L3
-        prompt = direct_context.build_prompt(view, detail, question)          # L4
+        # A trimmed contract is the only lever that shortens an answer WITHOUT
+        # truncating it. Raising max_tokens buys completeness at a linear cost in
+        # seconds; asking for fewer sections costs nothing.
+        sections = BRIEF.get(view.name, view.output_sections) if brief else view.output_sections
+        sections = [s for s in sections if s in view.output_sections] or view.output_sections
+        prompt = direct_context.build_prompt(view, detail, question, sections)  # L4
 
         call = self.llm.complete(self.system, prompt,                         # L5
                                  max_tokens=max_tokens,
@@ -92,7 +110,7 @@ class DirectAnswerer:
             "primitive": primitive,
             "skill": view.name,
             "skill_doc": view.doc.path,
-            "output_sections": list(view.output_sections),
+            "output_sections": list(sections),
             "report": report,
             "citations": citations,
             "verification": {**checked, "arithmetic": arithmetic,
