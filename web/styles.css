@@ -417,3 +417,17 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
   padding:20px;margin-bottom:20px;overflow-x:auto}
 .dep-tier-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;
   fill:var(--text-400)}
+
+/* Chat controls: stop a request the browser is waiting on, and put one of your
+   own questions back in the box. Both are small affordances that matter most
+   under demo pressure, when retyping is slow and a 60s wait feels like a hang. */
+.stopbtn, .editbtn {
+  font: inherit; font-size: 11px; line-height: 1;
+  padding: 2px 7px; margin-left: 8px;
+  border: 1px solid var(--line, #d3dbde); border-radius: 3px;
+  background: transparent; color: var(--text-500, #67797f);
+  cursor: pointer; vertical-align: middle;
+}
+.stopbtn:hover, .editbtn:hover { color: var(--text-900, #111a1d); border-color: currentColor; }
+.editbtn { opacity: 0; transition: opacity .12s; }
+.chat-msg.user:hover .editbtn, .editbtn:focus-visible { opacity: 1; }

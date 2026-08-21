@@ -45,6 +45,10 @@ export async function ask(question, opts = {}){
     // brief keeps the report inside its token budget: the full contract wants
     // more than 6k output tokens and comes back truncated mid-sentence.
     body: JSON.stringify({ question, mode: chosen, brief: true }),
+    // Aborting stops the BROWSER waiting. The model keeps generating and the
+    // call is still billed -- there is no way to recall a request in flight, and
+    // saying otherwise in the UI would be a lie about what the button does.
+    signal: opts.signal,
   });
   if (!r.ok){
     let detail = '';

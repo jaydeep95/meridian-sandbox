@@ -168,8 +168,21 @@ function actionChip(label, href){
   body.scrollTop = body.scrollHeight;
 }
 
+let inflight = null;   // AbortController for the request being waited on
+
 async function ask(text){
-  msg('user', esc(text));
+  // A user message is clickable to load it back into the input. Retyping a
+  // 90-character question to change one word is the kind of friction that shows
+  // on stage, and every re-ask in direct mode costs real money -- so editing
+  // beats retyping twice over.
+  const mine = msg('user', esc(text)
+    + '<button class="editbtn" title="edit this question">edit</button>');
+  mine.querySelector('.editbtn').onclick = () => {
+    const input = document.getElementById('chat-input');
+    input.value = text;
+    input.focus();
+    input.setSelectionRange(text.length, text.length);
+  };
   const ids = [...new Set((text.match(ID_RE) || []))];
 
   const route = ROUTES.find(r => r.test.test(text));
@@ -198,18 +211,34 @@ async function ask(text){
   // a traversal and is quick. Saying which is running, and that it is slow,
   // is the difference between waiting and assuming it has hung.
   const chosen = service.mode();
-  const pending = msg('bot', chosen === 'direct'
-    ? '<span style="color:var(--text-500)">reading the whole estate — this takes '
-      + '30–60s…</span>'
-    : '<span style="color:var(--text-500)">asking the reasoning service…</span>');
+  const pending = msg('bot', (chosen === 'direct'
+      ? '<span style="color:var(--text-500)">reading the whole estate — this takes '
+        + '30–60s…</span>'
+      : '<span style="color:var(--text-500)">asking the reasoning service…</span>')
+    + ' <button class="stopbtn">stop</button>');
+
+  // STOP stops the browser waiting. It does NOT cancel the model, which keeps
+  // generating and is still billed -- a request in flight cannot be recalled,
+  // and a button that implied otherwise would be lying about what it did.
+  inflight = new AbortController();
+  pending.querySelector('.stopbtn').onclick = () => inflight?.abort();
+
   try {
-    const res = await service.ask(text);
+    const res = await service.ask(text, { signal: inflight.signal });
     pending.remove();
     renderAnswer(res);
   } catch (err) {
     pending.remove();
-    msg('bot', '<span style="color:var(--red)">The reasoning service did not answer.</span>'
-      + (err?.message ? `<div class="planline warn">${esc(err.message)}</div>` : ''));
+    if (err?.name === 'AbortError'){
+      msg('bot', '<span style="color:var(--text-500)">Stopped waiting.</span>'
+        + '<div class="planline warn">The request was already sent, so it still '
+        + 'completes and is still billed. Nothing was cancelled at the model.</div>');
+    } else {
+      msg('bot', '<span style="color:var(--red)">The reasoning service did not answer.</span>'
+        + (err?.message ? `<div class="planline warn">${esc(err.message)}</div>` : ''));
+    }
+  } finally {
+    inflight = null;
   }
   offerChip();
 }
