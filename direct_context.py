@@ -1,0 +1,161 @@
+"""L3 and L4 -- per-question detail, and the prompt it goes into.
+
+L0 gives the model the whole estate as metadata and precomputed verdicts. That is
+enough to know WHICH artifacts matter and never enough to reason about one: a
+test's steps, a story's business rules, a defect's root cause and a function's
+source are the bulk of the raw estate (413,566 tokens against the map's 119,816)
+and are wanted one artifact at a time.
+
+So L3 fetches depth for the few artifacts a question actually named, and L4 puts
+map and detail into a prompt shaped by the governing skill document.
+
+TWO THINGS HERE ARE LOAD-BEARING AND BOTH WERE LEARNED THE HARD WAY.
+
+CITATIONS COME FIRST. The first end-to-end run asked for the report and then the
+citations. It hit stop=max_tokens at 16,000 tokens still writing the report and
+never reached them -- 0 cited, 0 verified, with the verification layer producing
+nothing at all. Anything the answer must not lose goes before the part that can
+run long.
+
+THE MAP GOES IN `system`, ALONE. Prompt caching is a prefix match, so everything
+before the breakpoint must be byte-identical on every call. The map is; the
+policy varies by skill and the detail and question vary per call. Putting the map
+in the system block by itself gives one cache entry serving every question rather
+than three serving one skill each. Reading the estate before the instructions is
+slightly unnatural prose order and worth roughly 10x on input cost.
+"""
+
+from __future__ import annotations
+
+import json
+
+# A question names one or two artifacts; their neighbourhood is what gives the
+# answer somewhere to go. Unbounded it is the whole graph again, so it is capped
+# -- and the cap is per question, not per artifact, so naming three stories does
+# not triple the payload.
+MAX_FOCUS = 6
+MAX_NEIGHBOURS = 30
+MAX_CODE_REFS = 2
+MAX_NEIGHBOUR_BODIES = 12
+
+
+def expand(engine, ids: list[str], skill_name: str = "") -> dict:
+    """L3 -- everything worth knowing about the artifacts this question named.
+
+    Reuses the engine's own accessors rather than reimplementing them:
+    `artifact_body` already encodes the asymmetry (QA artifacts carry content,
+    code nodes deliberately do not), `artifact_history` already surfaces change
+    entries, and `code_source_ref` already fetches a snippet on demand.
+    """
+    from reasoning_server import node_kind      # local: avoids a circular import
+
+    focus, seen = [], set()
+    for node_id in ids[:MAX_FOCUS]:
+        entity = engine.entity_of(node_id)
+        seen.add(node_id)
+        focus.append({"id": node_id, "kind": entity.kind, "title": entity.title,
+                      "fields": entity.key_fields, "content": entity.body,
+                      "history": entity.history})
+
+    # One hop out, with bodies for the nearest few. A neighbour's identity is
+    # usually enough -- its body matters only when the answer will talk about it,
+    # and the nearest ones are the ones it will talk about.
+    neighbourhood, bodies_spent = [], 0
+    for node_id in ids[:MAX_FOCUS]:
+        for other, edge, direction in engine.data.neighbours(node_id):
+            if other in seen or len(neighbourhood) >= MAX_NEIGHBOURS:
+                continue
+            seen.add(other)
+            row = {"id": other, "kind": node_kind(other), "rel": edge["rel"],
+                   "direction": direction, "status": edge.get("status"),
+                   "confidence": edge.get("confidence"),
+                   "title": engine.data.title(other)}
+            if bodies_spent < MAX_NEIGHBOUR_BODIES:
+                body = engine.artifact_body(other)
+                if body:
+                    row["content"] = body
+                    bodies_spent += 1
+            neighbourhood.append(row)
+
+    code = []
+    for node_id in ids:
+        if len(code) >= MAX_CODE_REFS:
+            break
+        ref = engine.code_source_ref(node_id)
+        if ref:
+            code.append({"path": ref.path, "symbol": ref.symbol,
+                         "lines": ref.lines, "source": ref.snippet})
+
+    detail = {"focus": focus, "neighbourhood": neighbourhood, "code": code}
+
+    # Typed entity fields are what make test data derivable rather than invented
+    # -- Covenant.operator is min|max, Facility.state has six values including
+    # Cancelled. Only the design-facing skills need them, and only the entities
+    # the question is actually about: shipping all eleven schemas cost 12,663
+    # chars where two were wanted. EntityIndex.find matches names appearing in
+    # the artifact text, which is the relevance signal already available.
+    if skill_name in ("coverage", "test_automation"):
+        text = " ".join(str(v) for row in focus
+                        for v in (row["title"], json.dumps(row["content"], default=str)))
+        named = [x["name"] for x in engine.entity_index.find(text)]
+        wanted = named or list(engine.entity_index.entities)   # nothing matched: send all
+        detail["entities"] = {
+            name: {field: {"type": spec["type"], "states": spec["states"],
+                           "numeric": spec["numeric"], "nullable": spec["nullable"]}
+                   for field, spec in engine.entity_index.entities[name]["fields"].items()}
+            for name in wanted}
+
+    return detail
+
+
+PREAMBLE = """You are an AI {label} for a software QA team.
+
+POLICY -- quoted from {doc}, your team's authored {label} skill. Follow it.
+{rules}
+
+ANSWER IN TWO PARTS, IN THIS ORDER.
+
+PART 1 -- CITATIONS. One json array, nothing before it:
+[{{"claim":"<short factual claim>","edge":"<A> --<rel>--> <B>"}}, ...]
+Every relationship your report asserts must appear here, and every edge must be
+one that exists in the data. If you assert no relationships, write [].
+
+PART 2 -- REPORT. These sections, in this order, each name on its own line.
+Omit a section entirely when the data does not support it.
+{sections}
+
+CONSTRAINTS
+- Use ONLY the ESTATE and DETAIL given. Invent nothing.
+- Never assert a relationship the data does not contain.
+- Coverage verdicts are PRECOMPUTED in the estate. Read them; do not recompute.
+- Where the data is insufficient for a section, write exactly: Insufficient context.
+- Be concise. Tables and short lines, not paragraphs of prose.
+- Plain text. No markdown headers, no bullets, no numbered lists.
+
+DETAIL for the artifacts this question names:
+{detail}
+
+QUESTION: {question}
+"""
+
+
+def build_prompt(view, detail: dict, question: str) -> str:
+    """L4 -- the user message. The estate is NOT here; it is the cached system."""
+    return PREAMBLE.format(
+        label=view.label, doc=view.doc.path, rules=view.rules,
+        sections="\n".join(view.output_sections),
+        detail=json.dumps(detail, separators=(",", ":"), default=str),
+        question=question)
+
+
+def system_blocks(map_text: str) -> list[dict]:
+    """The estate as a cached system block.
+
+    `cache_control` marks the prefix; the map is byte-identical on every call so
+    the whole thing is a cache hit from the second question onward. Anything
+    varying must stay out of this block -- a timestamp here would not fail, it
+    would silently cost ten times as much.
+    """
+    return [{"type": "text",
+             "text": "ESTATE -- the full QA context for this product.\n" + map_text,
+             "cache_control": {"type": "ephemeral"}}]
