@@ -66,6 +66,19 @@ plus the tests that produced it.
 | Map v1 | 174,385 | $0.97 | $0.19 |
 | **Map v2** | **91,892** | **$0.56** | **$0.15** |
 
+> **Correction: map v2 is a COST and CORRECTNESS win, not a latency one.**
+> Measured afterwards: input size barely affects latency because prefill is
+> parallel — 1,830 input tokens answered in 2 s, 67,164 in 5 s. Latency is
+> almost entirely OUTPUT generation, which runs sequentially at 55–86 tok/s:
+>
+> ```
+> out    400 tok →  7 s        out  1,208 tok → 14 s        out  2,941 tok → 42 s
+> ```
+>
+> So the 197 s was 16,000 output tokens ÷ ~80 tok/s. The model wrote a
+> 12,000-word report because I gave it a 16,000 ceiling and an eight-section
+> contract. **The latency lever is answer length, not map size.**
+
 **47% smaller, and coverage verdicts stop being something the model computes.**
 Deterministic where determinism matters; the model where judgement matters.
 Sanity check on the derived state: 279 covered · 59 uncovered · 17 stale-only.
@@ -216,10 +229,12 @@ rollup counts deterministically and compares.
 
 ### Risks for a Sunday demo
 
-- **Latency is the real risk: 197 s measured** on a cold call at effort `high`
-  with a 16,000-token ceiling. Mitigations, in order of effect: map v2 (halves
-  the input), `effort: medium` for coverage and reporting questions, cap output
-  at 4,000, and warm the cache with a throwaway question before the room.
+- **Latency is the real risk: 197 s measured** at effort `high` with a
+  16,000-token ceiling. Mitigations **in order of actual effect**, corrected by
+  measurement: cap output at ~2,000 (the whole story — 25-30 s); trim the
+  contract from 8 sections to 4 for demo questions; ask for tables rather than
+  prose paragraphs; `effort: medium` where judgement is not needed. Map size and
+  the prompt cache barely move latency — they move cost.
 - **Non-determinism.** The same question can route or phrase differently run to run. Rehearse the exact wording you will use, and keep `mode=graph` as the fallback.
 - **Cost.** ~$0.13/question warm, ~$0.66 cold. Immaterial for a demo, material for a product.
 - **It does not scale past this dataset.** 98 stories fits in a prompt; 8,000 does not. If asked, that is what the retrieval layer is for — and it still exists behind `mode=graph`.
