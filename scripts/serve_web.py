@@ -18,6 +18,7 @@ from __future__ import annotations
 import functools
 import http.server
 import socketserver
+from urllib.parse import urlparse
 import sys
 from pathlib import Path
 
@@ -42,6 +43,33 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
     def send_response(self, code, message=None):        # keep the log quiet-ish
         super().send_response(code, message)
 
+    def translate_path(self, path):
+        """Serve /qcf-console.html as well as /web/qcf-console.html.
+
+        Moving the document root to the repo fixed the data paths and broke
+        every URL already typed or bookmarked: the pages went from / to /web/
+        with no redirect, so the obvious address 404s. Where the files sit is
+        an implementation detail and should not be something to remember
+        mid-demo. If a path is absent at the root but present under web/,
+        serve that instead.
+        """
+        resolved = super().translate_path(path)
+        if Path(resolved).exists():
+            return resolved
+        clean = urlparse(path).path.lstrip("/")
+        if clean and not clean.startswith(("web/", "data/")):
+            candidate = ROOT / "web" / clean
+            if candidate.exists():
+                return str(candidate)
+        return resolved
+
+    def do_GET(self):
+        if urlparse(self.path).path in ("", "/"):      # bare host -> a real screen
+            self.send_response(302)
+            self.send_header("Location", HOME)
+            self.end_headers()
+            return
+        super().do_GET()
 
 def main() -> int:
     if not (ROOT / "web").is_dir() or not (ROOT / "data").is_dir():
