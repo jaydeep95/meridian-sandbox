@@ -48,7 +48,7 @@ EFFORT = {"impact_analysis": "medium", "test_automation": "high", "coverage": "m
 # 4,000 truncated a brief impact answer; 6,000 completed it with room to spare
 # (3,406 used). Headroom costs nothing when unused -- generation stops at
 # end_turn, not at the ceiling.
-MAX_TOKENS = 6000
+MAX_TOKENS = 8000
 
 # THE SECOND LEVER, and the one that does not truncate. Raising the ceiling buys
 # a complete answer at a linear cost in seconds; asking for fewer sections buys
@@ -59,7 +59,8 @@ MAX_TOKENS = 6000
 BRIEF = {
     "impact_analysis": ("Change Summary", "Impact Map", "Regression Recommendation",
                         "Exclusions", "Confidence"),
-    "coverage": ("Executive Summary", "Coverage", "Test Design", "Confidence"),
+    "coverage": ("Executive Summary", "Coverage", "Test Design", "Test Data",
+                 "Confidence"),
     "test_automation": ("Automation Assessment", "New Automation", "Confidence"),
 }
 

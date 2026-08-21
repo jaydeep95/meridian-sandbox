@@ -122,6 +122,34 @@ def expand(engine, ids: list[str], skill_name: str = "") -> dict:
     return detail
 
 
+# WHY THIS EXISTS. Asked for "at least 1 positive, 1 negative and 1 edge case per
+# AC", the engine returned cases that were all variations of the happy path. The
+# model was not ignoring the question -- the answer contract it was handed had
+# nowhere to PUT the answer: qa_lead.md's Recommended Tests table is
+# ID|Scenario|Technique|AC|Risk|Priority, with no column for the type. A shape
+# with no slot for a distinction will not produce the distinction.
+#
+# Rather than rewrite the team's authored policy document, the contract is
+# extended here, and only when test design is actually being asked for. Each type
+# is tied to evidence already in the L3 payload -- AC `kind`, the story's
+# negative_scenarios, typed entity fields -- so a typed case stays derived rather
+# than invented, which is the whole premise of the estate.
+TEST_DESIGN_SHAPE = """
+TEST DESIGN -- CASE TYPES. Recommended Tests must be TYPED, and the type must be
+visible: add a Type column holding exactly one of positive, negative, or edge.
+- positive: the criterion met on its stated path.
+- negative: the criterion violated and correctly refused. The story's
+  negative_scenarios are the authored ones; an AC of kind business_rule implies
+  the rule broken; a permission or state guard implies the disallowed actor or state.
+- edge: a value at or just across a limit. An AC of kind boundary names the limit;
+  the typed entity fields in DETAIL give ranges, permitted states and nullability.
+Cover EVERY acceptance criterion, and give each at least one positive, one
+negative and one edge case. Where the DETAIL genuinely will not support a type
+for a criterion, name that criterion and say what is missing -- do not silently
+drop it, and do not pad with a reworded duplicate of another case.
+"""
+
+
 PREAMBLE = """You are an AI {label} for a software QA team.
 
 THE QUESTION YOU ARE ANSWERING:
@@ -180,9 +208,13 @@ def build_prompt(view, detail: dict, question: str,
     five sections that matter and get a COMPLETE answer rather than a truncated
     one. `max_citations` caps the other claim on the same budget.
     """
+    wanted = list(sections if sections else view.output_sections)
+    laid_out = "\n".join(wanted)
+    if any(s.lower() == "test design" for s in wanted):
+        laid_out += "\n" + TEST_DESIGN_SHAPE
     return PREAMBLE.format(
         label=view.label, doc=view.doc.path, rules=view.rules,
-        sections="\n".join(sections if sections else view.output_sections),
+        sections=laid_out,
         max_citations=max_citations,
         detail=json.dumps(detail, separators=(",", ":"), default=str),
         question=question)

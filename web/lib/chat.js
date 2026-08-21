@@ -21,26 +21,17 @@ const ID_RE = /\b(?:PBI-\d{3}(?:-AC\d+)?|TC-\d{3}|PW-\d{3}|DEF-\d{3}|WF-[A-Z][A-
 /* Navigation intents are matched BEFORE the reasoning service is consulted:
    "show me coverage" is a request to go somewhere, not a graph question. */
 const ROUTES = [
-  // `action:true` means no answer can satisfy this — it is a request to DO
-  // something, so the chat hands off rather than burning a call on a reply that
-  // will miss.
-  //
-  // THIS ROUTE USED TO SWALLOW TEST AUTHORING AND MUST NOT. It matched
-  // /write tests?|create tests?|generate tests?/, and "write testcases for
-  // PBI-057" contains "write test", so a request to DESIGN test cases was
-  // answered with "I can't write a script here" and never reached the service at
-  // all. That premise was true when only the deterministic engine existed and is
-  // false now: direct mode authors test cases, with steps and data, from the
-  // acceptance criteria and the entity schema.
-  //
-  // What still belongs here is generating runnable CODE -- a spec file, a page
-  // object -- which needs the review gate on the Automation screen. Designing a
-  // test case is not that.
-  { id:'automation', action:true,
-    test:/\b(?:write|create|generate|build|scaffold)\b[^.?!]{0,40}\b(?:script|spec|page ?object|playwright|selenium|cypress)\b/i,
-    reply:'Generated code goes through the review step rather than a chat bubble. '
-        + 'I’ve queued the gaps so you can pick a design, choose a framework, and review the output. '
-        + 'If you wanted test cases <i>designed</i> rather than coded, ask again without the word “script”.',
+  // THERE IS NO LONGER AN ACTION HANDOFF. This list used to carry an entry with
+  // action:true that answered "write test cases" with "go to the Automation
+  // screen" and never called the service. Every question now reaches the
+  // reasoning engine and the engine's answer is what you see; these routes only
+  // offer a screen alongside an answer, and only when you asked to GO somewhere.
+  // Navigation only. "open automation queue" should still land on the screen;
+  // "write a playwright spec for TC-027" is a question and goes to the engine.
+  // The short-circuit above requires isPureNav, so this entry cannot swallow an
+  // authoring request the way its action:true predecessor did.
+  { id:'automation', test:/automation|automate|playwright|page ?object/i,
+    reply:'Opening the automation queue.',
     chip:'Open Automation queue ▸', href:'qa-automation.html',
     param:(ids) => ids.length ? `?seed=${encodeURIComponent(ids[0])}` : '' },
   { id:'impact', test:/impact|blast radius|if i change|if we change|regression|ripple|downstream/i,
@@ -201,12 +192,15 @@ async function ask(text){
   // no point offering a chip to the screen you are already looking at
   const chipHref = route && here !== route.href
     ? route.href + (route.param?.(ids, text) || '') : null;
-  const offerChip = () => { if (chipHref) actionChip(route.chip, chipHref); };
+  // Only offered when the question was a request to GO somewhere. Appending
+  // "Open Coverage" to every answered question reads as the assistant deflecting
+  // to a screen instead of answering, which is what it used to do.
+  const offerChip = (navOnly) => { if (chipHref && navOnly) actionChip(route.chip, chipHref); };
 
   // 1. pure navigation, or an action no primitive can answer — go there directly
-  if (route && chipHref && (route.action || isPureNav(text))){
+  if (route && chipHref && isPureNav(text)){
     msg('bot', esc(route.reply));
-    offerChip();
+    offerChip(true);
     return;
   }
 
@@ -215,7 +209,7 @@ async function ask(text){
     msg('bot', '<span style="color:var(--red)">The reasoning service is offline.</span> '
       + 'Start it with <b>python reasoning_server.py</b>'
       + (chipHref ? ' — or jump straight to the screen:' : '.'));
-    offerChip();
+    offerChip(true);
     return;
   }
   // Direct mode reads the whole estate and takes tens of seconds; graph mode is
@@ -251,14 +245,40 @@ async function ask(text){
   } finally {
     inflight = null;
   }
-  offerChip();
+  offerChip(false);
+}
+
+/* The engine answers in plain text with section names on their own lines, which
+   is what its prompt asks for. esc() alone put that through innerHTML, where
+   HTML collapses every newline -- a four-section test-design report arrived as
+   one unbroken paragraph with the headings buried mid-sentence. It was not that
+   the engine failed to write the cases; you could not SEE them.
+
+   The engine tells us which sections it asked for (output_sections), so headings
+   are matched rather than guessed. Everything else keeps its line breaks. */
+function renderReport(text, sections){
+  const known = new Set((sections || []).map(s => s.toLowerCase().replace(/[^a-z]/g, '')));
+  const norm = s => s.toLowerCase().replace(/[^a-z]/g, '');
+  const out = [];
+  for (const raw of String(text).split(/\r?\n/)){
+    const line = raw.trimEnd();
+    const bare = line.trim().replace(/:$/, '');
+    if (bare && known.has(norm(bare))){
+      out.push(`<div class="rsec">${esc(bare)}</div>`);
+    } else if (!line.trim()){
+      out.push('<div class="rgap"></div>');
+    } else {
+      out.push(`<div class="rline">${esc(line)}</div>`);
+    }
+  }
+  return out.join('');
 }
 
 function renderAnswer(res){
   // answer_prose is the model's wording; summary is the deterministic sentence it
   // was asked to reword. If the fabrication guard rejected it, they are identical.
   const prose = res.answer_prose || res.summary || '';
-  let html = esc(prose);
+  let html = renderReport(prose, res.output_sections);
 
   const plan = res.plan || {};
   if (plan.primitive){

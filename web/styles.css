@@ -431,3 +431,12 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
 .stopbtn:hover, .editbtn:hover { color: var(--text-900, #111a1d); border-color: currentColor; }
 .editbtn { opacity: 0; transition: opacity .12s; }
 .chat-msg.user:hover .editbtn, .editbtn:focus-visible { opacity: 1; }
+
+/* Reports from the reasoning engine are plain text with meaningful line breaks;
+   HTML would collapse them. Indented continuation lines (test steps, table rows)
+   keep their leading spaces so a Given/When/Then still reads as one. */
+.chat-msg .rsec{font-weight:700;color:var(--teal-700);margin:10px 0 3px;
+  font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.chat-msg .rsec:first-child{margin-top:0}
+.chat-msg .rline{white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-msg .rgap{height:6px}
