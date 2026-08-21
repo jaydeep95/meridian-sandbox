@@ -30,21 +30,41 @@ export async function probe(){
 /** Poll every 15s so the pill self-heals when the service starts or stops. */
 export function watch(interval = 15000){ probe(); return setInterval(probe, interval); }
 
-/* Which answering mode /ask uses. Persisted so a demo does not silently revert
-   to the other one on a page change -- the two answer the same question very
-   differently and finding out mid-sentence is the wrong time. */
+/* Which answering mode /ask uses.
+
+   THE CLIENT NO LONGER HAS AN OPINION BY DEFAULT. It used to default to 'graph'
+   and send that field on every request. The server resolves the mode as
+   `payload.get("mode") or self.default_mode`, so a value that is always present
+   always wins: starting the service with --default-mode direct changed nothing
+   for the browser, and the flag looked broken while behaving exactly as written.
+
+   localStorage made it worse by being per-ORIGIN. The pages have been served
+   from more than one port, and a toggle set on :8077 is simply not there on
+   :8078 -- so the preference appeared to reset itself for no visible reason.
+
+   Now the field is omitted unless someone actually picked a mode, the server
+   default applies, and an explicit choice still overrides it. */
 const MODE_KEY = 'qcf.mode';
-export function mode(){ return localStorage.getItem(MODE_KEY) || 'graph'; }
+export function serverDefault(){
+  return state.health?.direct_mode?.default ? 'direct' : 'graph';
+}
+/** The mode that WILL be used: an explicit choice, else whatever the server says. */
+export function mode(){ return localStorage.getItem(MODE_KEY) || serverDefault(); }
+export function modeIsExplicit(){ return !!localStorage.getItem(MODE_KEY); }
 export function setMode(next){ localStorage.setItem(MODE_KEY, next); }
+export function clearMode(){ localStorage.removeItem(MODE_KEY); }
 export function directAvailable(){ return !!state.health?.direct_mode?.available; }
 
 export async function ask(question, opts = {}){
-  const chosen = opts.mode || mode();
+  // Omitted when nothing was explicitly chosen, so the server's --default-mode
+  // decides. Sending a value here silently overrides it.
+  const chosen = opts.mode || (modeIsExplicit() ? mode() : null);
   const r = await fetch(`${SVC}/ask`, {
     method:'POST', headers:{'Content-Type':'application/json'},
     // brief keeps the report inside its token budget: the full contract wants
     // more than 6k output tokens and comes back truncated mid-sentence.
-    body: JSON.stringify({ question, mode: chosen, brief: true }),
+    body: JSON.stringify(chosen ? { question, mode: chosen, brief: true }
+                                : { question, brief: true }),
     // Aborting stops the BROWSER waiting. The model keeps generating and the
     // call is still billed -- there is no way to recall a request in flight, and
     // saying otherwise in the UI would be a lie about what the button does.
