@@ -21,15 +21,26 @@ const ID_RE = /\b(?:PBI-\d{3}(?:-AC\d+)?|TC-\d{3}|PW-\d{3}|DEF-\d{3}|WF-[A-Z][A-
 /* Navigation intents are matched BEFORE the reasoning service is consulted:
    "show me coverage" is a request to go somewhere, not a graph question. */
 const ROUTES = [
-  // `action:true` means no query primitive can answer this — it is a request to
-  // DO something, not to know something. Writing a script is generative work the
-  // deterministic engine cannot produce and the fabrication guard would reject,
-  // so it always hands off to the Automation screen instead of burning a model
-  // call on an answer that will miss.
+  // `action:true` means no answer can satisfy this — it is a request to DO
+  // something, so the chat hands off rather than burning a call on a reply that
+  // will miss.
+  //
+  // THIS ROUTE USED TO SWALLOW TEST AUTHORING AND MUST NOT. It matched
+  // /write tests?|create tests?|generate tests?/, and "write testcases for
+  // PBI-057" contains "write test", so a request to DESIGN test cases was
+  // answered with "I can't write a script here" and never reached the service at
+  // all. That premise was true when only the deterministic engine existed and is
+  // false now: direct mode authors test cases, with steps and data, from the
+  // acceptance criteria and the entity schema.
+  //
+  // What still belongs here is generating runnable CODE -- a spec file, a page
+  // object -- which needs the review gate on the Automation screen. Designing a
+  // test case is not that.
   { id:'automation', action:true,
-    test:/automat|automate|create tests?|write tests?|generate tests?|write .*(script|spec)|build tests?/i,
-    reply:'I can’t write a script here — generated code needs the review step. '
-        + 'I’ve queued the gaps so you can pick a design, choose a framework, and review the output.',
+    test:/\b(?:write|create|generate|build|scaffold)\b[^.?!]{0,40}\b(?:script|spec|page ?object|playwright|selenium|cypress)\b/i,
+    reply:'Generated code goes through the review step rather than a chat bubble. '
+        + 'I’ve queued the gaps so you can pick a design, choose a framework, and review the output. '
+        + 'If you wanted test cases <i>designed</i> rather than coded, ask again without the word “script”.',
     chip:'Open Automation queue ▸', href:'qa-automation.html',
     param:(ids) => ids.length ? `?seed=${encodeURIComponent(ids[0])}` : '' },
   { id:'impact', test:/impact|blast radius|if i change|if we change|regression|ripple|downstream/i,
