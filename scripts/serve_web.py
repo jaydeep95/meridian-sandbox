@@ -49,7 +49,21 @@ def main() -> int:
         return 1
     handler = functools.partial(NoCache, directory=str(ROOT))
     socketserver.TCPServer.allow_reuse_address = False
-    with socketserver.TCPServer(("127.0.0.1", PORT), handler) as httpd:
+    # A raw WinError 10048 traceback is a bad way to learn the port is busy,
+    # and it is the COMMON case here: the previous run is usually still up.
+    try:
+        httpd = socketserver.TCPServer(("127.0.0.1", PORT), handler)
+    except OSError as exc:
+        print(f"cannot bind 127.0.0.1:{PORT} -- {exc}", file=sys.stderr)
+        print("Something already owns that port. Stop it with:", file=sys.stderr)
+        print(f"  Get-NetTCPConnection -LocalPort {PORT} -State Listen | "
+              f"ForEach-Object {{ Stop-Process -Id $_.OwningProcess -Force }}",
+              file=sys.stderr)
+        print(f"Or serve on another port:  python scripts/serve_web.py {PORT + 1}",
+              file=sys.stderr)
+        return 1
+    with httpd:
+
         print(f"serving {ROOT} on http://localhost:{PORT}  (no-store)")
         print(f"open  http://localhost:{PORT}{HOME}")
         print("the reasoning service is separate: python reasoning_server.py")
