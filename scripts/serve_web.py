@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve web/ with caching turned OFF.  python scripts/serve_web.py  -> :8078
+"""Serve the project with caching OFF.  python scripts/serve_web.py  -> :8078
 
 WHY THIS EXISTS. A fix to lib/chat.js was committed and verified, and the
 browser kept showing the reply from two commits earlier. Nothing was wrong with
@@ -21,7 +21,14 @@ import socketserver
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent / "web"
+# DOCUMENT ROOT IS THE REPO, NOT web/. The screens fetch "../data/fabric/..."
+# relative to themselves, and SimpleHTTPRequestHandler will not serve outside
+# its root -- rooted at web/, every data path 404s, loadFabric() returns false
+# and the UI falls back to its drag-and-drop "load the JSON yourself" panel.
+# Rooting here makes /web/qa-coverage.html resolve ../data/ to /data/, which is
+# the layout the pages were written against.
+ROOT = Path(__file__).resolve().parent.parent
+HOME = "/web/qa-coverage.html"
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8078
 
 
@@ -37,13 +44,14 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
 
 
 def main() -> int:
-    if not ROOT.is_dir():
-        print(f"no web directory at {ROOT}", file=sys.stderr)
+    if not (ROOT / "web").is_dir() or not (ROOT / "data").is_dir():
+        print(f"expected web/ and data/ under {ROOT}", file=sys.stderr)
         return 1
     handler = functools.partial(NoCache, directory=str(ROOT))
-    socketserver.TCPServer.allow_reuse_address = True
+    socketserver.TCPServer.allow_reuse_address = False
     with socketserver.TCPServer(("127.0.0.1", PORT), handler) as httpd:
         print(f"serving {ROOT} on http://localhost:{PORT}  (no-store)")
+        print(f"open  http://localhost:{PORT}{HOME}")
         print("the reasoning service is separate: python reasoning_server.py")
         try:
             httpd.serve_forever()
