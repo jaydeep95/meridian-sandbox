@@ -631,6 +631,11 @@ PROMPT_PREFIX = skills.prompt_prefix()
 
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-opus-5")
 
+# Above this many output tokens a non-streaming request is treated as a long
+# request and can time out having produced the whole answer. Streaming above
+# it costs nothing and removes the failure.
+STREAM_ABOVE = 4000
+
 
 class ClaudeClient:
     """Anthropic-backed generator. The only LLM provider in this service.
@@ -766,15 +771,30 @@ class ClaudeClient:
             body += ("\n\nReply with ONE json object matching this schema and "
                      f"nothing else:\n{json.dumps(fmt, separators=(',', ':'))}")
         try:
-            message = self._client.messages.create(
-                model=self.model,
-                max_tokens=max(num_predict, 64),
+            budget = max(num_predict, 64)
+            request = {
+                "model": self.model,
+                "max_tokens": budget,
                 # effort low: this is a rewrite, not a reasoning task. Thinking
                 # stays adaptive (the Opus 5 default) -- disabling it is the
                 # documented cause of stray tags leaking into visible text.
-                output_config={"effort": "low"},
-                messages=[{"role": "user", "content": body}],
-            )
+                "output_config": {"effort": "low"},
+                "messages": [{"role": "user", "content": body}],
+            }
+            # STREAM WHEN THE OUTPUT COULD BE LONG. A non-streaming request with
+            # a large max_tokens is rejected as a long request: designing test
+            # cases for one story at max_tokens=12000 died after 93 seconds with
+            # APITimeoutError, having generated everything and delivered none of
+            # it. Streaming is the documented shape for long outputs; the
+            # accumulated final message is identical either way, so only the
+            # transport changes.
+            if budget > STREAM_ABOVE:
+                with self._client.messages.stream(
+                        **request, timeout=timeout or 600.0) as stream:
+                    message = stream.get_final_message()
+            else:
+                message = self._client.messages.create(
+                    **request, timeout=timeout or self.timeout)
             self.failures = 0
             self.last_error = None
             self.calls += 1
