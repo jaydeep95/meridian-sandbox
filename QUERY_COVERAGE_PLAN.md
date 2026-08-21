@@ -3,7 +3,8 @@
 A definitive plan against the 45 supplied queries. Every claim below is measured
 against the current build, not estimated.
 
-**No code has been changed for this document.**
+Section 2.5 tracks what has since been built. Everything else describes the
+baseline as measured before any of it.
 
 ---
 
@@ -74,37 +75,56 @@ for its own recommendation. Neither concept exists.
 
 ---
 
+## 2.5 Progress
+
+| | |
+|---|---|
+| Done | **C1** — symbol resolution. Impact queries seeded 2/9 → 9/9. |
+| Next | **C2** — the shared verdict model, 3 h. Unblocks C3 and C5. |
+| Spent / planned | 0.5 h of 30 h |
+
+Gates currently green: `validate_poc` 10/10 · `verify_routing` 55/55 ·
+golden traces unchanged · eval F1 88% · determinism byte-identical.
+
+**Still true after C1, and worth not overstating:** the impact family now seeds
+and traverses, which is what C1 promised. Two of those queries remain
+unsatisfying for reasons C1 was never going to fix — *"high-risk gaps introduced
+by the change to authenticate"* has no "gap" vocabulary (C2), and *"dependency
+chain between listUsers and PBI-002"* still routes to `code_lookup` (C10).
+
+---
+
 ## 3. The capabilities, and what each unlocks
 
 Deduplicated across the 45 queries. "Queries" counts those that need it.
 
-| # | Capability | Queries | Effort |
-|---|---|---:|---:|
-| C1 | **Symbol resolution** — camelCase, file paths, `Class.method`, fuzzy near-miss | 8 | **0.5 h** |
-| C2 | **Shared verdict model** — covered/partial/uncovered, evidence quality, AC testability. One implementation, Python, exported for the UI | 12 | 3 h |
-| C3 | **Portfolio rollup** — counts and percentages by verdict, per release/sprint | 5 | 2 h |
-| C4 | **Composition** — sort, rank, top-N, scope by sprint/release/module/criticality | 9 | 3 h |
-| C5 | **Verdict explanation** — "why is X Uncovered", "which ACs contribute" | 5 | 2 h |
-| C6 | **Test laydown + authoring** — existing tests in full, positive/negative/edge, AC-to-test map with gaps flagged | 10 | 4 h |
-| C7 | **Test data generation** — from `EntityIndex` field types, unions, nullability | 5 | 3 h |
-| C8 | **Recommendation provenance** — why proposed, from which AC text, what assertion | 5 | 2 h |
-| C9 | **Conversation memory** — ids and intents, re-retrieved not recalled | 4 | 4 h |
-| C10 | **Path between two nodes** — `listUsers` → PBI-002 | 1 | 1.5 h |
-| C11 | **Entity ranges** — "TC-001 through TC-003" | 1 | 1 h |
-| C12 | **Baseline comparison** — this release vs last | 1 | 3 h |
-| C13 | **Output format control** — "one paragraph for standup" | 1 | 1 h |
+| # | Capability | Queries | Effort | Status |
+|---|---|---:|---:|---|
+| C1 | **Symbol resolution** — camelCase, file paths, `Class.method` | 8 | 0.5 h | ✅ **done** `fcbd6cf` |
+| C2 | **Shared verdict model** — covered/partial/uncovered, evidence quality, AC testability. One implementation, Python, exported for the UI | 12 | 3 h | next |
+| C3 | **Portfolio rollup** — counts and percentages by verdict, per release/sprint | 5 | 2 h | |
+| C4 | **Composition** — sort, rank, top-N, scope by sprint/release/module/criticality | 9 | 3 h | |
+| C5 | **Verdict explanation** — "why is X Uncovered", "which ACs contribute" | 5 | 2 h | |
+| C6 | **Test laydown + authoring** — existing tests in full, positive/negative/edge, AC-to-test map with gaps flagged | 10 | 4 h | |
+| C7 | **Test data generation** — from `EntityIndex` field types, unions, nullability | 5 | 3 h | |
+| C8 | **Recommendation provenance** — why proposed, from which AC text, what assertion | 5 | 2 h | |
+| C9 | **Conversation memory** — ids and intents, re-retrieved not recalled | 4 | 4 h | |
+| C10 | **Path between two nodes** — `listUsers` → PBI-002 | 1 | 1.5 h | |
+| C11 | **Entity ranges** — "TC-001 through TC-003" | 1 | 1 h | |
+| C12 | **Baseline comparison** — this release vs last | 1 | 3 h | |
+| C13 | **Output format control** — "one paragraph for standup" | 1 | 1 h | |
 
-**30 hours.** Coverage of the 45 rises as follows:
+**30 hours, of which 0.5 is spent.** Coverage of the 45 rises as follows:
 
-| After | Answerable |
-|---|---|
-| today | 5 / 45 |
-| C1 | 12 / 45 |
-| + C2, C5 | 22 / 45 |
-| + C3, C4 | 31 / 45 |
-| + C6, C7, C8 | 41 / 45 |
-| + C9, C10, C11, C13 | 44 / 45 |
-| + C12 | 45 / 45 |
+| After | Answerable | |
+|---|---|---|
+| at baseline | 5 / 45 | |
+| **C1** | **~12 / 45** | ✅ **where we are now** |
+| + C2, C5 | 22 / 45 | |
+| + C3, C4 | 31 / 45 | |
+| + C6, C7, C8 | 41 / 45 | |
+| + C9, C10, C11, C13 | 44 / 45 | |
+| + C12 | 45 / 45 | |
 
 ---
 
