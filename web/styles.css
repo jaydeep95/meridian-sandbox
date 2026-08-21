@@ -495,3 +495,34 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
   border:1px solid var(--border); border-radius:var(--radius-m); padding:12px 16px; margin-top:8px; }
 .push-bar.show{ display:flex; }
 .push-bar-actions{ display:flex; gap:8px; }
+
+/* ---- Automation: configure / review / real run (lib/automation_ui.js) ---- */
+.fw-grid{ display:flex; flex-direction:column; gap:8px; }
+.fw-opt{ display:flex; align-items:flex-start; gap:11px; padding:11px 13px; cursor:pointer;
+  border:1px solid var(--border); border-radius:var(--radius-m); background:#fff; }
+.fw-opt:hover{ border-color:var(--border-strong); }
+.fw-opt.selected{ background:var(--teal-50); border-color:#BFE0D8; }
+.fw-opt input{ margin-top:3px; accent-color:var(--teal-700); }
+.fw-opt .c-tag{ flex:0 0 auto; width:38px; height:26px; border-radius:6px; background:var(--navy);
+  color:#fff; display:flex; align-items:center; justify-content:center;
+  font-family:var(--mono); font-size:10px; font-weight:600; }
+.spec-code{ background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-s);
+  padding:14px; font-size:12px; line-height:1.6; overflow-x:auto; margin:0;
+  white-space:pre; max-height:340px; overflow-y:auto; }
+.run-note{ margin-top:12px; padding:10px 12px; border-radius:var(--radius-s);
+  background:var(--bg); font-size:12.5px; color:var(--text-500); }
+.run-note.err{ background:var(--red-bg); color:var(--red); }
+.run-summary{ margin-top:12px; padding:11px 14px; border-radius:var(--radius-s);
+  font-size:13px; font-weight:600; }
+.run-summary.pass{ background:var(--teal-50); color:var(--teal-700); }
+.run-summary.fail{ background:var(--red-bg); color:var(--red); }
+.run-row{ display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:9px 12px;
+  border-bottom:1px solid var(--border); font-size:12.5px; }
+.run-row:last-child{ border-bottom:none; }
+.run-dot{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
+.run-row.pass .run-dot{ background:var(--green); }
+.run-row.fail .run-dot{ background:var(--red); }
+.run-title{ flex:1; color:var(--text-900); }
+.run-err{ flex-basis:100%; margin:8px 0 0; background:var(--red-bg); border:none;
+  border-radius:var(--radius-s); padding:10px 12px; font-size:11.5px; color:var(--red);
+  white-space:pre-wrap; }

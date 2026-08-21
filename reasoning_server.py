@@ -41,6 +41,7 @@ from typing import Any, Protocol
 from urllib.parse import urlparse, parse_qs, unquote
 from urllib.request import Request, urlopen
 
+import automation
 import coverage_fix
 import coverage_model
 import direct_map
@@ -2997,11 +2998,13 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         self._json({"error": "not found", "endpoints": ["/health", "/node/{id}", "POST /ask",
-                                    "POST /coverage/evidence", "POST /coverage/design"]}, 404)
+                                    "POST /coverage/evidence", "POST /coverage/design",
+                                    "POST /automation/generate", "POST /automation/run"]}, 404)
 
     def do_POST(self) -> None:  # noqa: N802
         route = urlparse(self.path).path
-        if route not in ("/ask", "/coverage/evidence", "/coverage/design"):
+        if route not in ("/ask", "/coverage/evidence", "/coverage/design",
+                         "/automation/generate", "/automation/run"):
             self._json({"error": "not found"}, 404)
             return
         length = int(self.headers.get("Content-Length") or 0)
@@ -3041,6 +3044,47 @@ class Handler(BaseHTTPRequestHandler):
                                                           or coverage_fix.MAX_TOKENS))
             self._json({**ev, **designed,
                         "elapsed_s": round(time.time() - started, 1)})
+            return
+
+        # STEP 4 -- a spec grounded in the real estate, then actually run.
+        # generate() feeds the model the routes, data-t selectors and page
+        # objects the inventory records for this surface plus a healthy spec as
+        # a style exemplar, because a spec written from the manual steps alone
+        # reads convincingly and fails on every locator.
+        if route == "/automation/generate":
+            story = (payload.get("story") or "").strip()
+            cases = payload.get("cases") or []
+            if not story or not cases:
+                self._json({"error": "need 'story' and a non-empty 'cases'"}, 400)
+                return
+            if story not in self.engine.data.records:
+                self._json({"error": f"unknown story {story}"}, 404)
+                return
+            llm = self.engine.llm
+            if llm is None or not getattr(llm, "enabled", False):
+                self._json({"error": "spec generation needs a reachable Claude client"}, 503)
+                return
+            ev = coverage_fix.evidence(self.engine, story)
+            surface = automation.surfaces_for(ev, self.engine.data.records[story])
+            started = time.time()
+            out = automation.generate(llm, ev, cases, surface)
+            self._json({**out, "story": story,
+                        "elapsed_s": round(time.time() - started, 1)},
+                       503 if out.get("error") else 200)
+            return
+
+        # EXECUTION IS REAL, and is therefore allowed to fail. Playwright's
+        # baseURL is http://localhost:5173 and the config has no webServer
+        # block, so the app must already be running; app_down says so plainly
+        # rather than reporting a pass that never happened.
+        if route == "/automation/run":
+            source = payload.get("source") or ""
+            story = (payload.get("story") or "spec").strip()
+            if not source.strip():
+                self._json({"error": "missing 'source'"}, 400)
+                return
+            out = automation.run(story, source)
+            self._json(out, 503 if out.get("app_down") else 200)
             return
 
         # /ask needs a question; the coverage routes above need a story, and

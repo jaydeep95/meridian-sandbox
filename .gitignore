@@ -20,3 +20,8 @@ app/*.db
 .env
 .env.*
 runs/
+
+# Specs written by the Fix flow's automation step. Generated per run and
+# executed in place; the inventory and the emitter are the sources of truth.
+tests/generated/
+test-results/
