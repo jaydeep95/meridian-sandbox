@@ -26,7 +26,56 @@ citations are checked.**
 
 ---
 
-## L0 — the map (measured)
+## L0 — the map (measured, then CORRECTED by a live run)
+
+> **Three corrections after running the path end to end. All three would have
+> shown up on stage.**
+>
+> 1. **My token estimates were 2× low.** `chars/4` badly undercounts dense JSON.
+>    Real counts from `messages.count_tokens`: the map is **174,385** tokens, not
+>    116,093. A live call reported `input_tokens=158,983` against my estimate of
+>    79,390.
+> 2. **Citations never arrived.** The run hit `stop=max_tokens` at 16,000 output
+>    tokens while still writing the report, so it never reached the `CITATIONS:`
+>    line. **0 cited, 0 verified.** Citations must come *first*, not last.
+> 3. **197 seconds, $1.19** for one cold question at effort `high`. Too slow to
+>    stand in front of a room with.
+
+### Map v1 — raw edges (what I first specified)
+
+| Section | Real tokens |
+|---|---:|
+| stories + AC text | 26,336 |
+| tests | 24,798 |
+| automation + selectors | 10,018 |
+| defects | 1,844 |
+| code nodes | 5,962 |
+| code edges | 10,791 |
+| **relationship edges** | **94,636** ← 54% of the map |
+| **Total** | **174,385** |
+
+### Map v2 — ship the derived state, not the raw edges
+
+The 2,120-edge list exists so the model can work out coverage. The engine already
+works that out, correctly and stale-aware, so **ship the verdict instead of the
+evidence for it**: each AC carries `verdict` (covered / stale_only / uncovered)
+plus the tests that produced it.
+
+| | Tokens | Cold | Cached |
+|---|---:|---:|---:|
+| Map v1 | 174,385 | $0.97 | $0.19 |
+| **Map v2** | **91,892** | **$0.56** | **$0.15** |
+
+**47% smaller, and coverage verdicts stop being something the model computes.**
+Deterministic where determinism matters; the model where judgement matters.
+Sanity check on the derived state: 279 covered · 59 uncovered · 17 stale-only.
+
+`code_edges` (10,791) stays raw — traversal is the one thing the model must do
+itself, and it did it at 32/32.
+
+---
+
+## L0 — the original estimate, kept for the record
 
 | Section | Items | Tokens |
 |---|---:|---:|
@@ -43,8 +92,8 @@ citations are checked.**
 Raw estate is 413,566 tokens; this is 3.5× smaller because verbose bodies (test
 steps, descriptions, defect narratives) are pulled per question at L3 instead.
 
-**Cost per question, Opus 5:** cold **$0.66**, cached **$0.13**. The map is
-byte-identical on every call, so it caches; only L3 and the question vary.
+*(Superseded by the measured figures above.)* The map is byte-identical on every
+call, so it caches; only L3 and the question vary.
 
 ---
 
@@ -167,7 +216,10 @@ rollup counts deterministically and compares.
 
 ### Risks for a Sunday demo
 
-- **Latency 15–30 s per question.** Cold cache is worse. Warm it before the room.
+- **Latency is the real risk: 197 s measured** on a cold call at effort `high`
+  with a 16,000-token ceiling. Mitigations, in order of effect: map v2 (halves
+  the input), `effort: medium` for coverage and reporting questions, cap output
+  at 4,000, and warm the cache with a throwaway question before the room.
 - **Non-determinism.** The same question can route or phrase differently run to run. Rehearse the exact wording you will use, and keep `mode=graph` as the fallback.
 - **Cost.** ~$0.13/question warm, ~$0.66 cold. Immaterial for a demo, material for a product.
 - **It does not scale past this dataset.** 98 stories fits in a prompt; 8,000 does not. If asked, that is what the retrieval layer is for — and it still exists behind `mode=graph`.
