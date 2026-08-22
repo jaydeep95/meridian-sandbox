@@ -592,3 +592,13 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
 .fix-panel > #ev-btn{ margin-top:4px; }
 .fix-panel > .fix-hint{ margin:8px 0 14px; }
 #ac-area .ac-evidence-block .btn-outline{ margin-top:4px; }
+.ui-banner{ background:var(--amber-bg); border-left:3px solid var(--orange);
+  border-radius:0 var(--radius-s) var(--radius-s) 0; padding:11px 14px; margin:12px 0;
+  font-size:13px; color:#8A5613; }
+.ui-banner .qa-sub{ color:#8A5613; opacity:.85; margin-top:4px; }
+.ui-badge{ font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em;
+  padding:2px 7px; border-radius:999px; margin-left:8px; white-space:nowrap; }
+.ui-not_built{ background:var(--red-bg); color:var(--red); }
+.ui-partial{ background:var(--amber-bg); color:#8A5613; }
+.ui-missing{ margin-top:8px; padding:8px 11px; border-radius:var(--radius-s);
+  background:var(--red-bg); color:var(--red); font-size:12px; line-height:1.5; }

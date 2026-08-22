@@ -96,6 +96,96 @@ def evidence(engine, story_id: str) -> dict:
             "criticality": record.get("business_criticality")}
 
 
+
+# A small, cheap call: four short verdicts, not a report. It runs at Fix time
+# because that is the moment the answer is worth something.
+FEASIBILITY_TOKENS = 2000
+
+FEASIBILITY_PROMPT = """Decide, for each acceptance criterion, whether the
+behaviour it describes is IMPLEMENTED in this application's UI today.
+
+STORY {story} -- {title}
+
+ACCEPTANCE CRITERIA
+{acs}
+
+THE ROUTES THAT WOULD CARRY THIS BEHAVIOUR
+{routes}
+
+THE COMPONENT SOURCE that renders those routes. This is the whole truth about
+what the UI does and does not contain -- judge only from it:
+{components}
+
+Return ONE json object and nothing else:
+{{"acs":[{{"id":"<criterion id>","state":"built|partial|not_built",
+  "missing":"<if not fully built, the controls or screens that do not exist,
+  named concretely. Empty when built.>"}}]}}
+
+RULES
+- built      the components render every control this criterion needs, so a
+             test could drive and assert it today.
+- partial    some of it is there. Say which part is not.
+- not_built  the components render nothing that could satisfy it. Say what is
+             absent -- "no covenant definition form; no operator, threshold or
+             frequency input exists on this route".
+- Judge the UI ONLY. A rule enforced in the API but with no screen is not_built.
+- Do not guess from the criterion's wording. If a control is not in the source
+  above, it does not exist.
+"""
+
+
+def implementability(engine, client, ev: dict) -> dict:
+    """Which criteria the UI can actually satisfy today. One call, four verdicts.
+
+    WHY THIS RUNS BEFORE ANYTHING IS DESIGNED. Without it the flow spent 33
+    seconds designing, 70 generating and nearly six minutes executing twelve
+    tests, only to report that the feature behind all twelve does not exist. A
+    QA lead needed that sentence at the first click, not after the work.
+
+    It stays cheap on purpose: four short verdicts, no prose, no report. The
+    expensive stages then run only for criteria that can actually be tested.
+    """
+    import automation                      # local: avoids a circular import
+
+    record = engine.data.records.get(ev["story"]) or {}
+    surface = automation.surfaces_for(ev, record, engine.data)
+    components = surface.get("components") or []
+    if not components:
+        # Nothing resolved, so nothing can be claimed either way. Silence beats
+        # a confident 'not built' about a surface we simply failed to find.
+        return {"checked": False,
+                "reason": "no component source resolved for this story"}
+
+    prompt = FEASIBILITY_PROMPT.format(
+        story=ev["story"], title=ev["title"],
+        acs="\n".join(f'- {a["id"]} ({a["kind"] or "unspecified"}) {a["text"]}'
+                      for a in ev["acs"]),
+        routes=", ".join(surface["routes"]) or "none matched",
+        components="\n\n".join(f"--- {c['path']} ---\n{c['source']}"
+                                for c in components))
+
+    raw = client.generate(prompt, num_predict=FEASIBILITY_TOKENS, timeout=300.0)
+    if raw is None:
+        return {"checked": False, "reason": f"no completion ({client.last_error})"}
+    body = raw[raw.find("{"): raw.rfind("}") + 1]
+    try:
+        rows = json.loads(body).get("acs", [])
+    except json.JSONDecodeError as exc:
+        return {"checked": False, "reason": f"model did not return json: {exc}"}
+
+    valid = {a["id"] for a in ev["acs"]}
+    verdicts = {}
+    for row in rows:
+        if row.get("id") not in valid:
+            continue
+        state = str(row.get("state", "")).lower()
+        verdicts[row["id"]] = {
+            "state": state if state in ("built", "partial", "not_built") else "partial",
+            "missing": str(row.get("missing") or "")}
+    return {"checked": True, "verdicts": verdicts,
+            "routes": surface["routes"],
+            "components": [c["path"] for c in components]}
+
 def techniques() -> list[str]:
     """The test-design techniques the QA Lead skill document defines.
 

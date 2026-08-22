@@ -13,8 +13,13 @@
    criteria then render from it immediately. The interaction is per-criterion,
    the cost is per-story.
 
-   Fix itself is free: POST /coverage/evidence is pure graph, so opening a story
-   is never a bill and never a wait.
+   Fix costs one SMALL call. The coverage verdicts are pure graph and free, but
+   the evidence now also carries whether the UI can satisfy each criterion at
+   all -- four short verdicts, about five seconds. It earns that: without it the
+   flow spent 33s designing, 70s generating and nearly six minutes executing
+   twelve tests before reporting that the feature behind all twelve does not
+   exist. Automation and ADO push are withheld for criteria with nothing to
+   drive, so the expensive stages are never offered for work that cannot pay off.
 
    Nothing here decides what "covered" means. Verdicts arrive precomputed from
    coverage_model on the server; three disagreeing implementations of that rule
@@ -59,6 +64,30 @@ export async function toggleFix(storyId, tr){
   renderReason(panel, ev);
 }
 
+
+/* SAY IT BEFORE ANY WORK IS OFFERED. Without this the flow spent 33s designing,
+   70s generating and nearly six minutes executing twelve tests before reporting
+   that the feature behind all twelve does not exist. A QA lead needs the
+   sentence at the first click; the /coverage/evidence call now carries it. */
+function uiState(ev, acId){
+  return (ev.ui?.verdicts || {})[acId] || null;
+}
+
+function uiBanner(ev){
+  if (!ev.ui?.checked) return '';
+  const v = Object.values(ev.ui.verdicts || {});
+  const gone = v.filter(x => x.state === 'not_built').length;
+  const part = v.filter(x => x.state === 'partial').length;
+  if (!gone && !part) return '';
+  return `<div class="ui-banner">
+    <b>${gone ? `${gone} of ${v.length} acceptance criteria are NOT BUILT in the UI` :
+                `${part} of ${v.length} acceptance criteria are only partly built`}</b>
+    ${part && gone ? ` · ${part} partly built` : ''}
+    <div class="qa-sub">Checked against ${(ev.ui.components || []).map(esc).join(', ')}.
+      Test cases are still worth designing — they are the definition of done —
+      but automation is withheld where there is nothing to drive.</div>
+  </div>`;
+}
 /* ------------------------------------------------ 1. why it reads that way */
 function renderReason(panel, ev){
   const chips = [];
@@ -72,6 +101,7 @@ function renderReason(panel, ev){
   panel.innerHTML = `
     <div class="fix-reason"><b>${esc(ev.story)}</b> — ${esc(ev.title)}<br>${esc(ev.reason)}</div>
     ${chips.length ? `<div class="fix-chips">${chips.join('')}</div>` : ''}
+    ${uiBanner(ev)}
     <button class="btn-solid" id="ev-btn">Generate evidences for coverage</button>
     <div class="fix-hint">Please review and let me know your feedback</div>
     <div id="ac-area"></div>`;
@@ -88,10 +118,15 @@ function renderEvidence(panel, ev){
         <span class="ac-id">${esc(ac.id)}</span>
         <span class="ac-kind">${esc(ac.kind || 'unspecified')}</span>
         <span class="ac-desc">${esc(ac.text)}</span>
+        ${(() => { const u = uiState(ev, ac.id); return u && u.state !== 'built'
+          ? `<span class="ui-badge ui-${u.state}">${u.state === 'not_built'
+              ? 'not built' : 'partly built'}</span>` : ''; })()}
       </div>
       <div class="ac-evidence-note${ac.warn ? ' warn' : ac.verdict === 'covered' ? ' ok' : ''}">
         <span class="dot"></span><span>${esc(ac.note)}</span>
       </div>
+      ${(() => { const u = uiState(ev, ac.id); return u && u.missing
+        ? `<div class="ui-missing">Not in the UI: ${esc(u.missing)}</div>` : ''; })()}
       <button class="btn-outline" data-gen="${esc(ac.id)}">Generate Test</button>
       <div id="tc-wrap-${esc(ac.id)}"></div>
     </div>`).join('');
@@ -150,7 +185,7 @@ async function generateFor(panel, ev, btn, cache){
         <span>No cases were designed for this criterion.</span></div>`;
       continue;
     }
-    renderCases(target, ev.acs.find(a => a.id === id), cases);
+    renderCases(target, ev.acs.find(a => a.id === id), cases, uiState(ev, id));
   }
   summarise(panel, ev, out);
 }
@@ -181,7 +216,7 @@ function summarise(panel, ev, out){
   panel.appendChild(box);
 }
 
-function renderCases(wrap, ac, cases){
+function renderCases(wrap, ac, cases, ui){
   if (!wrap) return;
   wrap.innerHTML = `
     <div class="tc-table-wrap"><table class="tc-table">
@@ -205,11 +240,14 @@ function renderCases(wrap, ac, cases){
     </table></div>
     <div class="push-bar" data-push="${esc(ac.id)}">
       <span class="qa-sub">Decision recorded for ${esc(ac.id)}.</span>
-      <div class="push-bar-actions">
-        <button class="btn-outline" data-ado>Push to ADO</button>
-        <button class="btn-solid" data-auto>Generate Test Automation</button>
-        <button class="btn-solid" data-both>Both</button>
-      </div>
+      ${ui && ui.state === 'not_built'
+        ? `<span class="qa-sub" style="color:#8A5613">Automation and ADO push are
+             withheld: this criterion has nothing in the UI to drive yet.</span>`
+        : `<div class="push-bar-actions">
+             <button class="btn-outline" data-ado>Push to ADO</button>
+             <button class="btn-solid" data-auto>Generate Test Automation</button>
+             <button class="btn-solid" data-both>Both</button>
+           </div>`}
     </div>`;
 
   const bar = wrap.querySelector('[data-push]');
@@ -238,7 +276,9 @@ function renderCases(wrap, ac, cases){
     window.dispatchEvent(new CustomEvent('qcf:automate', { detail: { ac, cases: picked } }));
   };
 
-  wrap.querySelector('[data-ado]').onclick = push;
-  wrap.querySelector('[data-auto]').onclick = automate;
-  wrap.querySelector('[data-both]').onclick = () => { push(); automate(); };
+  // Absent by design when the criterion is not built -- see the push bar above.
+  const bind = (sel, fn) => { const b = wrap.querySelector(sel); if (b) b.onclick = fn; };
+  bind('[data-ado]', push);
+  bind('[data-auto]', automate);
+  bind('[data-both]', () => { push(); automate(); });
 }

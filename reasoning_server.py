@@ -3063,6 +3063,19 @@ class Handler(BaseHTTPRequestHandler):
                 return
             ev = coverage_fix.evidence(self.engine, story)
             if route == "/coverage/evidence":
+                # WHETHER THE UI CAN SATISFY EACH CRITERION, AT THE FIRST CLICK.
+                # Without it the flow spent 33s designing, 70s generating and six
+                # minutes executing twelve tests before reporting that the feature
+                # behind all twelve does not exist. A QA lead needs that sentence
+                # now, not after the work -- and it stops the expensive stages
+                # being offered for criteria that nothing could test.
+                llm = self.engine.llm
+                usable = (llm is not None and getattr(llm, "enabled", False))
+                if payload.get("check_ui", True) and usable:
+                    try:
+                        ev["ui"] = coverage_fix.implementability(self.engine, llm, ev)
+                    except Exception as exc:      # never block the free evidence
+                        ev["ui"] = {"checked": False, "reason": str(exc)}
                 self._json(ev)
                 return
             llm = self.engine.llm
