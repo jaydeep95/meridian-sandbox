@@ -16,235 +16,100 @@
     <div class="qa-topline">
       <div>
         <h2>Impact analysis</h2>
-        <div class="qa-sub">Trace what a change touches before it merges. Manual trigger only — nothing
-          runs on a webhook in this phase.</div>
-      </div>
-      <div class="qa-actions">
-        <div class="switcher" id="source-switcher">
-          <span id="source-label">Change source: Code module</span><span class="chev">▾</span>
-          <div class="dropdown-panel" id="source-dd">
-            <div class="dropdown-item selected" data-v="code"><span class="dd-lab">Code module</span></div>
-            <div class="dropdown-item" data-v="story"><span class="dd-lab">Story / AC edit</span></div>
-          </div>
-        </div>
-        <div class="switcher" id="seed-switcher" style="max-width:340px">
-          <span class="id-tag" id="seed-tag">—</span>
-          <span class="label-text" id="seed-label" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">choose a change</span>
-          <span class="chev">▾</span>
-          <div class="dropdown-panel" id="seed-dd" style="min-width:360px"></div>
-        </div>
-        <button class="btn-solid" id="run-btn">Run analysis</button>
+        <div class="qa-sub">Change → impacted context → traceability → QA assessment → test actions.</div>
       </div>
     </div>
 
-    <div id="result" style="display:none">
-      <div class="kpi-strip" id="kpis" style="grid-template-columns:repeat(4,1fr)"></div>
-      <div class="dep-view-wrap"><svg id="dep-svg" width="100%" style="min-width:820px"></svg></div>
-      <div id="table-wrap"></div>
-    </div>
+    <!-- 1. change selection -->
+    <div class="change-card" id="change-card"></div>
+    <div class="dropdown-panel" id="change-list" style="position:relative;top:auto;margin:-10px 0 16px"></div>
 
-    <div class="empty-state" id="empty">
-      Pick a change source and press <b>Run analysis</b>.
-      <div class="qa-sub" style="margin-top:8px">The blast radius is a reverse traversal of the real
-        relationship graph — everything that transitively points at the changed artifact.</div>
+    <!-- 2-6. everything below appears once the traversal has run -->
+    <div id="impact-results" style="display:none">
+      <div class="impact-legend" id="legend"></div>
+      <div class="dep-view-wrap" id="impact-map"></div>
+      <div id="node-detail" style="display:none"></div>
+      <div id="assessment"></div>
+      <div id="plan-sections" style="display:none;margin-top:22px"></div>
     </div>
   </div>
 </div>
 
 <script type="module">
-import * as fabric from './lib/fabric.js';
-import { mountShell, bindDropdown, closeAllDD, params, download } from './lib/shell.js';
+import { esc } from './lib/fabric.js';
+import { mountShell } from './lib/shell.js';
 import { mountChat } from './lib/chat.js';
+import { mountAutomation } from './lib/automation_ui.js';
+import * as impact from './lib/impact_view.js';
 
 const $ = id => document.getElementById(id);
-const NS = 'http://www.w3.org/2000/svg';
 mountShell({ consoleId:'qa', view:'impact' });
 mountChat({ consoleId:'qa' });
+mountAutomation();      // section A/B/C "Fix" reuses the shared automation modal
 
-let mode = 'code', seed = null;
+let CHANGES = [], current = null;
 
-/* ---------------------------------------------------------------- seed picker */
-function seedOptions(){
-  // widest blast radius first, so the default landing state is informative
-  return mode === 'code'
-    ? fabric.codeNodesRanked().map(c => ({ value:c.id, tag:c.symbol, label:c.path || c.id, meta:`${c.reach}` }))
-    : fabric.PBI_INDEX.map(p => ({ value:p.id, tag:p.id, label:p.title || p.id }));
+/* The change list is read from git on every load. Applying or reverting the
+   demo change is visible immediately because nothing is cached in between --
+   a map that still showed the old commit after a revert would undercut every
+   claim the screen makes. */
+function pickerList(){
+  $('change-list').innerHTML = CHANGES.map(c => `
+    <div class="dropdown-item${c.id === current?.id ? ' selected' : ''}" data-id="${esc(c.id)}">
+      <span class="id-tag">${esc(c.id)}</span>
+      <span class="dd-lab">${esc(c.summary.slice(0, 62))}</span>
+      <span class="meta">${c.seeds.length ? c.seeds.length + ' seed(s)' : 'not in graph'}</span>
+    </div>`).join('');
+  $('change-list').querySelectorAll('[data-id]').forEach(item => item.onclick = () => {
+    current = CHANGES.find(c => c.id === item.dataset.id);
+    $('change-list').classList.remove('open');
+    paint();
+  });
 }
-function paintSeedDD(){
-  const items = seedOptions();
-  if (!items.some(i => i.value === seed)) seed = items[0]?.value || null;
-  $('seed-dd').innerHTML = '<div class="dd-search"><input placeholder="Search…" id="seed-search"></div>'
-    + `<div class="dd-list">${items.map(i => `
-      <div class="dropdown-item${i.value === seed ? ' selected' : ''}" data-v="${fabric.esc(i.value)}"
-        data-search="${fabric.esc((i.tag + ' ' + i.label).toLowerCase())}">
-        <span class="id-tag">${fabric.esc(i.tag)}</span><span class="dd-lab">${fabric.esc(i.label)}</span>
-        ${i.meta ? `<span class="meta">${fabric.esc(i.meta)} reached</span>` : ''}
-      </div>`).join('')}</div>`;
-  const cur = items.find(i => i.value === seed);
-  $('seed-tag').textContent = cur?.tag || '—';
-  $('seed-label').textContent = cur?.label || 'choose a change';
-  $('seed-search').oninput = e => {
-    const q = e.target.value.toLowerCase();
-    $('seed-dd').querySelectorAll('.dropdown-item').forEach(it =>
-      it.style.display = it.dataset.search.includes(q) ? 'flex' : 'none');
+
+function paint(){
+  const picker = impact.renderChangeCard($('change-card'), current, run);
+  picker.onclick = e => { e.stopPropagation(); $('change-list').classList.toggle('open'); };
+  pickerList();
+  $('impact-results').style.display = 'none';
+  $('plan-sections').style.display = 'none';
+  $('node-detail').style.display = 'none';
+}
+
+async function run(change){
+  $('legend').innerHTML = impact.legend();
+  const analysis = await impact.analyse(change, {
+    results: $('impact-results'), map: $('impact-map'),
+    detail: $('node-detail'), assessment: $('assessment'),
+  });
+  if (!analysis) return;
+  // The plan is the only paid step on this screen; the map above it is free.
+  const btn = $('plan-btn');
+  if (btn) btn.onclick = () => {
+    btn.disabled = true; btn.textContent = 'Reasoning…';
+    impact.generatePlan(change, $('plan-sections'), $('plan-hint'))
+      .finally(() => { btn.disabled = false; btn.textContent = 'Generate QA Impact Plan'; });
   };
-  $('seed-dd').querySelectorAll('.dropdown-item').forEach(it => it.onclick = e => {
-    e.stopPropagation(); closeAllDD();
-    seed = it.dataset.v; paintSeedDD();
-  });
 }
-bindDropdown($('source-switcher'));
-bindDropdown($('seed-switcher'));
-$('source-dd').querySelectorAll('.dropdown-item').forEach(it => it.onclick = e => {
-  e.stopPropagation(); closeAllDD();
-  mode = it.dataset.v;
-  $('source-dd').querySelectorAll('.dropdown-item').forEach(i => i.classList.toggle('selected', i === it));
-  $('source-label').textContent = 'Change source: ' + it.querySelector('.dd-lab').textContent;
-  paintSeedDD();
-});
 
-/* ---------------------------------------------------------------- diagram */
-const el = (t, a, txt) => {
-  const e = document.createElementNS(NS, t);
-  for (const k in a) e.setAttribute(k, a[k]);
-  if (txt != null) e.textContent = txt;
-  return e;
-};
-
-/* Left-to-right tiers. Deliberately NOT the traceability renderer — but it reuses
-   its colour mapping and its solid/dashed convention so this is not a fourth
-   visual system. */
-function drawDiagram(res){
-  const svg = $('dep-svg');
-  svg.innerHTML = '';
-  const tiers = [
-    { label:'Change',        ids:[res.seed],           kind:'code' },
-    { label:'Code affected', ids:res.by.code,          kind:'code' },
-    { label:'Defects seen',  ids:res.by.defect,        kind:'defect' },
-    { label:'Tests & ACs',   ids:[...res.by.test, ...res.by.ac], kind:'test' },
-    { label:'Stories',       ids:res.by.story,         kind:'story' },
-  ].filter(t => t.ids.length);
-
-  const CAP = 6, BW = 150, BH = 34, GAPY = 44, X0 = 20, GAPX = 176;
-  const rows = Math.max(...tiers.map(t => Math.min(t.ids.length, CAP)));
-  const H = 46 + rows * GAPY + 20;
-  const W = X0 + tiers.length * GAPX;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.setAttribute('height', H);
-
-  const placed = tiers.map((t, ti) => {
-    const x = X0 + ti * GAPX;
-    svg.appendChild(el('text', { class:'dep-tier-label', x:x + BW / 2, y:22, 'text-anchor':'middle' }, t.label));
-    const shown = t.ids.slice(0, CAP);
-    const pts = shown.map((id, i) => ({ id, x, y:44 + i * GAPY }));
-    if (t.ids.length > CAP){
-      svg.appendChild(el('text', { x:x + BW / 2, y:44 + CAP * GAPY + 4, 'text-anchor':'middle',
-        'font-size':10.5, fill:'#93A19E' }, `+${t.ids.length - CAP} more`));
-    }
-    return pts;
-  });
-
-  // Only real relationships are drawn. Every-pair lines turn five tiers into a
-  // hatch, so when a tier pair has no recorded edge between the shown nodes we
-  // draw ONE dashed bundle line instead — the reach is derived, not structural.
-  for (let i = 0; i < placed.length - 1; i++){
-    let drawn = 0;
-    for (const a of placed[i]) for (const b of placed[i + 1]){
-      const direct = (fabric.FULL.adj[b.id] || []).some(e =>
-        (e.from === b.id && e.to === a.id) || (e.to === b.id && e.from === a.id));
-      if (!direct) continue;
-      svg.appendChild(el('line', { x1:a.x + BW, y1:a.y + BH / 2, x2:b.x, y2:b.y + BH / 2,
-        stroke:'var(--green)', 'stroke-width':1.4, opacity:.75 }));
-      drawn++;
-    }
-    if (!drawn){
-      const a = placed[i], b = placed[i + 1];
-      const ay = a[0].y + ((a.length - 1) * GAPY) / 2 + BH / 2;
-      const by = b[0].y + ((b.length - 1) * GAPY) / 2 + BH / 2;
-      const line = el('line', { x1:a[0].x + BW, y1:ay, x2:b[0].x, y2:by,
-        stroke:'var(--orange)', 'stroke-width':1.4, opacity:.6, 'stroke-dasharray':'5,4' });
-      svg.appendChild(line);
-      svg.appendChild(el('text', { x:(a[0].x + BW + b[0].x) / 2, y:(ay + by) / 2 - 6,
-        'text-anchor':'middle', 'font-size':9, fill:'var(--orange)',
-        'font-family':'IBM Plex Mono, monospace' }, 'derived'));
-    }
+(async function boot(){
+  try {
+    CHANGES = await impact.loadChanges();
+  } catch (err){
+    $('change-card').innerHTML = `<div class="empty-state" style="color:var(--red)">
+      Could not reach the reasoning service — ${esc(err.message)}<br>
+      Start it with <b>python reasoning_server.py --default-mode direct</b></div>`;
+    return;
   }
-
-  tiers.forEach((t, ti) => placed[ti].forEach(pt => {
-    const kind = fabric.kindOf(pt.id);
-    const g = el('g', { style:'cursor:pointer' });
-    g.appendChild(el('rect', { x:pt.x, y:pt.y, width:BW, height:BH, rx:6,
-      fill:fabric.KHEX[kind] || '#8A94A6', opacity:pt.id === res.seed ? 1 : .92 }));
-    const short = pt.id.startsWith('code:') ? (fabric.recordOf(pt.id)?.symbol || pt.id.split('/').pop()) : pt.id;
-    g.appendChild(el('text', { x:pt.x + BW / 2, y:pt.y + 15, 'text-anchor':'middle', 'font-size':10.5,
-      fill:'#fff', 'font-family':'IBM Plex Mono, monospace', 'font-weight':600 }, String(short).slice(0, 22)));
-    g.appendChild(el('text', { x:pt.x + BW / 2, y:pt.y + 27, 'text-anchor':'middle', 'font-size':9,
-      fill:'rgba(255,255,255,.85)' }, String(fabric.titleOf(pt.id) || fabric.dispKind(kind)).slice(0, 26)));
-    g.onclick = () => location.href = `qcf-console.html?pbi=${encodeURIComponent(pt.id)}`;
-    svg.appendChild(g);
-  }));
-}
-
-/* ---------------------------------------------------------------- run */
-function run(){
-  if (!seed) return;
-  const res = fabric.impactFor(seed);
-  $('empty').style.display = 'none';
-  $('result').style.display = '';
-
-  $('kpis').innerHTML = [
-    ['Artifacts impacted', res.kpis.impacted],
-    ['Untested', res.kpis.untested],
-    ['High-risk gaps', res.kpis.highRisk],
-    ['Ready to re-verify', res.kpis.ready],
-  ].map(([l, v]) => `<div class="kpi-card"><div class="kpi-num">${v}</div><div class="kpi-label">${l}</div></div>`).join('');
-
-  drawDiagram(res);
-
-  $('table-wrap').innerHTML = `
-    <table class="data-table">
-      <thead><tr><th>Artifact</th><th>Type</th><th>Reason</th><th>Test status</th><th>Action</th></tr></thead>
-      <tbody>${res.rows.map(r => {
-        const badge = r.tested === null ? '<span class="risk-tag">—</span>'
-          : r.tested ? '<span class="badge badge-structural"><span class="dot"></span>Covered</span>'
-                     : '<span class="badge badge-insufficient"><span class="dot"></span>Untested</span>';
-        return `<tr>
-          <td class="mono">${fabric.esc(r.id)}</td>
-          <td>${fabric.esc(fabric.dispKind(r.kind))}</td>
-          <td>${fabric.esc(r.reason)}${r.title ? ` — ${fabric.esc(String(r.title).slice(0, 60))}` : ''}
-            <div class="qa-sub" style="margin-top:3px">
-              <span class="badge ${r.via === 'structural' ? 'badge-structural' : 'badge-derived'}">
-                <span class="dot"></span>${r.via === 'structural' ? 'Structural' : 'Derived'}</span>
-              <span style="margin-left:6px">${fabric.esc(r.evidence)}</span></div></td>
-          <td>${badge}</td>
-          <td style="white-space:nowrap">
-            <button class="btn-outline" data-trace="${fabric.esc(r.id)}">Trace</button>
-            ${r.tested === false
-              ? `<button class="btn-solid" data-send="${fabric.esc(r.id)}" style="margin-left:6px">Send to Automation</button>` : ''}
-          </td></tr>`;
-      }).join('')}</tbody>
-    </table>`;
-  $('table-wrap').querySelectorAll('[data-trace]').forEach(b =>
-    b.onclick = () => location.href = `qcf-console.html?pbi=${encodeURIComponent(b.dataset.trace)}`);
-  $('table-wrap').querySelectorAll('[data-send]').forEach(b =>
-    b.onclick = () => location.href = `qa-automation.html?seed=${encodeURIComponent(b.dataset.send)}`);
-}
-$('run-btn').onclick = run;
-
-/* ---------------------------------------------------------------- boot */
-const ok = await fabric.loadFabric();
-if (!ok){
-  $('empty').innerHTML = 'Could not load /data. Serve the repo root and reload.';
-} else {
-  const wanted = params().get('seed');
-  if (wanted && fabric.kindOf(wanted) !== 'code') mode = 'story';
-  paintSeedDD();
-  if (wanted){
-    seed = fabric.resolveId(wanted);
-    paintSeedDD();
-    run();               // chat deep-links straight to a result
+  if (!CHANGES.length){
+    $('change-card').innerHTML = `<div class="empty-state">No commits found to analyse.</div>`;
+    return;
   }
-}
+  // Default to the most recent commit that actually touches the graph, so the
+  // landing state is analysable rather than an immediate dead end.
+  current = CHANGES.find(c => c.seeds.length) || CHANGES[0];
+  paint();
+})();
 </script>
 </body>
 </html>

@@ -290,6 +290,11 @@ RULES
   watching, and this platform holds the whole application -- routes, seeded
   rows and the component source -- so it has what it needs to express the
   case even where the control it needs is not rendered yet.
+- ASSERT EXACTLY WHAT THE CRITERION STATES, and nothing else. A criterion that
+  says a covenant "appears on the facility's covenant list" is proved by the row
+  being there with its values; adding a version, a timestamp or an id column
+  because they seem thorough turns a passing test red for something nobody
+  asked to verify. This has cost a green test more than once.
 - Where the control DOES exist, use its real selector from the lists above.
 - NEVER let a derived selector break a case that could otherwise pass. If a
   case is fully expressible with controls that exist, write it with those and

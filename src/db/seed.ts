@@ -78,6 +78,27 @@ export function seed(): void {
      VALUES ('F-2', 'B-002', 'term loan facility', 1200000, 'USD', 0,
              'Active', '2028-12-31', 0, 0, 0)`,
   );
+  // F-5 is Approved: the EARLIEST state in which PBI-057 permits a covenant.
+  // With F-3 Proposed (refused), F-5 Approved and F-1/F-2 Active (both
+  // permitted) and F-4 Cancelled (refused), the state ladder either side of the
+  // boundary is complete, so a boundary case has something to stand on.
+  run(
+    `INSERT INTO facilities (id, borrower_id, facility_type, committed_amount, currency, drawn_balance,
+                             state, maturity_date, drawdown_suspended, collateral_value, collateral_haircut)
+     VALUES ('F-5', 'B-001', 'term loan facility', 750000, 'USD', 0,
+             'Approved', '2028-03-31', 0, 0, 0)`,
+  );
+  // F-4 is Cancelled on purpose. PBI-057 carries the authored negative scenario
+  // "defining a covenant on a Cancelled facility is blocked", and with every
+  // seeded facility Active there was no way to exercise it -- a generated test
+  // for that criterion had nowhere to point and failed for want of a fixture
+  // rather than for want of the rule.
+  run(
+    `INSERT INTO facilities (id, borrower_id, facility_type, committed_amount, currency, drawn_balance,
+                             state, maturity_date, drawdown_suspended, collateral_value, collateral_haircut)
+     VALUES ('F-4', 'B-002', 'term loan facility', 500000, 'USD', 0,
+             'Cancelled', '2027-01-31', 0, 0, 0)`,
+  );
   // A facility above the 5,000,000 dual-approval threshold, awaiting activation.
   run(
     `INSERT INTO facilities (id, borrower_id, facility_type, committed_amount, currency, drawn_balance,

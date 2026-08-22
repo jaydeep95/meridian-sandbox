@@ -42,7 +42,9 @@ from urllib.parse import urlparse, parse_qs, unquote
 from urllib.request import Request, urlopen
 
 import automation
+import changes as change_log
 import coverage_fix
+import impact_analysis
 import coverage_model
 import direct_map
 import direct_mode
@@ -3018,6 +3020,13 @@ class Handler(BaseHTTPRequestHandler):
             self._json(self.engine.node_detail(node_id, include))
             return
 
+        if path == "/impact/changes":
+            # Read from git at request time. A demo where the revert script
+            # runs and the change list still shows the old commit undercuts
+            # everything after it, so there is no ingested state to resync.
+            self._json({"changes": change_log.recent(self.engine.data)})
+            return
+
         if path == "/reports":
             self._json({"reports": reports.listing()})
             return
@@ -3031,12 +3040,14 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"error": "not found", "endpoints": ["/health", "/node/{id}", "POST /ask",
                                     "POST /coverage/evidence", "POST /coverage/design",
                                     "POST /automation/generate", "POST /automation/run",
-                                    "/reports", "/reports/{id}"]}, 404)
+                                    "/reports", "/reports/{id}", "/impact/changes",
+                                    "POST /impact/analyze", "POST /impact/plan"]}, 404)
 
     def do_POST(self) -> None:  # noqa: N802
         route = urlparse(self.path).path
         if route not in ("/ask", "/coverage/evidence", "/coverage/design",
-                         "/automation/generate", "/automation/run"):
+                         "/automation/generate", "/automation/run",
+                         "/impact/analyze", "/impact/plan"):
             self._json({"error": "not found"}, 404)
             return
         length = int(self.headers.get("Content-Length") or 0)
@@ -3089,6 +3100,39 @@ class Handler(BaseHTTPRequestHandler):
                                                           or coverage_fix.MAX_TOKENS))
             self._json({**ev, **designed,
                         "elapsed_s": round(time.time() - started, 1)})
+            return
+
+        # IMPACT ANALYSIS. Split on cost exactly like the coverage flow: the
+        # map is pure graph and free, the plan is one model call behind its
+        # own click. The model is handed the traversal and forbidden to
+        # extend it -- rows naming an artifact the graph never reached are
+        # dropped, because a plan row a reader cannot trace back is
+        # indistinguishable from one that was invented.
+        if route in ("/impact/analyze", "/impact/plan"):
+            change_id = (payload.get("change") or "").strip()
+            if not change_id:
+                self._json({"error": "missing 'change'"}, 400)
+                return
+            change = change_log.find(change_id, self.engine.data)
+            if change is None:
+                self._json({"error": f"no such change {change_id}"}, 404)
+                return
+            analysis = impact_analysis.analyse(self.engine, change)
+            if route == "/impact/analyze":
+                self._json(analysis, 422 if analysis.get("error") else 200)
+                return
+            if analysis.get("error"):
+                self._json(analysis, 422)
+                return
+            llm = self.engine.llm
+            if llm is None or not getattr(llm, "enabled", False):
+                self._json({"error": "the QA impact plan needs a reachable "
+                                     "Claude client"}, 503)
+                return
+            started = time.time()
+            out = impact_analysis.plan(self.engine, llm, analysis)
+            self._json({**out, "elapsed_s": round(time.time() - started, 1)},
+                       503 if out.get("error") else 200)
             return
 
         # STEP 4 -- a spec grounded in the real estate, then actually run.

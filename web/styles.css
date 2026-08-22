@@ -602,3 +602,91 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
 .ui-partial{ background:var(--amber-bg); color:#8A5613; }
 .ui-missing{ margin-top:8px; padding:8px 11px; border-radius:var(--radius-s);
   background:var(--red-bg); color:var(--red); font-size:12px; line-height:1.5; }
+
+/* =====================================================
+   IMPACT ANALYSIS — change → map → traceability → assessment → plan
+   Colour language taken from the approved design: the changed node has its own
+   dark treatment rather than being "the most red", and inferred impact steps
+   down through orange → amber → grey-blue to faint grey.
+===================================================== */
+.change-card{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-m);
+  padding:16px 18px; margin-bottom:16px; }
+.change-card-top{ display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:12px; flex-wrap:wrap; gap:8px; }
+.change-id{ font-family:var(--mono); font-size:13px; font-weight:600; color:var(--teal-700);
+  background:var(--teal-50); padding:3px 9px; border-radius:6px; }
+.change-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:12px; }
+.change-field label{ display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em;
+  color:var(--text-400); font-weight:600; margin-bottom:3px; }
+.change-field .val{ font-size:13px; color:var(--text-900); }
+.change-field .val.mono{ font-family:var(--mono); font-size:12px; word-break:break-all; }
+.change-summary{ font-size:13px; color:var(--text-700); line-height:1.55; background:var(--bg);
+  border-radius:var(--radius-s); padding:10px 12px; }
+
+/* Impact confidence is a DIFFERENT axis from evidence quality elsewhere: this
+   measures how likely a node is actually impacted, not how the relationship was
+   sourced. Both can appear on the same artifact. */
+.impact-chip{ display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600;
+  padding:3px 9px; border-radius:999px; white-space:nowrap; }
+.impact-chip .dot{ width:6px; height:6px; border-radius:50%; }
+.impact-changed{ background:#3A1518; color:#fff; } .impact-changed .dot{ background:#fff; }
+.impact-direct{ background:var(--red-bg); color:var(--red); } .impact-direct .dot{ background:var(--red); }
+.impact-strong{ background:#FCEADD; color:#B4550F; } .impact-strong .dot{ background:#D97706; }
+.impact-medium{ background:var(--amber-bg); color:#8A6512; } .impact-medium .dot{ background:#D4A72C; }
+.impact-low{ background:#EEF1FA; color:#5A6B93; } .impact-low .dot{ background:#8FA0C7; }
+.impact-none{ background:#F1F2F3; color:var(--text-400); } .impact-none .dot{ background:var(--text-400); }
+.impact-legend{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; background:var(--surface);
+  border:1px solid var(--border); border-radius:var(--radius-m); padding:12px 16px; margin-bottom:16px;
+  font-size:12px; color:var(--text-600); }
+
+.node-detail{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-m);
+  padding:18px 20px; margin-bottom:20px; }
+.node-detail-head{ display:flex; align-items:center; justify-content:space-between; gap:12px;
+  margin-bottom:4px; flex-wrap:wrap; }
+.node-detail-head h4{ margin:0; font-size:15px; font-weight:600; font-family:var(--mono); }
+.node-detail-sub{ font-size:12.5px; color:var(--text-500); margin-bottom:16px; }
+
+/* Traceability is a chain with a written evidence sentence per step, not a
+   highlighted subgraph — the graph alone was explicitly not sufficient. */
+.trace-chain{ display:flex; flex-direction:column; }
+.trace-step{ display:flex; gap:14px; position:relative; padding-bottom:18px; }
+.trace-step:last-child{ padding-bottom:0; }
+.trace-step:not(:last-child)::before{ content:''; position:absolute; left:13px; top:30px; bottom:0;
+  width:1px; background:var(--border-strong); }
+.trace-node{ width:28px; height:28px; border-radius:50%; flex:0 0 auto; display:flex;
+  align-items:center; justify-content:center; font-size:10px; font-weight:700; color:#fff;
+  font-family:var(--mono); z-index:1; }
+.trace-body{ flex:1; padding-top:2px; min-width:0; }
+.trace-label{ font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-400);
+  font-weight:600; margin-bottom:2px; }
+.trace-title{ font-size:13.5px; font-weight:600; color:var(--text-900); margin-bottom:4px;
+  font-family:var(--mono); }
+.trace-evidence{ font-size:12.5px; color:var(--text-600); line-height:1.5; background:var(--bg);
+  border-radius:var(--radius-s); padding:8px 10px; }
+
+.assessment-strip{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px; }
+.assessment-overall{ background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius-m); padding:16px; text-align:center; }
+.assessment-overall .impact-chip{ font-size:14px; padding:6px 16px; margin-top:6px; }
+.assessment-why{ background:#FFF6EC; border-left:3px solid var(--orange);
+  border-radius:0 var(--radius-s) var(--radius-s) 0; padding:12px 14px; font-size:13px;
+  color:var(--text-700); line-height:1.55; margin-bottom:16px; }
+.assessment-why b{ color:#8A5613; }
+.assessment-rows{ display:grid; grid-template-columns:1fr 1fr; gap:10px 20px; margin-bottom:16px; }
+.assessment-row{ font-size:13px; color:var(--text-700); display:flex; justify-content:space-between;
+  gap:14px; border-bottom:1px solid var(--border); padding-bottom:8px; }
+.assessment-row b{ color:var(--text-900); font-weight:600; text-align:right; }
+
+.plan-section{ margin-bottom:20px; }
+.plan-section-head{ display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+.plan-section-head .letter{ width:22px; height:22px; border-radius:6px; background:var(--teal-700);
+  color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center;
+  justify-content:center; font-family:var(--mono); }
+.plan-section-head h5{ margin:0; font-size:14px; font-weight:600; }
+.regression-columns{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+.regression-col{ background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius-m); padding:12px 14px; }
+.regression-col h6{ margin:0 0 8px; font-size:11px; text-transform:uppercase; letter-spacing:.04em;
+  color:var(--text-400); }
+.regression-col ul{ margin:0; padding-left:16px; font-size:12.5px; color:var(--text-700);
+  line-height:1.7; font-family:var(--mono); }
