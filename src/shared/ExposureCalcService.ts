@@ -10,7 +10,7 @@ import type { Facility } from '../entities/Facility';
 import { convertCurrency } from '../util/money';
 
 /** Only Active and Suspended facilities contribute to exposure (M2-09). */
-const EXPOSURE_STATES = ['Active', 'Suspended'];
+const EXPOSURE_STATES = ['Active'];
 
 export interface GroupExposure {
   group_id: string;
