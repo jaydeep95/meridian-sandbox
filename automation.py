@@ -30,6 +30,7 @@ GENERATED = ROOT / "tests" / "generated"
 
 MAX_SURFACES = 3
 MAX_SELECTORS = 24
+MAX_COMPONENT_CHARS = 9000
 RUN_TIMEOUT = 300          # the suite's own per-test timeout is 20s
 WEB_URL = "http://localhost:5173"
 APP_DB = ROOT / "app" / "meridian-app.db"
@@ -105,9 +106,39 @@ def surfaces_for(ev: dict, record: dict, data=None) -> dict:
                                                            direction="out"):
                 selectors.append(other.replace("selector:", ""))
 
+    # THE PLATFORM HAS THE UI SOURCE. WITHOUT IT THIS WAS GUESSWORK.
+    #
+    # Working from a selector list alone, the generator could tell that a case
+    # was not expressible but never why, so twelve cases produced ten
+    # test.fixme("no selector exposes it") -- true, unhelpful, and easily read
+    # as the platform being unable to do its job.
+    #
+    # The components say far more than their selector list. CovenantGrid
+    # renders exactly six columns and one input, for RESULTS; there is no
+    # operator field, no threshold field and no save-covenant button anywhere,
+    # because no covenant DEFINITION form exists. That is not a missing
+    # selector, it is a missing feature, and only the source distinguishes the
+    # two. It also lets the model target elements that have no data-t at all
+    # via getByRole/getByText, which the selector list cannot express.
+    components = []
+    spent = 0
+    if data is not None:
+        for record in getattr(data, "code_nodes", []) or []:
+            symbol = record.get("symbol") or record["id"].rsplit("#", 1)[-1]
+            if symbol not in set(page_objects) or spent >= MAX_COMPONENT_CHARS:
+                continue
+            file = ROOT / (record.get("path") or "")
+            if not file.is_file():
+                continue
+            body = file.read_text(encoding="utf-8", errors="replace")
+            body = body[:MAX_COMPONENT_CHARS - spent]
+            spent += len(body)
+            components.append({"path": record.get("path"), "symbol": symbol,
+                               "source": body})
+
     return {"routes": sorted(set(routes)), "selectors": sorted(set(selectors))[:MAX_SELECTORS],
             "page_objects": sorted(set(page_objects)), "matched": [a["id"] for a in best],
-            "exemplar": exemplar, "exemplar_path": path}
+            "exemplar": exemplar, "exemplar_path": path, "components": components}
 
 
 def seeded_fixtures() -> str:
@@ -167,6 +198,11 @@ THE REAL SEEDED DATA. These rows exist in the running application right now.
 Every id you navigate to or assert on MUST come from here.
 {fixtures}
 
+THE COMPONENT SOURCE that renders this surface. This is the ground truth for
+what the page does and does not contain -- read it before deciding anything is
+unreachable.
+{components}
+
 HOUSE STYLE -- an existing spec from this repository ({exemplar_path}).
 Match its imports, its login fixture, and its assertion style:
 ```
@@ -178,6 +214,17 @@ RULES
   exemplar uses, with the same relative path depth as a file in tests/generated/.
 - One test() per accepted case, named "<case id> <case title>".
 - Drive the Given/When/Then of each case with the real selectors above.
+- Prefer a data-t selector. Where the component renders something with NO
+  data-t, use getByRole/getByText/getByLabel against what the source actually
+  renders -- the selector list is not the limit of what is reachable, the
+  component source is.
+- Before writing test.fixme(), decide from the SOURCE which case you are in,
+  and say which in the reason:
+    NOT BUILT     - the component renders no such control at all, so the
+                    behaviour is unimplemented in the UI. Say what is absent.
+    NOT REACHABLE - it is rendered but cannot be driven or asserted from here
+                    (needs a state no seeded row has, or another surface).
+  "no selector exposes it" is not an acceptable reason on its own.
 - Every locator must use a selector from the list. If a case cannot be expressed
   with them, still write the test and mark the unreachable assertion with
   test.fixme() rather than inventing a selector.
@@ -213,7 +260,10 @@ def generate(client, ev: dict, cases: list[dict], surface: dict,
         page_objects=", ".join(surface["page_objects"]) or "none matched",
         exemplar=surface["exemplar"] or "(no exemplar found)",
         exemplar_path=surface["exemplar_path"] or "n/a",
-        fixtures=seeded_fixtures())
+        fixtures=seeded_fixtures(),
+        components="\n\n".join(
+            f"--- {c['path']} ---\n{c['source']}" for c in surface.get("components", []))
+            or "no component source resolved for this surface")
 
     raw = client.generate(prompt, num_predict=max_tokens, timeout=600.0)
     if raw is None:
