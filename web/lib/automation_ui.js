@@ -189,6 +189,8 @@ export function renderTest(t){
       <span class="run-dot"></span>
       <span class="run-title">${esc(t.title || '')}</span>
       <span class="qa-sub">${t.duration_ms != null ? t.duration_ms + 'ms' : ''} · ${esc(t.status)}</span>
+      ${t.skip_reason ? `<div class="run-skipwhy">not automatable here:
+         ${esc(t.skip_reason)}</div>` : ''}
       ${t.error ? `<pre class="mono run-err">${esc(t.error)}</pre>` : ''}
       ${t.snippet ? `<pre class="mono run-snippet">${esc(t.snippet)}</pre>` : ''}
       ${(t.failed_steps || []).length

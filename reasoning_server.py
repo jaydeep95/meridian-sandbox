@@ -3097,7 +3097,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "spec generation needs a reachable Claude client"}, 503)
                 return
             ev = coverage_fix.evidence(self.engine, story)
-            surface = automation.surfaces_for(ev, self.engine.data.records[story])
+            surface = automation.surfaces_for(ev, self.engine.data.records[story],
+                                              self.engine.data)
             started = time.time()
             out = automation.generate(llm, ev, cases, surface)
             self._json({**out, "story": story,

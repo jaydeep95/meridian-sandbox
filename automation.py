@@ -52,7 +52,7 @@ def _inventory() -> list[dict]:
     return raw
 
 
-def surfaces_for(ev: dict, record: dict) -> dict:
+def surfaces_for(ev: dict, record: dict, data=None) -> dict:
     """The routes, selectors and page objects most likely to be this story's.
 
     Ranked by vocabulary overlap, because an uncovered story has no automation
@@ -88,6 +88,22 @@ def surfaces_for(ev: dict, record: dict) -> dict:
         if asset.get("health") == "healthy" and candidate.is_file():
             exemplar, path = candidate.read_text(encoding="utf-8")[:2000], asset["spec_path"]
             break
+
+    # THE INVENTORY UNDER-REPORTS. It lists the selectors each existing asset
+    # HAPPENS to drive, which is a subset of what the components declare --
+    # seven against fifteen on the covenant surface. Everything absent from
+    # that list becomes a test.fixme(), so a thin list does not make the spec
+    # wrong, it makes it empty. declares_selector is the authoritative set:
+    # it comes from parsing the components themselves.
+    if data is not None:
+        wanted_objects = set(page_objects)
+        for record in getattr(data, "code_nodes", []) or []:
+            node = record["id"] if isinstance(record, dict) else record
+            if node.rsplit("#", 1)[-1] not in wanted_objects:
+                continue
+            for other, edge, _direction in data.neighbours(node, rel="declares_selector",
+                                                           direction="out"):
+                selectors.append(other.replace("selector:", ""))
 
     return {"routes": sorted(set(routes)), "selectors": sorted(set(selectors))[:MAX_SELECTORS],
             "page_objects": sorted(set(page_objects)), "matched": [a["id"] for a in best],
@@ -165,6 +181,14 @@ RULES
 - Every locator must use a selector from the list. If a case cannot be expressed
   with them, still write the test and mark the unreachable assertion with
   test.fixme() rather than inventing a selector.
+- test.fixme() MUST be the FIRST statement in the test body when a case
+  cannot be fully expressed. Placed after an assertion it never runs: the
+  assertion fails first and the test reports as FAILED rather than skipped.
+- Read the seeded rows for RELATIONSHIPS, not just ids. A covenant belongs to
+  one facility; a facility with no covenant row renders no covenant grid, so
+  asserting the grid is visible there fails for a reason that has nothing to
+  do with the criterion under test. Pick the facility that carries the data
+  the case needs.
 - The ids in the case `data` above describe the SCENARIO and are illustrative.
   They are NOT real. Navigate and assert using ids from THE REAL SEEDED DATA;
   where a case needs a state no seeded row has, set that state up through the
@@ -317,7 +341,7 @@ def run(story: str, source: str, timeout: int = RUN_TIMEOUT) -> dict:
         return {"error": f"could not execute {runner[0]}", "spec_path": relative}
 
     elapsed = round(time.time() - started, 1)
-    report = _parse(proc.stdout)
+    report = _parse(proc.stdout, source)
     if report is None:
         return {"error": "Playwright produced no JSON report",
                 "spec_path": relative, "elapsed_s": elapsed,
@@ -334,7 +358,27 @@ def _clean(text: str | None) -> str:
     """Playwright colours its errors; the codes render as literal noise."""
     return _ANSI.sub("", text or "").strip()
 
-def _parse(stdout: str) -> dict | None:
+def skip_reasons(source: str) -> dict[str, str]:
+    """Why each skipped test was skipped.
+
+    A run that reports ten skips and no reason looks like a broken feature.
+    It is the opposite: the generator is forbidden from inventing selectors,
+    so it marks what the surface does not expose and says why. That sentence
+    is the finding -- ten cases cannot be automated against this UI because it
+    exposes no validation error, no audit entry and no frequency field -- and
+    it is worth more than the two that pass. Playwright's JSON report does not
+    carry it, so it is read back out of the spec.
+    """
+    reasons: dict[str, str] = {}
+    blocks = re.split(r"\btest\(", source)
+    for block in blocks[1:]:
+        title = re.match(r"\s*['\"`](.+?)['\"`]", block, re.S)
+        fixme = re.search(r"test\.fixme\([^,)]*,\s*['\"`](.+?)['\"`]", block, re.S)
+        if title and fixme:
+            reasons[title.group(1).strip()] = " ".join(fixme.group(1).split())
+    return reasons
+
+def _parse(stdout: str, source: str = "") -> dict | None:
     """Playwright prints its JSON report to stdout; other output can precede it."""
     start = stdout.find("{")
     while start != -1:
@@ -381,6 +425,7 @@ def _parse(stdout: str) -> dict | None:
                     "stack": _clean(error.get("stack"))[:900],
                     "failed_steps": steps[:4],
                     "attachments": attachments,
+                    "skip_reason": "",
                     "stdout": _clean("".join(
                         x.get("text", "") for x in (result.get("stdout") or [])
                         if isinstance(x, dict)))[:600],
@@ -396,6 +441,11 @@ def _parse(stdout: str) -> dict | None:
     # spec routinely skips. Counting those as failures reported "1/3 passed,
     # 2 failed" for a run where nothing failed at all, which reads as a broken
     # feature rather than a surface that does not expose an error message.
+    why = skip_reasons(source)
+    for row in tests:
+        if row["status"] == "skipped":
+            row["skip_reason"] = why.get((row["title"] or "").strip(), "")
+
     passed = sum(1 for t in tests if t["status"] == "passed")
     skipped = sum(1 for t in tests if t["status"] in ("skipped", "interrupted"))
     return {"tests": tests, "passed": passed, "skipped": skipped,
