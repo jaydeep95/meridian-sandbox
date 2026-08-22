@@ -587,3 +587,8 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
 .cov-achieved-row{ display:flex; gap:6px; margin-top:9px; flex-wrap:wrap; }
 .cov-achieved-tech{ margin-top:10px; font-size:11.5px; color:var(--text-500);
   display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.fw-panes{ display:flex; flex:1; min-height:0; width:100%; }
+.fw-panes .connector-list{ width:230px; flex:0 0 230px; }
+.fix-panel > #ev-btn{ margin-top:4px; }
+.fix-panel > .fix-hint{ margin:8px 0 14px; }
+#ac-area .ac-evidence-block .btn-outline{ margin-top:4px; }

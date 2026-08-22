@@ -38,6 +38,11 @@ MAX_COMPONENT_CHARS = 9000
 WATCH_SLOW_MO = 3500
 RUN_TIMEOUT = 300
 WATCH_TIMEOUT = 1200
+# playwright.config.ts caps a single test at 20s. That is generous headless and
+# impossible watched: six actions at 3.5s is 21s, so EVERY watched test timed
+# out -- reported as 0/4 passed, 4 failed, which reads as the automation being
+# broken when it was the pacing we added. Raised per run, not in the file.
+WATCH_TEST_TIMEOUT = 180_000
 # A headless run of a dozen tests is over in seconds. A WATCHED one pauses 3.5s
 # per action so a person can follow it, which multiplies the wall clock by an
 # order of magnitude -- 300s cut a demo off mid-walkthrough.
@@ -495,7 +500,8 @@ def run(story: str, source: str, timeout: int | None = None,
     # when the run ends, and the report is the same either way.
     args = ["test", relative, "--reporter=json", "--output=test-results/generated"]
     if watch:
-        args += ["--headed", "--workers=1"]
+        args += ["--headed", "--workers=1",
+                 "--timeout", str(WATCH_TEST_TIMEOUT)]
 
     started = time.time()
     try:
@@ -660,7 +666,7 @@ def _parse(stdout: str, source: str = "") -> dict | None:
     for row in tests:
         if row["status"] == "skipped":
             row["skip_reason"] = why.get((row["title"] or "").strip(), "")
-        elif row["status"] == "failed":
+        elif row["status"] in ("failed", "timedOut"):
             row["awaiting"] = awaiting_implementation(row, derived)
 
     passed = sum(1 for t in tests if t["status"] == "passed")

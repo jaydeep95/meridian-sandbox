@@ -21,12 +21,38 @@ import { renderTest } from './run_report.js';
 
 let state = { story:null, cases:[], source:'', framework:'pw' };
 
+// Matches the approved Configure-automation design: a framework list on the
+// left, its configuration on the right. Only Playwright can be EXECUTED here,
+// and the panel says so rather than letting someone pick a framework and
+// discover that at the Play button.
 const FRAMEWORKS = {
-  pw:       { name:'Playwright', tag:'PW', note:'TypeScript specs matching the existing page-object structure. The only framework this build can execute.' },
-  selenium: { name:'Selenium (Python)', tag:'SEL', note:'pytest-style scripts. Generated but not executable here.' },
-  cypress:  { name:'Cypress', tag:'CY', note:'JavaScript specs. Generated but not executable here.' },
+  pw: { name:'Playwright', tag:'PW', runnable:true,
+    desc:'Generates TypeScript specs matching your existing page-object structure.',
+    fields:[{ label:'Language', type:'select', options:['TypeScript','JavaScript','Python'] },
+            { label:'Target repo', type:'text', value:'github.com/waynautic/meridian-e2e' },
+            { label:'Browsers', type:'select', options:['Chromium only','Chromium + Firefox','All browsers'] }] },
+  selenium: { name:'Selenium (Python)', tag:'SEL', runnable:false,
+    desc:'Generates pytest-style Selenium scripts. Generated here, executed in your own runner.',
+    fields:[{ label:'Test style', type:'select', options:['pytest','unittest'] },
+            { label:'Target repo', type:'text', value:'github.com/waynautic/meridian-qa' },
+            { label:'Driver', type:'select', options:['Chrome','Firefox','Remote grid'] }] },
+  cypress: { name:'Cypress', tag:'CY', runnable:false,
+    desc:'Generates Cypress specs in JavaScript. Generated here, executed in your own runner.',
+    fields:[{ label:'Target repo', type:'text', value:'github.com/waynautic/meridian-e2e' },
+            { label:'Config file', type:'text', value:'cypress.config.js' }] },
+  existing: { name:'Existing framework', tag:'EX', runnable:false,
+    desc:'Point at your current test repo — QCF inspects its conventions and matches them rather than imposing new ones.',
+    fields:[{ label:'Repository URL', type:'text', value:'' },
+            { label:'Access token', type:'password', value:'' }] },
 };
 
+function fieldsHtml(cfg){
+  return cfg.fields.map(f => f.type === 'select'
+    ? `<div class="field"><label>${esc(f.label)}</label><select>${
+        f.options.map(o => `<option>${esc(o)}</option>`).join('')}</select></div>`
+    : `<div class="field"><label>${esc(f.label)}</label>
+         <input type="${esc(f.type)}" value="${esc(f.value || '')}"></div>`).join('');
+}
 async function post(path, body){
   const r = await fetch(`${SVC}${path}`, {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
@@ -53,7 +79,7 @@ function shell(id, title, sub, bodyHtml){
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M6 6l12 12M18 6L6 18"/></svg></div>
     </div>
-    <div class="modal-body" style="flex-direction:column;padding:18px 22px;overflow-y:auto">
+    <div class="modal-body" style="${id === 'automate-modal' ? '' : 'flex-direction:column;padding:18px 22px;overflow-y:auto'}">
       ${bodyHtml}</div></div>`;
   document.body.appendChild(el);
   el.querySelector('[data-x]').onclick = () => el.remove();
@@ -66,27 +92,48 @@ const closeAll = () => document.querySelectorAll('.modal-overlay').forEach(m => 
 function open({ ac, cases }){
   state = { story: ac.id.replace(/-AC\d+$/, ''), ac, cases, source:'', framework:'pw' };
   const el = shell('automate-modal', 'Configure automation',
-    `${cases.length} accepted case(s) for <b>${esc(ac.id)}</b>.`,
-    `<div class="fw-grid">${Object.entries(FRAMEWORKS).map(([k, f]) => `
-       <label class="fw-opt${k === 'pw' ? ' selected' : ''}" data-fw="${k}">
-         <input type="radio" name="fw" value="${k}"${k === 'pw' ? ' checked' : ''}>
-         <span class="c-tag">${f.tag}</span>
-         <span><b>${esc(f.name)}</b><br><span class="qa-sub">${esc(f.note)}</span></span>
-       </label>`).join('')}</div>
-     <div class="cc-footer" style="padding:14px 0 0">
-       <button class="btn-secondary" data-cancel>Cancel</button>
-       <button class="btn-primary-inline" data-gen>Generate spec</button>
+    `${cases.length} accepted case(s) for <b>${esc(ac.id)}</b>. `
+    + 'Project default is Playwright · TypeScript. Override below for this run only.',
+    `<div class="fw-panes">
+       <div class="connector-list" id="fw-list">
+         <div class="connector-group-label">Framework</div>
+         ${Object.entries(FRAMEWORKS).map(([k, f]) => `
+           <div class="connector-item${k === 'pw' ? ' selected' : ''}" data-fw="${k}">
+             <div class="c-tag">${esc(f.tag)}</div>
+             <div class="c-name">${esc(f.name)}</div>
+             ${f.runnable ? '<div class="c-badge">Default</div>' : ''}
+           </div>`).join('')}
+       </div>
+       <div class="connector-config" id="fw-config"></div>
      </div>`);
 
-  el.querySelectorAll('.fw-opt').forEach(opt => opt.onclick = () => {
-    el.querySelectorAll('.fw-opt').forEach(o => o.classList.remove('selected'));
-    opt.classList.add('selected');
-    state.framework = opt.dataset.fw;
-  });
-  el.querySelector('[data-cancel]').onclick = () => el.remove();
-  el.querySelector('[data-gen]').onclick = () => generate(el);
-}
+  const paint = key => {
+    const cfg = FRAMEWORKS[key];
+    el.querySelector('#fw-config').innerHTML = `
+      <div class="cc-header">
+        <div class="cc-tag-row"><div class="c-tag">${esc(cfg.tag)}</div><h4>${esc(cfg.name)}</h4></div>
+        <p>${esc(cfg.desc)}</p>
+      </div>
+      <div class="cc-fields">${fieldsHtml(cfg)}
+        ${cfg.runnable ? '' : `<div class="ac-evidence-note warn"><span class="dot"></span>
+          <span>This build can generate ${esc(cfg.name)} but only executes Playwright.</span></div>`}
+      </div>
+      <div class="cc-footer">
+        <button class="btn-secondary" data-cancel>Cancel</button>
+        <button class="btn-primary-inline" data-gen>Generate tests</button>
+      </div>`;
+    el.querySelector('[data-cancel]').onclick = () => el.remove();
+    el.querySelector('[data-gen]').onclick = () => generate(el);
+  };
 
+  el.querySelectorAll('[data-fw]').forEach(item => item.onclick = () => {
+    el.querySelectorAll('[data-fw]').forEach(i => i.classList.remove('selected'));
+    item.classList.add('selected');
+    state.framework = item.dataset.fw;
+    paint(item.dataset.fw);
+  });
+  paint('pw');
+}
 /* ----------------------------------------------------------- 2. generate */
 async function generate(el){
   const btn = el.querySelector('[data-gen]');
@@ -151,7 +198,10 @@ function review(data){
 
 /* ---------------------------------------------------------------- 4. run */
 async function play(el, watch){
-  const btn = el.querySelector('[data-play]');
+  // WHICHEVER BUTTON WAS PRESSED. This always grabbed [data-play], so pressing
+  // Play relabelled the headless button and the modal showed two identical
+  // 'Play' buttons.
+  const btn = el.querySelector(watch ? '[data-watch]' : '[data-play]');
   const out = el.querySelector('#run-out');
   const other = el.querySelector(watch ? '[data-play]' : '[data-watch]');
   btn.disabled = true; if (other) other.disabled = true;
