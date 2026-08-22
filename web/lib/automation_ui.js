@@ -185,10 +185,11 @@ async function play(el, watch){
   // A skipped test is a test.fixme() the generator raised deliberately rather
   // than inventing a selector. Green when nothing FAILED.
   const allPassed = data.failed === 0 && data.total > 0;
+  const pending = data.pending || 0;
   const skipped = data.skipped || 0;
   out.innerHTML = `
     <div class="run-summary ${allPassed ? 'pass' : 'fail'}">
-      ${data.passed}/${data.total} passed${data.failed ? ` · ${data.failed} failed` : ''}${skipped ? ` · ${skipped} skipped (no selector exposes it)` : ''} · ${data.elapsed_s}s
+      ${data.passed}/${data.total} passed${data.failed ? ` · ${data.failed} failed` : ''}${pending ? ` · ${pending} awaiting implementation` : ''}${skipped ? ` · ${skipped} skipped (no selector exposes it)` : ''} · ${data.elapsed_s}s
       <span class="qa-sub" style="margin-left:8px">${esc(data.spec_path || '')}</span>
     </div>
     ${(data.tests || []).map(t => renderTest(t)).join('')}

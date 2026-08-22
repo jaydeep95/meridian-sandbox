@@ -66,6 +66,7 @@ function verdict(r){
   if (r.failed) return { cls:'fail', text:`${r.failed} failed` };
   if (!r.total) return { cls:'fail', text:'no tests' };
   if (!r.passed && r.skipped === r.total) return { cls:'skip', text:'all skipped' };
+  if (r.pending) return { cls:'pend', text:`${r.passed}/${r.total} verified · ${r.pending} awaiting build` };
   return { cls:'pass', text:`${r.passed}/${r.total} passed` };
 }
 

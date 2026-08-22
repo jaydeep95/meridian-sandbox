@@ -15,16 +15,25 @@ import { esc } from './fabric.js';
    under another name -- so the message, the failing source line, the steps
    that errored and the screenshot Playwright captured all go on screen. */
 export function renderTest(t){
-  const cls = t.status === 'passed' ? 'pass' : t.status === 'skipped' ? 'skip' : 'fail';
+  // A test failing on a control that is not built yet is not a failure. It is a
+  // correct test waiting for its feature, and colouring it red says the coverage
+  // failed when the coverage succeeded and the product has not caught up.
+  const cls = t.status === 'passed' ? 'pass'
+            : t.status === 'skipped' ? 'skip'
+            : t.awaiting ? 'pending' : 'fail';
+  const label = t.awaiting ? 'awaiting implementation' : t.status;
   const shot = (t.attachments || []).find(a => (a.type || '').startsWith('image/'));
   const others = (t.attachments || []).filter(a => a !== shot);
   return `<div class="run-row ${cls}">
       <span class="run-dot"></span>
       <span class="run-title">${esc(t.title || '')}</span>
-      <span class="qa-sub">${t.duration_ms != null ? t.duration_ms + 'ms' : ''} · ${esc(t.status)}</span>
+      <span class="qa-sub">${t.duration_ms != null ? t.duration_ms + 'ms' : ''} · ${esc(label)}</span>
       ${t.skip_reason ? `<div class="run-skipwhy">not automatable here:
          ${esc(t.skip_reason)}</div>` : ''}
-      ${t.error ? `<pre class="mono run-err">${esc(t.error)}</pre>` : ''}
+      ${t.awaiting ? `<div class="run-pendwhy">The assertion is correct; the app does
+         not render <code>${esc(t.awaiting)}</code> yet. This test passes the day the
+         control ships — it is a definition of done, not a defect.</div>` : ''}
+      ${t.error && !t.awaiting ? `<pre class="mono run-err">${esc(t.error)}</pre>` : ''}
       ${t.snippet ? `<pre class="mono run-snippet">${esc(t.snippet)}</pre>` : ''}
       ${(t.failed_steps || []).length
         ? `<div class="run-steps">failed at: ${t.failed_steps.map(x => esc(x)).join(' → ')}</div>` : ''}

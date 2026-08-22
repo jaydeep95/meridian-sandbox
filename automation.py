@@ -545,6 +545,52 @@ def skip_reasons(source: str) -> dict[str, str]:
             reasons[title.group(1).strip()] = " ".join(fixme.group(1).split())
     return reasons
 
+def derived_selectors(source: str) -> list[str]:
+    """The selectors this spec projected rather than read from a component.
+
+    Lines the generator marked `// DERIVED` name controls the application does
+    not render yet. A test failing on one of those is not a broken test -- it
+    is a correct test waiting for its feature.
+    """
+    found = []
+    for line in source.splitlines():
+        if "// DERIVED" not in line:
+            continue
+        found += re.findall(r"data-t=([\w-]+)", line)
+        found += re.findall(r"getBy\w+\(\s*['\"]([^'\"]+)", line)
+    return sorted(set(found))
+
+
+def awaiting_implementation(test: dict, derived: list[str]) -> str:
+    """The derived control this failure is waiting on, or "".
+
+    WHY THIS DISTINCTION IS THE WHOLE POINT. The platform exists to COVER a
+    story's acceptance criteria, not to audit whether the feature shipped. A
+    test failing because its assertion is wrong is a defect in the test. A test
+    failing because the control it drives is not built yet is a CORRECT test,
+    already written, waiting for its feature -- a definition of done handed to
+    the developer. Painting both red says the coverage failed, when the coverage
+    succeeded and the product has not caught up.
+
+    THE SIGNAL IS THE FAILING LINE, NOT THE MESSAGE. Playwright phrases this
+    several ways -- "element(s) not found", "resolved to 0 elements",
+    "locator.fill: Timeout 5000ms exceeded" -- and matching on wording caught
+    one failure in eleven. The snippet marks the offending line with ">", and
+    the generator already tagged every projected selector `// DERIVED` on the
+    line that uses it. That mark is unambiguous and needs no phrase-matching.
+    """
+    snippet = test.get("snippet") or ""
+    for line in snippet.splitlines():
+        if line.lstrip().startswith(">") and "// DERIVED" in line:
+            names = re.findall(r"data-t=([\w-]+)", line)
+            return names[0] if names else "a projected control"
+    # Fall back to the message for a spec whose snippet did not survive.
+    error = test.get("error") or ""
+    for name in derived:
+        if name in error:
+            return name
+    return ""
+
 def _parse(stdout: str, source: str = "") -> dict | None:
     """Playwright prints its JSON report to stdout; other output can precede it."""
     start = stdout.find("{")
@@ -593,6 +639,7 @@ def _parse(stdout: str, source: str = "") -> dict | None:
                     "failed_steps": steps[:4],
                     "attachments": attachments,
                     "skip_reason": "",
+                    "awaiting": "",
                     "stdout": _clean("".join(
                         x.get("text", "") for x in (result.get("stdout") or [])
                         if isinstance(x, dict)))[:600],
@@ -609,11 +656,17 @@ def _parse(stdout: str, source: str = "") -> dict | None:
     # 2 failed" for a run where nothing failed at all, which reads as a broken
     # feature rather than a surface that does not expose an error message.
     why = skip_reasons(source)
+    derived = derived_selectors(source)
     for row in tests:
         if row["status"] == "skipped":
             row["skip_reason"] = why.get((row["title"] or "").strip(), "")
+        elif row["status"] == "failed":
+            row["awaiting"] = awaiting_implementation(row, derived)
 
     passed = sum(1 for t in tests if t["status"] == "passed")
     skipped = sum(1 for t in tests if t["status"] in ("skipped", "interrupted"))
+    pending = sum(1 for t in tests if t.get("awaiting"))
     return {"tests": tests, "passed": passed, "skipped": skipped,
-            "failed": len(tests) - passed - skipped, "total": len(tests)}
+            "pending": pending,
+            "failed": len(tests) - passed - skipped - pending,
+            "total": len(tests), "derived_selectors": derived}

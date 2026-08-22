@@ -574,3 +574,16 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
 .run-summary.skip{ background:var(--amber-bg); color:#8A5613; }
 .tc-technique{ font-weight:600; color:var(--teal-700); margin-bottom:3px; }
 .tc-approach{ font-size:11.5px; color:var(--text-500); line-height:1.45; }
+.run-row.pending .run-dot{ background:var(--purple); }
+.run-pendwhy{ flex-basis:100%; margin-top:8px; padding:9px 12px; border-radius:var(--radius-s);
+  background:#F1EEFB; color:#4B3FA6; font-size:12px; line-height:1.55; }
+.run-pendwhy code{ font-family:var(--mono); font-size:11.5px; }
+.report-verdict.pend{ background:#F1EEFB; color:#4B3FA6; }
+.run-summary.pend{ background:#F1EEFB; color:#4B3FA6; }
+.cov-achieved{ background:var(--teal-50); border:1px solid #BFE0D8; border-radius:var(--radius-m);
+  padding:13px 15px; margin-top:4px; }
+.cov-achieved-head{ display:flex; align-items:baseline; justify-content:space-between; gap:12px;
+  flex-wrap:wrap; font-size:13.5px; color:var(--teal-700); }
+.cov-achieved-row{ display:flex; gap:6px; margin-top:9px; flex-wrap:wrap; }
+.cov-achieved-tech{ margin-top:10px; font-size:11.5px; color:var(--text-500);
+  display:flex; align-items:center; gap:6px; flex-wrap:wrap; }

@@ -141,9 +141,33 @@ async function design(panel, ev){
     renderCases(wrap, ac, cases);
   }
 
+  // THE COVERAGE IS THE DELIVERABLE. This panel used to end on how long the
+  // call took, and later on whether the automation went green -- both of which
+  // measure the pipeline rather than the work. What a QA lead came here for is
+  // this: every criterion now has designed cases, typed, each justified by a
+  // technique from their own skill document. Execution is evidence that the
+  // automation is real, not the verdict on the coverage.
+  const byType = {};
+  for (const c of out.cases) byType[c.type] = (byType[c.type] || 0) + 1;
+  const techniques = [...new Set(out.cases.map(c => c.technique).filter(Boolean))];
   const missing = (out.uncovered_by_design || []).length;
-  hint.innerHTML = `${out.cases.length} case(s) across ${byAc.size} criteria in ${
-    out.elapsed_s}s.` + (missing ? ` <b>${missing} criterion(s) got none.</b>` : '');
+  const done = ev.acs.length - missing;
+
+  hint.innerHTML = `
+    <div class="cov-achieved">
+      <div class="cov-achieved-head">
+        <b>${done}/${ev.acs.length} acceptance criteria now have designed test cases</b>
+        <span class="qa-sub">${out.cases.length} cases · ${out.elapsed_s}s</span>
+      </div>
+      <div class="cov-achieved-row">
+        ${['positive','negative','edge'].filter(k => byType[k]).map(k =>
+          `<span class="tc-type tc-${k}">${byType[k]} ${k}</span>`).join('')}
+      </div>
+      ${techniques.length ? `<div class="cov-achieved-tech">Techniques applied:
+        ${techniques.map(x => `<span class="fix-chip">${esc(x)}</span>`).join('')}</div>` : ''}
+      ${missing ? `<div class="ac-evidence-note warn" style="margin-top:8px">
+         <span class="dot"></span><span>${missing} criterion(s) got no cases.</span></div>` : ''}
+    </div>`;
 }
 
 function renderCases(wrap, ac, cases){

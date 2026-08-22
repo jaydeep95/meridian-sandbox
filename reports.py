@@ -46,6 +46,10 @@ def save(story: str, report: dict, source: str = "") -> dict:
     entry = {"id": report_id, "story": story, "saved_at": payload["saved_at"],
              "passed": report.get("passed", 0), "failed": report.get("failed", 0),
              "skipped": report.get("skipped", 0), "total": report.get("total", 0),
+             # Without this the list card fell back to "N/M passed" while the
+             # detail beside it read "N/M verified, K awaiting build" -- the same
+             # run described two different ways on one screen.
+             "pending": report.get("pending", 0),
              "elapsed_s": report.get("elapsed_s"),
              "spec_path": report.get("spec_path", ""),
              "error": report.get("error")}
