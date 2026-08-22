@@ -526,3 +526,5 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
 .run-err{ flex-basis:100%; margin:8px 0 0; background:var(--red-bg); border:none;
   border-radius:var(--radius-s); padding:10px 12px; font-size:11.5px; color:var(--red);
   white-space:pre-wrap; }
+.run-row.skip .run-dot{ background:var(--orange); }
+.run-row.skip .run-title{ color:var(--text-500); }
