@@ -22,6 +22,33 @@ export function list(req: Request, res: Response): void {
   res.json({ count: covenants.length, covenants });
 }
 
+/**
+ * POST /api/facilities/:id/covenants -- PBI-057, define a covenant on a facility.
+ *
+ * The service already knew how to do this and audit it; there was simply no way
+ * in from outside. Validation, the facility-state guard and the audit entry all
+ * live in CovenantService, so this only shapes the request.
+ */
+export function create(req: Request, res: Response): void {
+  const user = currentUser(req);
+  PermissionService.assert(user, 'covenant:define');
+  const facilityId = param(req, 'id');
+  const body = req.body ?? {};
+  const threshold = body.threshold === '' || body.threshold === undefined
+    ? null : Number(body.threshold);
+  const covenant = CovenantService.defineCovenant(user, {
+    id: `COV-${Date.now().toString(36).toUpperCase()}`,
+    facility_id: facilityId,
+    covenant_type: String(body.covenant_type ?? '').trim(),
+    operator: body.operator,
+    threshold: threshold as number,
+    frequency: body.frequency,
+    effective_from: String(body.effective_from ?? new Date().toISOString().slice(0, 10)),
+    version: 1,
+  });
+  res.status(201).json(covenant);
+}
+
 /** POST /api/covenants/:id/tests -- entry point of WF-COVENANT-BREACH. */
 export function recordTest(req: Request, res: Response): void {
   const user = currentUser(req);

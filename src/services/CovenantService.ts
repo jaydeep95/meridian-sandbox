@@ -1,5 +1,6 @@
 /** Covenant definition, versioned amendment, and test result entry/revision (M5). */
 import * as CovenantRepository from '../repositories/CovenantRepository';
+import * as FacilityRepository from '../repositories/FacilityRepository';
 import * as AuditService from '../shared/AuditService';
 import { evaluate, thresholdInForceAt } from '../rules/CovenantThresholdRule';
 import { raiseBreach, resolveBreachByCorrection } from './MonitoringService';
@@ -11,9 +12,32 @@ export class ValidationError extends Error {
   readonly status = 400;
 }
 
+/** States in which a facility may carry a new covenant (PBI-057 precondition). */
+const DEFINABLE_STATES = ['Approved', 'Active'];
+
 export function defineCovenant(actor: User, covenant: Covenant): Covenant {
-  if (!covenant.operator || covenant.threshold === undefined || covenant.threshold === null) {
-    throw new ValidationError('A covenant requires both an operator and a threshold to be testable');
+  // PBI-057-AC2: a covenant requires type, threshold, operator AND frequency.
+  // Anything less is not testable, so it is refused rather than stored half-formed.
+  const missing: string[] = [];
+  if (!covenant.covenant_type) missing.push('covenant type');
+  if (!covenant.operator) missing.push('operator');
+  if (covenant.threshold === undefined || covenant.threshold === null
+      || Number.isNaN(covenant.threshold)) missing.push('threshold');
+  if (!covenant.frequency) missing.push('test frequency');
+  if (missing.length > 0) {
+    throw new ValidationError(
+      `A covenant requires ${missing.join(', ')} to be testable`);
+  }
+
+  // Authored negative scenario: defining a covenant on a Cancelled facility is
+  // blocked. Read the state rather than trusting the caller's screen.
+  const facility = FacilityRepository.findById(covenant.facility_id);
+  if (!facility) {
+    throw new ValidationError(`Facility ${covenant.facility_id} not found`);
+  }
+  if (!DEFINABLE_STATES.includes(facility.state)) {
+    throw new ValidationError(
+      `A covenant cannot be defined on a facility in state ${facility.state}`);
   }
   CovenantRepository.save(covenant);
   AuditService.writeAuditEntry({

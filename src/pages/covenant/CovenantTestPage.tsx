@@ -13,6 +13,14 @@ export default function CovenantTestPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // PBI-057: defining a covenant. The service and its audit entry already
+  // existed; there was no way in from a screen, which is why every acceptance
+  // criterion about DEFINING one read as unimplemented.
+  const [draft, setDraft] = useState({
+    covenant_type: '', operator: '', threshold: '', frequency: '',
+  });
+  const [defineError, setDefineError] = useState<string | null>(null);
+
   const load = useCallback(() => {
     get<{ covenants: CovenantRow[] }>(`/api/facilities/${id}/covenants`)
       .then((r) => setCovenants(r.covenants))
@@ -20,6 +28,29 @@ export default function CovenantTestPage() {
   }, [id]);
 
   useEffect(load, [load]);
+
+  async function define() {
+    setDefineError(null);
+    setNotice(null);
+    try {
+      // The server validates; the form does not pre-empt it. Duplicating the
+      // rule here would let the two drift, and the rule belongs to the domain.
+      const created = await post<{ id: string; covenant_type: string }>(
+        `/api/facilities/${id}/covenants`,
+        {
+          covenant_type: draft.covenant_type,
+          operator: draft.operator || undefined,
+          threshold: draft.threshold,
+          frequency: draft.frequency || undefined,
+        },
+      );
+      setNotice(`Covenant ${created.id} defined on ${id}.`);
+      setDraft({ covenant_type: '', operator: '', threshold: '', frequency: '' });
+      load();
+    } catch (caught) {
+      setDefineError(caught instanceof ApiError ? caught.message : String(caught));
+    }
+  }
 
   async function save() {
     setError(null);
@@ -74,6 +105,64 @@ export default function CovenantTestPage() {
             </select>
           </div>
         </div>
+
+        <fieldset className="panel" data-t="covenant-definition-form">
+          <legend>Define a covenant</legend>
+          {defineError && <div className="alert err" data-t="covenant-error">{defineError}</div>}
+          <div className="row">
+            <div>
+              <label htmlFor="covenant-type">Covenant type</label>
+              <input
+                id="covenant-type"
+                data-t="covenant-type"
+                value={draft.covenant_type}
+                placeholder="Debt Service Coverage Ratio"
+                onChange={(e) => setDraft({ ...draft, covenant_type: e.target.value })}
+              />
+            </div>
+            <div>
+              <label htmlFor="covenant-operator">Operator</label>
+              <select
+                id="covenant-operator"
+                data-t="covenant-operator"
+                value={draft.operator}
+                onChange={(e) => setDraft({ ...draft, operator: e.target.value })}
+              >
+                <option value="">—</option>
+                <option value="min">min</option>
+                <option value="max">max</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="covenant-threshold-input">Threshold</label>
+              <input
+                id="covenant-threshold-input"
+                data-t="covenant-threshold-input"
+                type="number"
+                step="0.01"
+                value={draft.threshold}
+                onChange={(e) => setDraft({ ...draft, threshold: e.target.value })}
+              />
+            </div>
+            <div>
+              <label htmlFor="covenant-frequency">Test frequency</label>
+              <select
+                id="covenant-frequency"
+                data-t="covenant-frequency"
+                value={draft.frequency}
+                onChange={(e) => setDraft({ ...draft, frequency: e.target.value })}
+              >
+                <option value="">—</option>
+                <option value="Quarterly">Quarterly</option>
+                <option value="Semi-Annual">Semi-Annual</option>
+                <option value="Annual">Annual</option>
+              </select>
+            </div>
+          </div>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button data-t="covenant-definition-save" onClick={define}>Define covenant</button>
+          </div>
+        </fieldset>
 
         <CovenantGrid
           covenants={covenants}

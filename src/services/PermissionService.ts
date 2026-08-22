@@ -21,6 +21,7 @@ const MATRIX: Record<string, Set<string>> = {
   CreditAnalyst: new Set([
     'customer:list', 'facility:list', 'facility:create', 'document:list',
     'document:upload', 'memo:draft', 'memo:publish', 'covenant:list', 'covenant:test',
+    'covenant:define',
   ]),
   Underwriter: new Set([
     'customer:list', 'facility:list', 'document:list', 'memo:publish',
