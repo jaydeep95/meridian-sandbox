@@ -136,31 +136,40 @@ function review(data){
      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
        <button class="btn-secondary" data-copy>Copy</button>
        <button class="btn-outline" data-play style="border-color:var(--teal-600);color:var(--teal-700)">▶ Run it</button>
+       <button class="btn-solid" data-watch>👁 Watch it run</button>
      </div>
      <div id="run-out"></div>`);
 
   el.querySelector('[data-copy]').onclick = () =>
     navigator.clipboard.writeText(state.source);
-  el.querySelector('[data-play]').onclick = () => play(el);
+  el.querySelector('[data-play]').onclick = () => play(el, false);
+  // Watching opens the real browser Playwright drives, stepping through at a
+  // pace a person can follow, and closes it when the run ends. Same execution,
+  // same report -- the difference is whether anyone can see it happen.
+  el.querySelector('[data-watch]').onclick = () => play(el, true);
 }
 
 /* ---------------------------------------------------------------- 4. run */
-async function play(el){
+async function play(el, watch){
   const btn = el.querySelector('[data-play]');
   const out = el.querySelector('#run-out');
-  btn.disabled = true; btn.textContent = 'Running…';
+  const other = el.querySelector(watch ? '[data-play]' : '[data-watch]');
+  btn.disabled = true; if (other) other.disabled = true;
+  btn.textContent = watch ? 'Watching…' : 'Running…';
   const started = Date.now();
-  out.innerHTML = `<div class="run-note">executing with Playwright — this is a real
-    run against localhost:5173…</div>`;
+  out.innerHTML = `<div class="run-note">
+    ${watch ? 'a browser window is opening — it will step through each case, then close'
+         : 'executing with Playwright — this is a real run against localhost:5173…'}</div>`;
   const tick = setInterval(() => {
     out.querySelector('.run-note').textContent =
       `executing with Playwright — ${Math.round((Date.now() - started) / 1000)}s`;
   }, 1000);
 
   const { data } = await post('/automation/run',
-    { story: state.ac.id, source: state.source });
+    { story: state.ac.id, source: state.source, watch: !!watch });
   clearInterval(tick);
-  btn.disabled = false; btn.textContent = '▶ Run it';
+  btn.disabled = false; if (other) other.disabled = false;
+  btn.textContent = watch ? '👁 Watch it run' : '▶ Run it';
 
   if (data.app_down){
     out.innerHTML = `<div class="run-note err"><b>The app is not running.</b><br>

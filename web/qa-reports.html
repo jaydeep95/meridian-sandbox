@@ -25,7 +25,11 @@
 
     <div class="reports-layout">
       <div class="reports-list" id="list"></div>
-      <div class="reports-detail" id="detail">
+      <!-- NOT id="detail": styles.css #detail is the QCF console's floating
+           panel, absolutely positioned and display:none unless .open. Reusing
+           the id inherited that rule and the panel rendered its content into
+           a hidden box -- innerHTML was full, height was zero. -->
+      <div class="reports-detail" id="report-detail">
         <div class="empty-state">Select a run to see what it did.</div>
       </div>
     </div>
@@ -87,21 +91,21 @@ function renderList(){
 
 async function renderDetail(){
   const id = decodeURIComponent(location.hash.slice(1));
-  if (!id){ $('detail').innerHTML = `<div class="empty-state">Select a run to see what it did.</div>`; return; }
+  if (!id){ $('report-detail').innerHTML = `<div class="empty-state">Select a run to see what it did.</div>`; return; }
 
-  $('detail').innerHTML = `<div class="qa-sub">loading ${esc(id)}…</div>`;
+  $('report-detail').innerHTML = `<div class="qa-sub">loading ${esc(id)}…</div>`;
   let r;
   try {
     const res = await fetch(`${SVC}/reports/${encodeURIComponent(id)}`);
     if (!res.ok) throw new Error(`report not found (${res.status})`);
     r = await res.json();
   } catch (err){
-    $('detail').innerHTML = `<div class="empty-state" style="color:var(--red)">${esc(err.message)}</div>`;
+    $('report-detail').innerHTML = `<div class="empty-state" style="color:var(--red)">${esc(err.message)}</div>`;
     return;
   }
 
   const v = verdict(r);
-  $('detail').innerHTML = `
+  $('report-detail').innerHTML = `
     <div class="run-summary ${v.cls}">
       ${esc(v.text)}${r.skipped && v.cls !== 'skip' ? ` · ${r.skipped} skipped` : ''}
       ${r.elapsed_s != null ? ` · ${r.elapsed_s}s` : ''}

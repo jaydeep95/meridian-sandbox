@@ -3116,7 +3116,8 @@ class Handler(BaseHTTPRequestHandler):
             if not source.strip():
                 self._json({"error": "missing 'source'"}, 400)
                 return
-            out = automation.run(story, source)
+            out = automation.run(story, source,
+                                 watch=bool(payload.get("watch")))
             # EVERY run is saved, failures included. A red run is the most
             # useful thing to reopen later, and during a demo a saved green
             # one is the fallback when the app or the network is not

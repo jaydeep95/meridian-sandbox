@@ -31,6 +31,11 @@ GENERATED = ROOT / "tests" / "generated"
 MAX_SURFACES = 3
 MAX_SELECTORS = 24
 MAX_COMPONENT_CHARS = 9000
+# Milliseconds between actions when someone is WATCHING. Playwright drives a
+# browser faster than a person can follow -- a full spec is over in a blink
+# and the audience sees a flash, not a walkthrough. 600ms is about the pace
+# of a person using the app deliberately.
+WATCH_SLOW_MO = 600
 RUN_TIMEOUT = 300          # the suite's own per-test timeout is 20s
 WEB_URL = "http://localhost:5173"
 APP_DB = ROOT / "app" / "meridian-app.db"
@@ -337,10 +342,13 @@ def _runner() -> list[str] | None:
             return [found] + (["playwright"] if name == "npx" else [])
     return None
 
-def _with_artifacts(source: str) -> str:
+def _with_artifacts(source: str, slow_mo: int = 0) -> str:
     """Insert test.use(...) after the last import so artifacts are captured."""
-    setting = ("test.use({ screenshot: 'only-on-failure', "
-               "trace: 'retain-on-failure', video: 'off' });")
+    opts = ["screenshot: 'only-on-failure'", "trace: 'retain-on-failure'",
+            "video: 'off'"]
+    if slow_mo:
+        opts.append("launchOptions: { slowMo: %d }" % slow_mo)
+    setting = "test.use({ " + ", ".join(opts) + " });"
     lines = source.splitlines()
     last = max((i for i, l in enumerate(lines)
                 if l.startswith("import ") or l.startswith("const ")
@@ -351,7 +359,8 @@ def _with_artifacts(source: str) -> str:
     lines.insert(last + 2, setting)
     return "\n".join(lines)
 
-def run(story: str, source: str, timeout: int = RUN_TIMEOUT) -> dict:
+def run(story: str, source: str, timeout: int = RUN_TIMEOUT,
+        watch: bool = False) -> dict:
     """Write the spec and actually execute it. The report is measured."""
     if not app_is_up():
         return {"error": f"the Meridian app is not answering on {WEB_URL}. "
@@ -375,7 +384,7 @@ def run(story: str, source: str, timeout: int = RUN_TIMEOUT) -> dict:
     # does not tell you whether the page 404'd, the login bounced, or the
     # element simply has another name. The screenshot does.
     if "test.use(" not in source:
-        source = _with_artifacts(source)
+        source = _with_artifacts(source, WATCH_SLOW_MO if watch else 0)
     spec.write_text(source, encoding="utf-8")
     relative = spec.relative_to(ROOT).as_posix()
 
@@ -384,11 +393,18 @@ def run(story: str, source: str, timeout: int = RUN_TIMEOUT) -> dict:
         return {"error": "could not find a Playwright CLI or node on PATH",
                 "spec_path": relative}
 
+    # WATCHING MEANS A REAL WINDOW. --headed opens the browser Playwright is
+    # driving, and workers=1 keeps it to one window stepping through in order
+    # rather than four racing each other across the screen. It closes itself
+    # when the run ends, and the report is the same either way.
+    args = ["test", relative, "--reporter=json", "--output=test-results/generated"]
+    if watch:
+        args += ["--headed", "--workers=1"]
+
     started = time.time()
     try:
         proc = subprocess.run(
-            runner + ["test", relative, "--reporter=json",
-                      "--output=test-results/generated"],
+            runner + args,
             cwd=ROOT, capture_output=True, text=True, timeout=timeout, shell=False)
     except subprocess.TimeoutExpired:
         return {"error": f"the run exceeded {timeout}s", "spec_path": relative}
@@ -402,7 +418,7 @@ def run(story: str, source: str, timeout: int = RUN_TIMEOUT) -> dict:
                 "spec_path": relative, "elapsed_s": elapsed,
                 "stderr": (proc.stderr or "")[-1500:],
                 "stdout": (proc.stdout or "")[-1500:]}
-    return {**report, "spec_path": relative, "elapsed_s": elapsed,
+    return {**report, "spec_path": relative, "elapsed_s": elapsed, "watched": watch,
             "exit_code": proc.returncode}
 
 
