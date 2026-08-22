@@ -171,11 +171,32 @@ async function play(el){
       ${data.passed}/${data.total} passed${data.failed ? ` · ${data.failed} failed` : ''}${skipped ? ` · ${skipped} skipped (no selector exposes it)` : ''} · ${data.elapsed_s}s
       <span class="qa-sub" style="margin-left:8px">${esc(data.spec_path || '')}</span>
     </div>
-    ${(data.tests || []).map(t => `
-      <div class="run-row ${t.status === 'passed' ? 'pass' : t.status === 'skipped' ? 'skip' : 'fail'}">
-        <span class="run-dot"></span>
-        <span class="run-title">${esc(t.title || '')}</span>
-        <span class="qa-sub">${t.duration_ms != null ? t.duration_ms + 'ms' : ''} · ${esc(t.status)}</span>
-        ${t.error ? `<pre class="mono run-err">${esc(t.error)}</pre>` : ''}
-      </div>`).join('')}`;
+    ${(data.tests || []).map(t => renderTest(t)).join('')}
+    ${data.saved ? `<div class="qa-sub" style="margin-top:10px">Saved as
+       <a href="qa-reports.html#${encodeURIComponent(data.saved.id)}">${esc(data.saved.id)}</a>
+       — openable later if a live run misbehaves.</div>` : ''}`;
+}
+
+/* A failed test needs to say WHAT failed. "expected visible, received not
+   found" does not distinguish a 404 from a bounced login from an element
+   under another name -- so the message, the failing source line, the steps
+   that errored and the screenshot Playwright captured all go on screen. */
+export function renderTest(t){
+  const cls = t.status === 'passed' ? 'pass' : t.status === 'skipped' ? 'skip' : 'fail';
+  const shot = (t.attachments || []).find(a => (a.type || '').startsWith('image/'));
+  const others = (t.attachments || []).filter(a => a !== shot);
+  return `<div class="run-row ${cls}">
+      <span class="run-dot"></span>
+      <span class="run-title">${esc(t.title || '')}</span>
+      <span class="qa-sub">${t.duration_ms != null ? t.duration_ms + 'ms' : ''} · ${esc(t.status)}</span>
+      ${t.error ? `<pre class="mono run-err">${esc(t.error)}</pre>` : ''}
+      ${t.snippet ? `<pre class="mono run-snippet">${esc(t.snippet)}</pre>` : ''}
+      ${(t.failed_steps || []).length
+        ? `<div class="run-steps">failed at: ${t.failed_steps.map(x => esc(x)).join(' → ')}</div>` : ''}
+      ${shot ? `<a class="run-shot" href="${esc(shot.url)}" target="_blank" rel="noopener">
+           <img src="${esc(shot.url)}" alt="page at failure" loading="lazy"></a>` : ''}
+      ${others.length ? `<div class="run-links">${others.map(a =>
+           `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name || 'artifact')}</a>`
+         ).join('')}</div>` : ''}
+    </div>`;
 }

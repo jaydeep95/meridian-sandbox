@@ -258,6 +258,20 @@ def _runner() -> list[str] | None:
             return [found] + (["playwright"] if name == "npx" else [])
     return None
 
+def _with_artifacts(source: str) -> str:
+    """Insert test.use(...) after the last import so artifacts are captured."""
+    setting = ("test.use({ screenshot: 'only-on-failure', "
+               "trace: 'retain-on-failure', video: 'off' });")
+    lines = source.splitlines()
+    last = max((i for i, l in enumerate(lines)
+                if l.startswith("import ") or l.startswith("const ")
+                and " require(" in l), default=-1)
+    if last < 0:
+        return setting + "\n\n" + source
+    lines.insert(last + 1, "")
+    lines.insert(last + 2, setting)
+    return "\n".join(lines)
+
 def run(story: str, source: str, timeout: int = RUN_TIMEOUT) -> dict:
     """Write the spec and actually execute it. The report is measured."""
     if not app_is_up():
@@ -270,6 +284,19 @@ def run(story: str, source: str, timeout: int = RUN_TIMEOUT) -> dict:
     GENERATED.mkdir(parents=True, exist_ok=True)
     slug = re.sub(r"[^A-Za-z0-9_-]", "-", story).strip("-").lower()
     spec = GENERATED / f"{slug}.spec.ts"
+    # ARTIFACTS ARE TURNED ON IN THE FILE, NOT ON THE COMMAND LINE. The
+    # suite config sets screenshot and trace to "off" deliberately --
+    # verify:health asserts each asset's real runtime outcome and artifacts
+    # would only slow it -- so this must not change globally. Playwright
+    # 1.62 has --trace but no --screenshot flag, and passing one fails the
+    # whole run with "unknown option". test.use() is version-proof and
+    # scoped to exactly this file.
+    #
+    # It earns its place on failure: "expected visible, received not found"
+    # does not tell you whether the page 404'd, the login bounced, or the
+    # element simply has another name. The screenshot does.
+    if "test.use(" not in source:
+        source = _with_artifacts(source)
     spec.write_text(source, encoding="utf-8")
     relative = spec.relative_to(ROOT).as_posix()
 
@@ -281,7 +308,8 @@ def run(story: str, source: str, timeout: int = RUN_TIMEOUT) -> dict:
     started = time.time()
     try:
         proc = subprocess.run(
-            runner + ["test", relative, "--reporter=json"],
+            runner + ["test", relative, "--reporter=json",
+                      "--output=test-results/generated"],
             cwd=ROOT, capture_output=True, text=True, timeout=timeout, shell=False)
     except subprocess.TimeoutExpired:
         return {"error": f"the run exceeded {timeout}s", "spec_path": relative}
@@ -298,6 +326,13 @@ def run(story: str, source: str, timeout: int = RUN_TIMEOUT) -> dict:
     return {**report, "spec_path": relative, "elapsed_s": elapsed,
             "exit_code": proc.returncode}
 
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _clean(text: str | None) -> str:
+    """Playwright colours its errors; the codes render as literal noise."""
+    return _ANSI.sub("", text or "").strip()
 
 def _parse(stdout: str) -> dict | None:
     """Playwright prints its JSON report to stdout; other output can precede it."""
@@ -318,11 +353,37 @@ def _parse(stdout: str) -> dict | None:
         for spec in suite.get("specs") or []:
             for test in spec.get("tests") or []:
                 result = (test.get("results") or [{}])[-1]
+                error = result.get("error") or {}
+                # WHAT ACTUALLY FAILED, not just that something did. The
+                # message names the expectation, the snippet shows the line,
+                # the call log shows what Playwright waited for, and the
+                # screenshot shows the page as it was at that moment.
+                attachments = []
+                for item in result.get("attachments") or []:
+                    path = item.get("path") or ""
+                    if not path:
+                        continue
+                    try:
+                        rel = Path(path).resolve().relative_to(ROOT).as_posix()
+                    except ValueError:
+                        continue
+                    attachments.append({"name": item.get("name"),
+                                        "type": item.get("contentType"),
+                                        "url": "/" + rel})
+                steps = [s.get("title") for s in (result.get("steps") or [])
+                         if s.get("error")]
                 tests.append({
                     "title": spec.get("title"),
                     "status": result.get("status", test.get("status", "unknown")),
                     "duration_ms": result.get("duration"),
-                    "error": ((result.get("error") or {}).get("message") or "")[:800],
+                    "error": _clean(error.get("message"))[:1200],
+                    "snippet": _clean(error.get("snippet"))[:900],
+                    "stack": _clean(error.get("stack"))[:900],
+                    "failed_steps": steps[:4],
+                    "attachments": attachments,
+                    "stdout": _clean("".join(
+                        x.get("text", "") for x in (result.get("stdout") or [])
+                        if isinstance(x, dict)))[:600],
                 })
         for child in suite.get("suites") or []:
             walk(child)

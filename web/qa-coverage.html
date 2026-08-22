@@ -77,7 +77,7 @@ const KPIS = [
   { key:'all',       label:'Stories ingested', get:r => true },
   { key:'covered',   label:'Covered',          get:r => r.coverage === 'covered' },
   { key:'uncovered', label:'Uncovered',        get:r => r.coverage === 'uncovered' },
-  { key:'partial',   label:'Partial / unknown',get:r => r.coverage === 'partial' },
+  { key:'partial',   label:'Partial',get:r => r.coverage === 'partial' },
   { key:'noacs',     label:'No testable ACs',  get:r => !r.acs.length || r.flags.length },
 ];
 
@@ -132,14 +132,13 @@ function renderTable(){
           <td style="white-space:nowrap">
             <button class="btn-solid" data-fix="${fabric.esc(r.id)}">Fix</button>
             <button class="btn-outline" data-trace="${fabric.esc(r.id)}" style="margin-left:6px">Trace</button>
-            ${r.coverage === 'uncovered'
-              ? `<button class="btn-solid" data-assign="${fabric.esc(r.id)}" style="margin-left:6px">Assign</button>` : ''}
           </td></tr>`;
       }).join('')}</tbody>
     </table>
     ${rows.length > 200 ? `<div class="qa-sub" style="margin-top:8px">Showing the 200 highest-risk of ${rows.length}.</div>` : ''}`;
 
-  // Trace hands off to the graph; Assign hands off to the automation queue
+  // Trace hands off to the graph. Fix expands in place -- Assign was removed
+  // because it navigated away from the very row the user was investigating.
   // Fix expands in place instead of navigating: the reason a story reads as
   // uncovered belongs next to the row that says so.
   $('table-wrap').querySelectorAll('[data-fix]').forEach(b =>
@@ -147,8 +146,6 @@ function renderTable(){
 
   $('table-wrap').querySelectorAll('[data-trace]').forEach(b =>
     b.onclick = () => location.href = `qcf-console.html?pbi=${encodeURIComponent(b.dataset.trace)}`);
-  $('table-wrap').querySelectorAll('[data-assign]').forEach(b =>
-    b.onclick = () => location.href = `qa-automation.html?seed=${encodeURIComponent(b.dataset.assign)}`);
 }
 
 function renderNotice(){

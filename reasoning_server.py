@@ -47,6 +47,7 @@ import coverage_model
 import direct_map
 import direct_mode
 import reasoning_skills as skills
+import reports
 import skill_docs
 
 ROOT = Path(__file__).resolve().parent
@@ -3017,9 +3018,20 @@ class Handler(BaseHTTPRequestHandler):
             self._json(self.engine.node_detail(node_id, include))
             return
 
+        if path == "/reports":
+            self._json({"reports": reports.listing()})
+            return
+        if path.startswith("/reports/"):
+            found = reports.load(unquote(path[len("/reports/"):]))
+            if found is None:
+                self._json({"error": "no such report"}, 404)
+                return
+            self._json(found)
+            return
         self._json({"error": "not found", "endpoints": ["/health", "/node/{id}", "POST /ask",
                                     "POST /coverage/evidence", "POST /coverage/design",
-                                    "POST /automation/generate", "POST /automation/run"]}, 404)
+                                    "POST /automation/generate", "POST /automation/run",
+                                    "/reports", "/reports/{id}"]}, 404)
 
     def do_POST(self) -> None:  # noqa: N802
         route = urlparse(self.path).path
@@ -3104,6 +3116,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "missing 'source'"}, 400)
                 return
             out = automation.run(story, source)
+            # EVERY run is saved, failures included. A red run is the most
+            # useful thing to reopen later, and during a demo a saved green
+            # one is the fallback when the app or the network is not
+            # cooperating -- see GET /reports.
+            if not out.get("app_down"):
+                try:
+                    out["saved"] = reports.save(story, out, source)
+                except OSError as exc:            # never fail a run on this
+                    out["save_error"] = str(exc)
             self._json(out, 503 if out.get("app_down") else 200)
             return
 

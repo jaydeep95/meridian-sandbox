@@ -30,6 +30,7 @@ export const VIEWS = {
     { id:'coverage',   label:'Coverage',        href:'qa-coverage.html' },
     { id:'impact',     label:'Impact Analysis', href:'qa-impact.html' },
     { id:'automation', label:'Automation',      href:'qa-automation.html' },
+    { id:'reports',    label:'Test reports',    href:'qa-reports.html' },
   ],
 };
 
@@ -44,6 +45,9 @@ document.addEventListener('keydown', e => {
 
 /** Wire a host element so clicking it toggles the .dropdown-panel inside it. */
 export function bindDropdown(host){
+  // The QA console renders its screens as tabs, so #view-switcher does not
+  // exist there and this is called with null. Absent is not an error.
+  if (!host) return;
   const panel = host.querySelector('.dropdown-panel');
   if (!panel) return;
   host.addEventListener('click', e => {
@@ -176,13 +180,23 @@ export function mountShell({ consoleId, view, onView, zoom } = {}){
     </div>
 
     <div class="topbar-center">
+      <!-- NAVIGATION IS VISIBLE, NOT BURIED. These were a "View: X" dropdown,
+           which hid every destination behind a click and gave no sense of
+           where you were or what else existed. Screens that are separate
+           pages get real tabs; renderers that swap in place (the QCF canvas)
+           keep the dropdown, because they are modes rather than locations. -->
+      ${views.every(v => v.href) ? `
+      <nav class="view-tabs">
+        ${views.map(v => `<a class="view-tab${v.id === view ? ' active' : ''}"
+            href="${v.href}">${esc(v.label)}</a>`).join('')}
+      </nav>` : `
       <div class="switcher" id="view-switcher">
         <span id="view-switcher-label">View: ${esc(current?.label || '—')}</span><span class="chev">▾</span>
         <div class="dropdown-panel" style="min-width:210px">
           ${views.map(v => `<div class="dropdown-item${v.id === view ? ' selected' : ''}" data-v="${v.id}"
               ${v.href ? `data-href="${v.href}"` : ''}><span class="dd-lab">${esc(v.label)}</span></div>`).join('')}
         </div>
-      </div>
+      </div>`}
       ${zoom ? `
       <div class="icon-btn" id="zoom-fit" title="Zoom to fit">${svg(ICON.fit)}</div>
       <div class="icon-btn" id="zoom-in"  title="Zoom in">${svg(ICON.zin)}</div>

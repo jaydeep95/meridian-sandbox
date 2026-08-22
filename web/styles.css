@@ -528,3 +528,43 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
   white-space:pre-wrap; }
 .run-row.skip .run-dot{ background:var(--orange); }
 .run-row.skip .run-title{ color:var(--text-500); }
+.run-snippet{ flex-basis:100%; margin:8px 0 0; background:#1E2A28; color:#D8E3E0; border:none;
+  border-radius:var(--radius-s); padding:10px 12px; font-size:11.5px; line-height:1.6;
+  white-space:pre; overflow-x:auto; }
+.run-steps{ flex-basis:100%; margin-top:8px; font-size:11.5px; color:var(--text-500); }
+.run-shot{ flex-basis:100%; display:block; margin-top:10px; border:1px solid var(--border-strong);
+  border-radius:var(--radius-s); overflow:hidden; }
+.run-shot img{ display:block; width:100%; max-height:320px; object-fit:cover; object-position:top; }
+.run-links{ flex-basis:100%; display:flex; gap:10px; margin-top:8px; }
+.run-links a{ font-size:11.5px; color:var(--teal-700); font-weight:600; }
+
+/* ---- visible screen navigation (replaces the "View:" dropdown on QA) ----- */
+.view-tabs{ display:flex; gap:2px; background:var(--bg); border:1px solid var(--border);
+  border-radius:var(--radius-s); padding:2px; }
+.view-tab{ padding:6px 13px; font-size:12.5px; font-weight:600; color:var(--text-500);
+  text-decoration:none; border-radius:4px; white-space:nowrap; }
+.view-tab:hover{ color:var(--text-900); background:#fff; }
+.view-tab.active{ background:var(--teal-700); color:#fff; }
+
+/* ---- test reports ------------------------------------------------------- */
+.reports-layout{ display:grid; grid-template-columns:300px 1fr; gap:16px; align-items:start; }
+@media (max-width:900px){ .reports-layout{ grid-template-columns:1fr; } }
+.reports-list{ display:flex; flex-direction:column; gap:8px; max-height:72vh; overflow-y:auto; }
+.report-card{ display:block; text-decoration:none; background:var(--surface);
+  border:1px solid var(--border); border-radius:var(--radius-m); padding:11px 13px; }
+.report-card:hover{ border-color:var(--border-strong); }
+.report-card.active{ border-color:var(--teal-600); background:var(--teal-50); }
+.report-top{ display:flex; align-items:center; justify-content:space-between; gap:8px;
+  margin-bottom:3px; }
+.report-story{ font-family:var(--mono); font-size:12px; font-weight:600; color:var(--text-900); }
+.report-verdict{ font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:999px;
+  white-space:nowrap; }
+.report-verdict.pass{ background:var(--teal-50); color:var(--teal-700); }
+.report-verdict.fail{ background:var(--red-bg); color:var(--red); }
+.reports-detail{ background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius-m); padding:16px 18px; min-height:220px; }
+.saved-banner{ margin-top:10px; padding:9px 12px; border-radius:var(--radius-s);
+  background:var(--amber-bg); color:#8A5613; font-size:12.5px; }
+.spec-details{ margin-top:14px; }
+.spec-details summary{ cursor:pointer; font-size:12.5px; font-weight:600;
+  color:var(--text-700); padding:8px 0; }

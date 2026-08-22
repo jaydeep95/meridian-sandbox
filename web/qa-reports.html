@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QA Console · Test reports</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <div id="topbar-slot"></div>
+
+  <div class="qa-page">
+    <div class="qa-topline">
+      <div>
+        <h2>Test reports</h2>
+        <div class="qa-sub" id="sub">every run that has been executed, newest first</div>
+      </div>
+      <div class="qa-actions">
+        <button class="btn-outline" id="refresh">Refresh</button>
+      </div>
+    </div>
+
+    <div class="reports-layout">
+      <div class="reports-list" id="list"></div>
+      <div class="reports-detail" id="detail">
+        <div class="empty-state">Select a run to see what it did.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { esc } from './lib/fabric.js';
+import { mountShell } from './lib/shell.js';
+import { mountChat } from './lib/chat.js';
+import { renderTest } from './lib/automation_ui.js';
+import { SVC } from './lib/service.js';
+
+const $ = id => document.getElementById(id);
+mountShell({ consoleId:'qa', view:'reports' });
+mountChat({ consoleId:'qa' });
+
+let ROWS = [];
+
+/* THIS PAGE IS THE DEMO'S SAFETY NET. A live run needs the Vite server, the API
+   on :3001, a database in a particular state and a network that behaves; any of
+   those can be down at the wrong moment. Every run is saved, so a green one can
+   be opened instead of explaining an environment failure to a client.
+
+   Nothing here is synthesised. A saved report is the real JSON of a run that
+   happened, and it is labelled with when it ran so it never passes for live. */
+
+function verdict(r){
+  if (r.error) return { cls:'fail', text:'errored' };
+  if (r.failed) return { cls:'fail', text:`${r.failed} failed` };
+  if (!r.total) return { cls:'fail', text:'no tests' };
+  return { cls:'pass', text:`${r.passed}/${r.total} passed` };
+}
+
+function renderList(){
+  if (!ROWS.length){
+    $('list').innerHTML = `<div class="empty-state">No runs recorded yet.<br>
+      <span class="qa-sub">Run a generated spec from Coverage ▸ Fix ▸ Generate automation.</span></div>`;
+    return;
+  }
+  const active = decodeURIComponent(location.hash.slice(1));
+  $('list').innerHTML = ROWS.map(r => {
+    const v = verdict(r);
+    return `<a class="report-card${r.id === active ? ' active' : ''}" href="#${encodeURIComponent(r.id)}">
+      <div class="report-top">
+        <span class="report-story">${esc(r.story)}</span>
+        <span class="report-verdict ${v.cls}">${esc(v.text)}</span>
+      </div>
+      <div class="qa-sub">${esc(r.saved_at)}${r.elapsed_s != null ? ` · ${r.elapsed_s}s` : ''}${
+        r.skipped ? ` · ${r.skipped} skipped` : ''}</div>
+    </a>`;
+  }).join('');
+}
+
+async function renderDetail(){
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!id){ $('detail').innerHTML = `<div class="empty-state">Select a run to see what it did.</div>`; return; }
+
+  $('detail').innerHTML = `<div class="qa-sub">loading ${esc(id)}…</div>`;
+  let r;
+  try {
+    const res = await fetch(`${SVC}/reports/${encodeURIComponent(id)}`);
+    if (!res.ok) throw new Error(`report not found (${res.status})`);
+    r = await res.json();
+  } catch (err){
+    $('detail').innerHTML = `<div class="empty-state" style="color:var(--red)">${esc(err.message)}</div>`;
+    return;
+  }
+
+  const v = verdict(r);
+  $('detail').innerHTML = `
+    <div class="run-summary ${v.cls}">
+      ${esc(v.text)}${r.skipped ? ` · ${r.skipped} skipped (no selector exposes it)` : ''}
+      ${r.elapsed_s != null ? ` · ${r.elapsed_s}s` : ''}
+    </div>
+    <div class="saved-banner">Saved run from <b>${esc(r.saved_at)}</b> — this is a
+      recording of a real execution, not a live one.</div>
+    ${r.error ? `<div class="run-note err">${esc(r.error)}</div>` : ''}
+    ${(r.tests || []).map(renderTest).join('')}
+    ${r.source ? `<details class="spec-details"><summary>Spec that was run
+       ${r.spec_path ? `· <code>${esc(r.spec_path)}</code>` : ''}</summary>
+       <pre class="mono spec-code">${esc(r.source)}</pre></details>` : ''}`;
+}
+
+async function load(){
+  try {
+    const res = await fetch(`${SVC}/reports`);
+    ROWS = (await res.json()).reports || [];
+    $('sub').textContent = `${ROWS.length} run(s) recorded, newest first`;
+  } catch {
+    ROWS = [];
+    $('sub').innerHTML = `<span style="color:var(--red)">the reasoning service is offline —
+      start it with <b>python reasoning_server.py --default-mode direct</b></span>`;
+  }
+  renderList();
+  renderDetail();
+}
+
+window.addEventListener('hashchange', () => { renderList(); renderDetail(); });
+$('refresh').onclick = load;
+load();
+</script>
+</body>
+</html>
