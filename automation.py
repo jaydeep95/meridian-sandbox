@@ -247,7 +247,12 @@ def generate(client, ev: dict, cases: list[dict], surface: dict,
     head.append(" */")
     source = "\n".join(head) + "\n" + source
 
-    return {"source": source, "surface": surface, "prompt_chars": len(prompt)}
+    # TELL THE CALLER UP FRONT WHAT WILL NOT RUN. Discovering after execution
+    # that ten of twelve cases skipped reads as a broken feature; knowing
+    # before you press Run that the surface exposes no validation error and no
+    # audit entry reads as the finding it actually is.
+    return {"source": source, "surface": surface, "prompt_chars": len(prompt),
+            "will_skip": skip_reasons(source)}
 
 
 def app_is_up(url: str = WEB_URL, timeout: float = 2.0) -> bool:

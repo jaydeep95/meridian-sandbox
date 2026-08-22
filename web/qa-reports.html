@@ -36,7 +36,7 @@
 import { esc } from './lib/fabric.js';
 import { mountShell } from './lib/shell.js';
 import { mountChat } from './lib/chat.js';
-import { renderTest } from './lib/automation_ui.js';
+import { renderTest } from './lib/run_report.js';
 import { SVC } from './lib/service.js';
 
 const $ = id => document.getElementById(id);
@@ -53,10 +53,15 @@ let ROWS = [];
    Nothing here is synthesised. A saved report is the real JSON of a run that
    happened, and it is labelled with when it ran so it never passes for live. */
 
+/* A run where everything skipped is not a pass and not a failure. Reporting it
+   as "0/1 passed" in green was simply wrong: nothing was verified. It gets its
+   own neutral verdict, because the reason -- the surface exposes no selector for
+   the thing under test -- is a finding rather than a result. */
 function verdict(r){
   if (r.error) return { cls:'fail', text:'errored' };
   if (r.failed) return { cls:'fail', text:`${r.failed} failed` };
   if (!r.total) return { cls:'fail', text:'no tests' };
+  if (!r.passed && r.skipped === r.total) return { cls:'skip', text:'all skipped' };
   return { cls:'pass', text:`${r.passed}/${r.total} passed` };
 }
 
@@ -98,7 +103,7 @@ async function renderDetail(){
   const v = verdict(r);
   $('detail').innerHTML = `
     <div class="run-summary ${v.cls}">
-      ${esc(v.text)}${r.skipped ? ` · ${r.skipped} skipped (no selector exposes it)` : ''}
+      ${esc(v.text)}${r.skipped && v.cls !== 'skip' ? ` · ${r.skipped} skipped` : ''}
       ${r.elapsed_s != null ? ` · ${r.elapsed_s}s` : ''}
     </div>
     <div class="saved-banner">Saved run from <b>${esc(r.saved_at)}</b> — this is a

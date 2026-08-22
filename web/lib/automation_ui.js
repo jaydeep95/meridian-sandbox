@@ -17,6 +17,7 @@
 
 import { esc } from './fabric.js';
 import { SVC } from './service.js';
+import { renderTest } from './run_report.js';
 
 let state = { story:null, cases:[], source:'', framework:'pw' };
 
@@ -114,6 +115,9 @@ async function generate(el){
 /* ------------------------------------------------------------- 3. review */
 function review(data){
   const s = data.surface || {};
+  // Surfaced BEFORE the run, not discovered after it.
+  const willSkip = data.will_skip || {};
+  const skipCount = Object.keys(willSkip).length;
   const el = shell('review-modal', 'Review generated spec',
     `Generated for <b>${esc(state.ac.id)}</b> in ${data.elapsed_s}s`
     + (s.exemplar_path ? `, styled on <code>${esc(s.exemplar_path)}</code>` : '') + '.',
@@ -121,6 +125,13 @@ function review(data){
        ${(s.routes || []).map(r => `<span class="fix-chip">${esc(r)}</span>`).join('')}
        ${(s.selectors || []).slice(0, 6).map(x => `<span class="fix-chip">${esc(x)}</span>`).join('')}
      </div>
+     ${skipCount ? `<div class="run-skipwhy" style="margin-bottom:10px">
+        <b>${skipCount} of ${state.cases.length} case(s) cannot be automated against this
+        surface</b> and will report as skipped. The generator is not allowed to invent a
+        selector, so it records what is missing instead:
+        <ul style="margin:6px 0 0 16px;padding:0">${Object.entries(willSkip).slice(0,6)
+          .map(([k, v]) => `<li>${esc(k.split(' ')[0])} — ${esc(v)}</li>`).join('')}</ul>
+       </div>` : ''}
      <pre class="mono spec-code" id="spec-code">${esc(state.source)}</pre>
      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
        <button class="btn-secondary" data-copy>Copy</button>
@@ -175,30 +186,4 @@ async function play(el){
     ${data.saved ? `<div class="qa-sub" style="margin-top:10px">Saved as
        <a href="qa-reports.html#${encodeURIComponent(data.saved.id)}">${esc(data.saved.id)}</a>
        — openable later if a live run misbehaves.</div>` : ''}`;
-}
-
-/* A failed test needs to say WHAT failed. "expected visible, received not
-   found" does not distinguish a 404 from a bounced login from an element
-   under another name -- so the message, the failing source line, the steps
-   that errored and the screenshot Playwright captured all go on screen. */
-export function renderTest(t){
-  const cls = t.status === 'passed' ? 'pass' : t.status === 'skipped' ? 'skip' : 'fail';
-  const shot = (t.attachments || []).find(a => (a.type || '').startsWith('image/'));
-  const others = (t.attachments || []).filter(a => a !== shot);
-  return `<div class="run-row ${cls}">
-      <span class="run-dot"></span>
-      <span class="run-title">${esc(t.title || '')}</span>
-      <span class="qa-sub">${t.duration_ms != null ? t.duration_ms + 'ms' : ''} · ${esc(t.status)}</span>
-      ${t.skip_reason ? `<div class="run-skipwhy">not automatable here:
-         ${esc(t.skip_reason)}</div>` : ''}
-      ${t.error ? `<pre class="mono run-err">${esc(t.error)}</pre>` : ''}
-      ${t.snippet ? `<pre class="mono run-snippet">${esc(t.snippet)}</pre>` : ''}
-      ${(t.failed_steps || []).length
-        ? `<div class="run-steps">failed at: ${t.failed_steps.map(x => esc(x)).join(' → ')}</div>` : ''}
-      ${shot ? `<a class="run-shot" href="${esc(shot.url)}" target="_blank" rel="noopener">
-           <img src="${esc(shot.url)}" alt="page at failure" loading="lazy"></a>` : ''}
-      ${others.length ? `<div class="run-links">${others.map(a =>
-           `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name || 'artifact')}</a>`
-         ).join('')}</div>` : ''}
-    </div>`;
 }
