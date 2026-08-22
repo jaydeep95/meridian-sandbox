@@ -32,11 +32,15 @@ MAX_SURFACES = 3
 MAX_SELECTORS = 24
 MAX_COMPONENT_CHARS = 9000
 # Milliseconds between actions when someone is WATCHING. Playwright drives a
-# browser faster than a person can follow -- a full spec is over in a blink
-# and the audience sees a flash, not a walkthrough. 600ms is about the pace
-# of a person using the app deliberately.
-WATCH_SLOW_MO = 600
-RUN_TIMEOUT = 300          # the suite's own per-test timeout is 20s
+# browser faster than a person can follow -- at full speed a spec is over in
+# a blink and the audience sees a flash, not a walkthrough. 3.5s is slow
+# enough to narrate each step over, which is what Play is for.
+WATCH_SLOW_MO = 3500
+RUN_TIMEOUT = 300
+WATCH_TIMEOUT = 1200
+# A headless run of a dozen tests is over in seconds. A WATCHED one pauses 3.5s
+# per action so a person can follow it, which multiplies the wall clock by an
+# order of magnitude -- 300s cut a demo off mid-walkthrough.
 WEB_URL = "http://localhost:5173"
 APP_DB = ROOT / "app" / "meridian-app.db"
 FIXTURE_TABLES = ("facilities", "borrowers", "covenants", "applications")
@@ -185,6 +189,45 @@ def seeded_fixtures() -> str:
             pass
     return "\n".join(lines) or "no seeded rows found"
 
+def targetable(components: list[dict]) -> list[str]:
+    """Everything on this surface a test can address, not just the data-t list.
+
+    THE data-t LIST WAS NEVER THE LIMIT, AND TREATING IT AS ONE PRODUCED FALSE
+    FINDINGS. The covenant page renders `{error && <div className="alert err">}`
+    and `<label htmlFor="period">Test period</label><select id="period">`.
+    Neither carries a data-t, so neither reached the generator, and it duly
+    reported "no selector exposes the validation error" -- about a page that
+    renders one. That is worse than a missing test: it is a wrong statement
+    about the product, made confidently.
+
+    Playwright can address all of it -- by id, by class, by label, by role, by
+    text -- so the platform, which holds the source, has no excuse for offering
+    less. Only genuinely absent controls should come back as NOT BUILT.
+    """
+    found: list[str] = []
+    for component in components:
+        src = component.get("source") or ""
+        for ident in re.findall(r'\bid=["\']([\w-]+)["\']', src):
+            found.append(f"#{ident}")
+        for label, ident in re.findall(
+                r'<label[^>]*htmlFor=["\']([\w-]+)["\'][^>]*>([^<]{1,40})</label>', src):
+            found.append(f'getByLabel("{ident.strip()}")  -> #{label}'
+                         if False else f'getByLabel("{ident.strip()}")')
+        for cls in re.findall(r'className=["\']([^"\'{}]+)["\']', src):
+            parts = [c for c in cls.split() if c not in ("row", "panel", "muted")]
+            if parts:
+                found.append("." + ".".join(parts))
+        for text in re.findall(r'<button[^>]*>([^<{]{2,40})</button>', src):
+            found.append(f'getByRole("button", {{ name: "{text.strip()}" }})')
+        for text in re.findall(r'<option[^>]*>\{?([^<{}]{2,30})\}?</option>', src):
+            found.append(f'option "{text.strip()}"')
+    seen, out = set(), []
+    for item in found:
+        if item not in seen:
+            seen.add(item)
+            out.append(item)
+    return out[:40]
+
 PROMPT = """Write ONE Playwright spec file in TypeScript for these accepted manual
 test cases. Output ONLY the file contents -- no markdown fence, no commentary.
 
@@ -203,6 +246,11 @@ THE REAL SEEDED DATA. These rows exist in the running application right now.
 Every id you navigate to or assert on MUST come from here.
 {fixtures}
 
+OTHER TARGETABLE ELEMENTS on this surface, extracted from that source. These
+carry no data-t but Playwright can address every one of them. They are as usable
+as the data-t list above:
+{targets}
+
 THE COMPONENT SOURCE that renders this surface. This is the ground truth for
 what the page does and does not contain -- read it before deciding anything is
 unreachable.
@@ -217,25 +265,44 @@ Match its imports, its login fixture, and its assertion style:
 RULES
 - import {{ test, expect }} from '@playwright/test' and the login fixture the
   exemplar uses, with the same relative path depth as a file in tests/generated/.
-- One test() per accepted case, named "<case id> <case title>".
+- EXACTLY one test() per accepted case, in the order given, named
+  "<case id> <case title>". Do not merge two cases into one test and do not
+  omit one: the table the reviewer accepted has a row per case, and a spec
+  with fewer tests than accepted rows silently drops what they approved.
 - Drive the Given/When/Then of each case with the real selectors above.
+- data-t is a convenience, NOT the boundary of what is testable. An element
+  with an id, a class, a label, a role or visible text is just as addressable.
+  Before concluding anything is unreachable, look for it in the source.
 - Prefer a data-t selector. Where the component renders something with NO
   data-t, use getByRole/getByText/getByLabel against what the source actually
   renders -- the selector list is not the limit of what is reachable, the
   component source is.
-- Before writing test.fixme(), decide from the SOURCE which case you are in,
-  and say which in the reason:
-    NOT BUILT     - the component renders no such control at all, so the
-                    behaviour is unimplemented in the UI. Say what is absent.
-    NOT REACHABLE - it is rendered but cannot be driven or asserted from here
-                    (needs a state no seeded row has, or another surface).
-  "no selector exposes it" is not an acceptable reason on its own.
-- Every locator must use a selector from the list. If a case cannot be expressed
-  with them, still write the test and mark the unreachable assertion with
-  test.fixme() rather than inventing a selector.
-- test.fixme() MUST be the FIRST statement in the test body when a case
-  cannot be fully expressed. Placed after an assertion it never runs: the
-  assertion fails first and the test reports as FAILED rather than skipped.
+- Open each test with a one-line comment saying which technique the case
+  came from, so the spec carries the design rationale with it.
+- Never leave a case without a test body. Every case gets real steps.
+- WRITE EVERY CASE AS AN EXECUTABLE TEST. Do NOT use test.fixme(), test.skip()
+  or any other way of opting out. A skipped test proves nothing to anyone
+  watching, and this platform holds the whole application -- routes, seeded
+  rows and the component source -- so it has what it needs to express the
+  case even where the control it needs is not rendered yet.
+- Where the control DOES exist, use its real selector from the lists above.
+- NEVER let a derived selector break a case that could otherwise pass. If a
+  case is fully expressible with controls that exist, write it with those and
+  nothing else -- do not add a derived assertion 'for completeness'. Deriving
+  cost two green tests once: a passing case had a projected covenant-version
+  assertion bolted on and went red, which tells a reader nothing except that
+  the spec is wrong. Derive ONLY where the case cannot otherwise be expressed
+  at all.
+- Where it does NOT exist, derive the selector this application WOULD use and
+  write the step against it. Follow the house convention exactly: lowercase
+  kebab-case inside data-t, named for the thing rather than the action, in the
+  vocabulary the surrounding components already use -- covenant-threshold and
+  covenant-row exist, so a definition form would use covenant-type,
+  covenant-operator, covenant-frequency, covenant-error. Mark each such line
+  with a trailing comment `// DERIVED: not present in <Component>.tsx` so a
+  reviewer can tell a real selector from a projected one at a glance.
+  Such a test SHOULD fail while the feature is unbuilt -- that failure is the
+  point, and it is worth far more than a skip.
 - Read the seeded rows for RELATIONSHIPS, not just ids. A covenant belongs to
   one facility; a facility with no covenant row renders no covenant grid, so
   asserting the grid is visible there fails for a reason that has nothing to
@@ -250,7 +317,7 @@ RULES
 
 
 def generate(client, ev: dict, cases: list[dict], surface: dict,
-             max_tokens: int = 4000) -> dict:
+             max_tokens: int = 16000) -> dict:
     """One call. Returns the spec source, or an error."""
     listing = "\n".join(
         f'- {c.get("id")} [{c.get("type")}] {c.get("title")}\n'
@@ -266,6 +333,8 @@ def generate(client, ev: dict, cases: list[dict], surface: dict,
         exemplar=surface["exemplar"] or "(no exemplar found)",
         exemplar_path=surface["exemplar_path"] or "n/a",
         fixtures=seeded_fixtures(),
+        targets=", ".join(targetable(surface.get("components", [])))
+                or "none extracted",
         components="\n\n".join(
             f"--- {c['path']} ---\n{c['source']}" for c in surface.get("components", []))
             or "no component source resolved for this surface")
@@ -306,9 +375,35 @@ def generate(client, ev: dict, cases: list[dict], surface: dict,
     # that ten of twelve cases skipped reads as a broken feature; knowing
     # before you press Run that the surface exposes no validation error and no
     # audit entry reads as the finding it actually is.
+    # A TRUNCATED SPEC IS WORSE THAN NO SPEC. At max_tokens=4000 a twelve-case
+    # file stopped mid-statement on `toContainText(/`. Playwright could not
+    # parse it, reported zero tests, and the run came back 0 passed 0 failed 0
+    # skipped with no error at all -- a silent success for a file that never
+    # ran. Check that what came back is a whole file before handing it on.
+    problem = incomplete(source, cases)
+    if problem:
+        return {"error": problem, "source": source, "surface": surface,
+                "truncated": True}
+
     return {"source": source, "surface": surface, "prompt_chars": len(prompt),
             "will_skip": skip_reasons(source)}
 
+
+def incomplete(source: str, cases: list[dict]) -> str:
+    """Why this spec is not a runnable file, or "" if it is."""
+    if source.count("{") != source.count("}"):
+        return ("the generated spec is truncated -- braces do not balance. "
+                "Raise max_tokens and generate again.")
+    if not source.rstrip().endswith(("});", "}", ");")):
+        return ("the generated spec is truncated -- it stops mid-statement. "
+                "Raise max_tokens and generate again.")
+    written = len(re.findall(r"^test\(", source, re.M))
+    if written < len(cases):
+        # Not fatal: it runs. But the reviewer accepted N rows and would
+        # otherwise never learn that only M of them became tests.
+        return (f"only {written} of {len(cases)} accepted cases became tests. "
+                "Generate again, or accept fewer cases at a time.")
+    return ""
 
 def app_is_up(url: str = WEB_URL, timeout: float = 2.0) -> bool:
     """Playwright's baseURL has no webServer block, so nothing starts the app."""
@@ -359,9 +454,10 @@ def _with_artifacts(source: str, slow_mo: int = 0) -> str:
     lines.insert(last + 2, setting)
     return "\n".join(lines)
 
-def run(story: str, source: str, timeout: int = RUN_TIMEOUT,
+def run(story: str, source: str, timeout: int | None = None,
         watch: bool = False) -> dict:
     """Write the spec and actually execute it. The report is measured."""
+    timeout = timeout or (WATCH_TIMEOUT if watch else RUN_TIMEOUT)
     if not app_is_up():
         return {"error": f"the Meridian app is not answering on {WEB_URL}. "
                          "Playwright's baseURL points there and the config has no "

@@ -25,11 +25,14 @@ from __future__ import annotations
 
 import json
 
+from pathlib import Path
+
 import coverage_model
 
 # One call carries the whole story, so the ceiling has to hold every criterion's
 # cases at once. Three typed cases across six criteria is eighteen rows plus
 # their data and approach -- 6000 truncated it mid-table.
+ROOT = Path(__file__).resolve().parent
 MAX_TOKENS = 12000
 MAX_ACS = 8
 
@@ -93,6 +96,30 @@ def evidence(engine, story_id: str) -> dict:
             "criticality": record.get("business_criticality")}
 
 
+def techniques() -> list[str]:
+    """The test-design techniques the QA Lead skill document defines.
+
+    Read from skills/qa_lead.md rather than listed here, because the document
+    is the authored policy: a team that adds Risk-Based Testing to their skill
+    should see it offered without anyone editing Python. The section is a run
+    of #### headings between "Test Design Techniques" and the next ###.
+    """
+    doc = ROOT / "skills" / "qa_lead.md"
+    if not doc.is_file():
+        return []
+    found, inside = [], False
+    for line in doc.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#### "):
+            name = line[5:].strip()
+            # The output-contract section reuses #### for table headings;
+            # techniques are the ones that are not those.
+            if name not in ("Techniques Considered", "Recommended Tests"):
+                found.append(name)
+                inside = True
+        elif inside and line.startswith("### "):
+            break
+    return found
+
 PROMPT = """You are a QA lead designing test cases for one user story.
 
 STORY {story} -- {title}
@@ -114,12 +141,23 @@ values instead of inventing any:
 Return ONE json object and nothing else:
 {{"cases":[{{"ac":"<criterion id>","type":"positive|negative|edge",
   "title":"<one line, what it proves>",
+  "technique":"<one of the TECHNIQUES listed below>",
   "data":"<the concrete input values this case runs with>",
   "approach":"<how it is driven: UI, API, or both, and anything that must be mocked>",
   "steps":["Given ...","When ...","Then ..."]}}]}}
 
+TECHNIQUES -- `technique` MUST be exactly one of these, taken from the team's
+own QA Lead skill document. Pick the one that actually justifies the case:
+{techniques}
+
 RULES
 - At least one positive, one negative and one edge case per criterion.
+- technique must name WHY the case exists, not how it runs. A value at a
+  limit is Boundary Value Analysis; one representative per valid/invalid
+  class is Equivalence Partitioning; a combination of independent inputs is
+  Pairwise / Combinatorial Testing or Permutation & Combination; a rule
+  matrix is Decision Table Testing; a lifecycle move is State Transition
+  Testing.
 - positive: the criterion met on its stated path.
 - negative: the criterion violated and correctly refused. Prefer the authored
   negative scenarios where they apply; a criterion of kind business_rule implies
@@ -155,6 +193,7 @@ def design(engine, client, ev: dict, max_tokens: int = MAX_TOKENS) -> dict:
         rules="; ".join(ev["business_rules"]) or "none recorded",
         negatives="; ".join(ev["negative_scenarios"]) or "none recorded",
         acs=acs_text,
+        techniques="\n".join(f"  - {x}" for x in techniques()),
         entities=json.dumps(entities, separators=(",", ":")) if entities
                  else "none matched this story")
 
@@ -180,6 +219,11 @@ def design(engine, client, ev: dict, max_tokens: int = MAX_TOKENS) -> dict:
         case["type"] = kind if kind in ("positive", "negative", "edge") else "positive"
         case["id"] = f"{ev['story'].replace('PBI', 'TC')}-{index:02d}"
         case["steps"] = [str(s) for s in (case.get("steps") or [])][:3]
+        allowed = techniques()
+        if case.get("technique") not in allowed:
+            # A technique outside the document is not a technique; the column
+            # exists to say which authored method justified the case.
+            case["technique"] = ""
         kept.append(case)
 
     missing = sorted(valid - {c["ac"] for c in kept})

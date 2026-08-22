@@ -85,7 +85,7 @@ function renderEvidence(panel, ev){
         <div id="tc-wrap-${esc(ac.id)}"></div>
       </div>`).join('')}</div>
     <div class="fix-actions">
-      <button class="btn-solid" id="design-btn">Design test cases</button>
+      <button class="btn-solid" id="design-btn">Generate evidences for coverage</button>
       <span class="fix-hint">One call covers every criterion. Takes 30–60s and
         uses the Claude API; the evidence above was free.</span>
     </div>`;
@@ -109,7 +109,7 @@ async function design(panel, ev){
     out = await post('/coverage/design', { story: ev.story });
   } catch (err){
     clearInterval(tick);
-    btn.disabled = false; btn.textContent = 'Design test cases';
+    btn.disabled = false; btn.textContent = 'Generate evidences for coverage';
     hint.innerHTML = `<span style="color:var(--red)">${esc(err.message)}</span>`;
     return;
   }
@@ -158,7 +158,12 @@ function renderCases(wrap, ac, cases){
           <td><div class="tc-title">${esc(c.title || '')}</div>
               <ol class="tc-steps">${(c.steps || []).map(s => `<li>${esc(s)}</li>`).join('')}</ol></td>
           <td>${esc(c.data || '')}</td>
-          <td>${esc(c.approach || '')}</td>
+          <!-- Approach leads with the AUTHORED technique from qa_lead.md --
+               Boundary Value Analysis, Equivalence Partitioning and the rest --
+               because that is what justifies the case existing. How it is driven
+               (UI, API, what is mocked) is a detail underneath it. -->
+          <td>${c.technique ? `<div class="tc-technique">${esc(c.technique)}</div>` : ''}
+              <div class="tc-approach">${esc(c.approach || '')}</div></td>
           <td class="tc-decide"><input type="checkbox" data-accept="${esc(c.id)}"></td>
           <td class="tc-decide"><input type="checkbox" data-reject="${esc(c.id)}"></td>
         </tr>`).join('')}</tbody>

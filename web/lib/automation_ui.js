@@ -135,8 +135,8 @@ function review(data){
      <pre class="mono spec-code" id="spec-code">${esc(state.source)}</pre>
      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
        <button class="btn-secondary" data-copy>Copy</button>
-       <button class="btn-outline" data-play style="border-color:var(--teal-600);color:var(--teal-700)">▶ Run it</button>
-       <button class="btn-solid" data-watch>👁 Watch it run</button>
+       <button class="btn-solid" data-watch>▶ Play — run it on the real UI</button>
+       <button class="btn-outline" data-play style="border-color:var(--teal-600);color:var(--teal-700)">Run headless</button>
      </div>
      <div id="run-out"></div>`);
 
@@ -169,7 +169,7 @@ async function play(el, watch){
     { story: state.ac.id, source: state.source, watch: !!watch });
   clearInterval(tick);
   btn.disabled = false; if (other) other.disabled = false;
-  btn.textContent = watch ? '👁 Watch it run' : '▶ Run it';
+  btn.textContent = watch ? '▶ Play — run it on the real UI' : 'Run headless';
 
   if (data.app_down){
     out.innerHTML = `<div class="run-note err"><b>The app is not running.</b><br>
