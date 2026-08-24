@@ -5,7 +5,31 @@
    from the deterministic fabric; only the prose narration is lost.
    ========================================================================== */
 
+import { track } from './activity.js';
+
 export const SVC = 'http://localhost:8077';
+
+/**
+ * POST to the reasoning service with the shared activity indicator running.
+ *
+ * Every screen used to carry its own copy of this fetch, which meant every
+ * screen had to remember to show progress -- and none of them did. Going
+ * through one place makes the indicator the default rather than the thing you
+ * add afterwards.
+ */
+export function post(path, body, opts = {}){
+  return track(path, async () => {
+    const r = await fetch(`${SVC}${path}`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body), signal: opts.signal,
+    });
+    const data = await r.json().catch(() => ({}));
+    // `raw` callers want the status too; the rest get an exception on failure
+    if (opts.raw) return { ok:r.ok, data };
+    if (!r.ok && !data.error) throw new Error(data.error || `${path} failed: ${r.status}`);
+    return data;
+  }, { title: opts.title });
+}
 
 export const state = { up:false, health:null };
 const listeners = new Set();
@@ -77,6 +101,10 @@ export async function ask(question, opts = {}){
   // around, whatever the service was started with. Null only while /health is
   // still in flight, in which case the server's --default-mode applies.
   const chosen = opts.mode || (modeIsExplicit() ? mode() : preferred());
+  return track('/ask', () => askRaw(question, chosen, opts), { title:'Answering' });
+}
+
+async function askRaw(question, chosen, opts){
   const r = await fetch(`${SVC}/ask`, {
     method:'POST', headers:{'Content-Type':'application/json'},
     // brief keeps the report inside its token budget: the full contract wants
@@ -96,8 +124,10 @@ export async function ask(question, opts = {}){
   return r.json();
 }
 
-export async function node(id, withSource){
-  const r = await fetch(`${SVC}/node/${encodeURIComponent(id)}${withSource ? '?source=1' : ''}`);
-  if (!r.ok) throw new Error(`node failed: ${r.status}`);
-  return r.json();
+export function node(id, withSource){
+  return track('/node', async () => {
+    const r = await fetch(`${SVC}/node/${encodeURIComponent(id)}${withSource ? '?source=1' : ''}`);
+    if (!r.ok) throw new Error(`node failed: ${r.status}`);
+    return r.json();
+  }, { title: withSource ? 'Fetching source' : 'Reading node' });
 }

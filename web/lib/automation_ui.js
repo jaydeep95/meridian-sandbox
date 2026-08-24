@@ -16,7 +16,7 @@
    ========================================================================== */
 
 import { esc } from './fabric.js';
-import { SVC } from './service.js';
+import { post as svcPost } from './service.js';
 import { renderTest } from './run_report.js';
 
 let state = { story:null, cases:[], source:'', framework:'pw' };
@@ -53,13 +53,8 @@ function fieldsHtml(cfg){
     : `<div class="field"><label>${esc(f.label)}</label>
          <input type="${esc(f.type)}" value="${esc(f.value || '')}"></div>`).join('');
 }
-async function post(path, body){
-  const r = await fetch(`${SVC}${path}`, {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
-  });
-  const data = await r.json().catch(() => ({}));
-  return { ok:r.ok, data };
-}
+// raw:true — this screen reads the status itself rather than catching
+const post = (path, body) => svcPost(path, body, { raw:true });
 
 export function mountAutomation(){
   window.addEventListener('qcf:automate', e => open(e.detail));

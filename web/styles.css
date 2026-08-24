@@ -774,3 +774,35 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
   color:var(--text-400); }
 .regression-col ul{ margin:0; padding-left:16px; font-size:12.5px; color:var(--text-700);
   line-height:1.7; font-family:var(--mono); }
+
+/* ============================ activity indicator ============================
+   Shown for the lifetime of a reasoning-service call. Bottom-right so it never
+   covers the graph or the panel the answer will land in. */
+/* bottom:84px clears the chat launcher, which sits bottom-right at ~52px */
+#activity-host{position:fixed;right:16px;bottom:84px;z-index:60;display:flex;
+  flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+.activity-card{width:290px;background:var(--surface);border:1px solid var(--border-strong);
+  border-radius:var(--radius-m);box-shadow:var(--shadow-pop);padding:11px 13px;
+  pointer-events:auto;animation:activity-in .18s ease-out}
+@keyframes activity-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.activity-card.out{opacity:0;transform:translateY(6px);transition:opacity .24s,transform .24s}
+.activity-head{display:flex;align-items:center;gap:8px}
+.activity-title{font-size:12px;font-weight:600;color:var(--text-900);flex:1;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.activity-elapsed{font-family:var(--mono);font-size:10.5px;color:var(--text-400);flex:0 0 auto}
+.activity-spin{width:12px;height:12px;flex:0 0 auto;border-radius:50%;
+  border:2px solid var(--teal-50);border-top-color:var(--teal-700);
+  animation:activity-spin .7s linear infinite}
+@keyframes activity-spin{to{transform:rotate(360deg)}}
+.activity-stage{font-size:12px;color:var(--text-600);margin-top:7px;line-height:1.4}
+.activity-steps{display:flex;gap:4px;margin-top:8px}
+.activity-dot{height:3px;flex:1;border-radius:99px;background:var(--border);transition:background .25s}
+.activity-dot.on{background:var(--teal-600)}
+.activity-note{font-size:10px;color:var(--text-400);margin-top:8px;line-height:1.35}
+.activity-card.done .activity-spin{border-color:var(--teal-50);border-top-color:var(--teal-600);
+  animation:none;background:var(--teal-600)}
+.activity-card.done .activity-stage{color:var(--teal-700);font-weight:600}
+.activity-card.failed{border-color:#F0C4C0}
+.activity-card.failed .activity-spin{animation:none;border-color:var(--red-bg);background:var(--red)}
+.activity-card.failed .activity-stage{color:var(--red);font-weight:600}
+.activity-card.failed .activity-dot.on{background:var(--red)}

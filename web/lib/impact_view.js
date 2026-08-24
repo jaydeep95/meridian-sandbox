@@ -12,7 +12,8 @@
    ========================================================================== */
 
 import { esc } from './fabric.js';
-import { SVC } from './service.js';
+import { SVC, post } from './service.js';
+import { track } from './activity.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -37,19 +38,13 @@ const el = (tag, attrs) => {
   return node;
 };
 
-async function post(path, body){
-  const r = await fetch(`${SVC}${path}`, {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok && !data.error) throw new Error(`${path} failed: ${r.status}`);
-  return data;
-}
-
 /* ------------------------------------------------------- 1. change selection */
 export async function loadChanges(){
-  const r = await fetch(`${SVC}/impact/changes`);
-  if (!r.ok) throw new Error(`change list failed: ${r.status}`);
-  return (await r.json()).changes || [];
+  return track('/impact/changes', async () => {
+    const r = await fetch(`${SVC}/impact/changes`);
+    if (!r.ok) throw new Error(`change list failed: ${r.status}`);
+    return (await r.json()).changes || [];
+  }, { title:'Reading recent changes', stages:['Reading git history', 'Matching files to code nodes'] });
 }
 
 export function renderChangeCard(host, change, onAnalyse){

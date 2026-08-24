@@ -27,17 +27,7 @@
    ========================================================================== */
 
 import { esc } from './fabric.js';
-import { SVC } from './service.js';
-
-async function post(path, body){
-  const r = await fetch(`${SVC}${path}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `${path} failed: ${r.status}`);
-  return data;
-}
+import { post } from './service.js';
 
 /** Open (or close) the Fix panel under one story row. */
 export async function toggleFix(storyId, tr){
