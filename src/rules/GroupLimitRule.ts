@@ -3,7 +3,9 @@
  *
  * Aggregation is inclusive of undrawn committed facilities (AC3) and the check is
  * inclusive of the requested amount. AC1 was tightened in R1.2 from "would exceed
- * 100%" to "would REACH OR exceed 100%", so the comparison here is >=, not >.
+ * 100%" to "would REACH OR exceed 100%", then relaxed again in R1.3: reaching
+ * exactly 100% is full utilisation of an approved limit, not a breach of it.
+ * The comparison is therefore <= 1, and DrawdownDialog mirrors it.
  */
 import { calculateGroupExposure } from '../shared/ExposureCalcService';
 
@@ -31,8 +33,8 @@ export function checkDrawdownAgainstLimit(
   const projectedExposure = exposure.total + requestedAmount;
   const utilisation = effectiveLimit > 0 ? projectedExposure / effectiveLimit : Number.POSITIVE_INFINITY;
 
-  // R1.2 tightening: reaching 100% is itself a breach.
-  const allowed = utilisation < 1;
+  // R1.3: exactly 100% is allowed; only exceeding the approved limit is not.
+  const allowed = utilisation <= 1;
 
   return {
     allowed,
@@ -42,6 +44,6 @@ export function checkDrawdownAgainstLimit(
     breach_amount: allowed ? 0 : projectedExposure - effectiveLimit,
     reason: allowed
       ? null
-      : `Projected group utilisation ${(utilisation * 100).toFixed(1)}% reaches or exceeds 100% of the approved limit`,
+      : `Projected group utilisation ${(utilisation * 100).toFixed(1)}% exceeds 100% of the approved limit`,
   };
 }

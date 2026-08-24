@@ -30,7 +30,9 @@ export default function DrawdownDialog({
   const requested = Number(amount) || 0;
   // Limit check is inclusive of the requested amount (PBI-014 business rule).
   const projected = effectiveLimit > 0 ? (currentExposure + requested) / effectiveLimit : 0;
-  const wouldBreach = projected >= 1;
+  // R1.3: landing on exactly 100% is permitted. Only a drawdown that takes the
+  // group ABOVE its approved limit is a breach. Mirrors GroupLimitRule.
+  const wouldBreach = projected > 1;
 
   async function confirm() {
     setBusy(true);
