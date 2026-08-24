@@ -13,11 +13,26 @@ export const KHEX = {
 export const KC = Object.fromEntries(
   Object.entries(KHEX).map(([k, v]) => [k, parseInt(v.slice(1), 16)]));
 export const KLABEL = {
-  story:'PBI / Story', ac:'Acceptance Criteria', test:'Test Cases', playwright:'Automation',
-  code:'Code / Service', defect:'Defects', api:'Surface / API', wf:'End to End Testcases',
+  story:'PBIs', ac:'Acceptance Criteria', api:'API Code', test:'Test Cases',
+  playwright:'Automation Scripts', code:'UI Code', defect:'Defects', wf:'End to End Testcases',
 };
 export const EC = { structural:'#12946E', derived:'#C97A1F', stale:'#C0392B' };
-export const LANE_ORDER = ['story','ac','test','playwright','code','defect'];
+
+/* The seven fixed traceability layers. This array IS the column order of the
+   traceability map, and every one of them is rendered on every draw whether or
+   not it holds a node: a layer that is empty on a given path is the finding,
+   not a reason to collapse the column. Nothing here is derived from the data. */
+export const LANE_ORDER = ['story','ac','api','test','playwright','code','defect'];
+
+/* Code nodes carry their own `type`. These are the front-end half and land in
+   the UI Code layer; everything else under `code:` -- routes, controllers,
+   services, business rules, repositories, entities, utils, external clients --
+   is server-side and lands in API Code. Two layers, one code estate. */
+export const UI_CODE_TYPES = new Set(['page','ui_component','component','view','screen']);
+
+/** True for both code layers. Use this, never `k === 'code'`, wherever the
+    question is "is this source code?" rather than "which code column?". */
+export const isCodeKind = k => k === 'code' || k === 'api';
 export const E2E_LABEL = 'End to End Testcases';
 
 export const esc = v => String(v == null ? '' : v)
@@ -56,7 +71,11 @@ export function nodeKind(id, t){
   const s = String(id).toUpperCase();
   // 'code:' is unambiguous and must be tested before the workflow check: code
   // nodes live under src/**/workflow/** and would otherwise match WORKFLOW.
-  if (String(id).startsWith('code:')) return 'code';
+  // A code node's layer comes from its recorded type, not its id.
+  if (String(id).startsWith('code:'))
+    return UI_CODE_TYPES.has(String(t || '').toLowerCase()) ? 'code' : 'api';
+  // Selectors are the DOM contract a page declares and a spec consumes -- UI.
+  if (String(id).startsWith('selector:')) return 'code';
   if (s.startsWith('WF-') || s.startsWith('WF_')) return 'wf';
   if (s.includes('-AC') || s.includes(':AC') || /^AC[-_:]?\d/.test(s)) return 'ac';
   if (s.startsWith('PBI') || s.startsWith('US') || s.includes('WORKITEM')) return 'story';
@@ -72,9 +91,12 @@ export function nodeKind(id, t){
     if (t.includes('play') || t.includes('auto')) return 'playwright';
     if (t.includes('defect') || t.includes('bug')) return 'defect';
     if (t.includes('workflow') || t.includes('process')) return 'wf';
-    if (t.includes('code') || t.includes('service') || t.includes('module')) return 'code'; }
-  if (s.startsWith('CODE') || s.includes('SERVICE') || s.includes('/')) return 'code';
-  return 'code';
+    if (t.includes('page') || t.includes('component') || t.includes('screen')) return 'code';
+    if (t.includes('endpoint') || t.includes('route') || t.includes('controller')
+        || t.includes('surface')) return 'api';
+    if (t.includes('code') || t.includes('service') || t.includes('module')) return 'api'; }
+  if (s.startsWith('CODE') || s.includes('SERVICE') || s.includes('/')) return 'api';
+  return 'api';
 }
 
 /* ---------------------------------------------------------------- state */
@@ -214,7 +236,7 @@ export function buildSubgraph(root, maxDepth){
       const other = e.from === cur ? e.to : e.from, ok = kindOf(other);
       const rec = () => { const k = `${e.from}|${e.to}|${e.rel}`; if (!used.has(k)){ used.add(k); edges.push(e); } };
       // code stop-rule: record the edge but do not expand out of code into non-code
-      if (ck === 'code' && other !== root && ok !== 'code' && !seen.has(other)){ rec(); continue; }
+      if (isCodeKind(ck) && other !== root && !isCodeKind(ok) && !seen.has(other)){ rec(); continue; }
       rec();
       if (!seen.has(other)){ seen.set(other, d + 1); q.push(other); }
     }
@@ -355,7 +377,7 @@ export function coverageKpis(rows){
 
 /** Every code node, as candidate change sources for impact analysis. */
 export function codeNodes(){
-  return Object.keys(RAW.meta).filter(id => kindOf(id) === 'code')
+  return Object.keys(RAW.meta).filter(id => isCodeKind(kindOf(id)))
     .map(id => { const r = recordOf(id) || {};
       return { id, symbol:r.symbol || id, path:r.path || '', module:r.module || '', type:r.type || '' }; })
     .sort((a, b) => a.symbol.localeCompare(b.symbol));
@@ -389,7 +411,7 @@ export function impactFor(seedId){
 
   const structural = new Set(up);
   const modules = new Set();
-  for (const id of [seedId, ...by.code]){ const m = recordOf(id)?.module; if (m && m !== 'shared') modules.add(m); }
+  for (const id of [seedId, ...by.code, ...by.api]){ const m = recordOf(id)?.module; if (m && m !== 'shared') modules.add(m); }
   if (modules.size){
     for (const p of PBI_INDEX){
       if (!modules.has(p.module) || structural.has(p.id)) continue;
@@ -407,13 +429,14 @@ export function impactFor(seedId){
   const rows = [];
   const reason = {
     code:'Depends on the changed module',
+    api:'Server-side code reached by this change',
     defect:'Previously raised against this component',
     ac:'Verified by a test that reaches the changed module',
     story:'Parent of an impacted acceptance criterion',
     test:'Exercises code reached by this change',
     playwright:'Automates an impacted test',
   };
-  for (const k of ['ac','story','test','playwright','code','defect']){
+  for (const k of ['ac','story','api','test','playwright','code','defect']){
     for (const id of by[k].slice(0, 40)){
       const tested = k === 'ac' ? neighbours(id, 'verified_by', 'out').length > 0
                    : k === 'test' ? neighbours(id, 'automated_by', 'out').length > 0 : null;

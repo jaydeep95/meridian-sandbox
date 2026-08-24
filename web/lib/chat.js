@@ -13,7 +13,7 @@
    ids are live handles onto the canvas; elsewhere they navigate to it.
    ========================================================================== */
 
-import { esc, kindOf } from './fabric.js';
+import { esc, kindOf, isCodeKind } from './fabric.js';
 import * as service from './service.js';
 
 const ID_RE = /\b(?:PBI-\d{3}(?:-AC\d+)?|TC-\d{3}|PW-\d{3}|DEF-\d{3}|WF-[A-Z][A-Z-]*)\b|code:[^\s,;]+/gi;
@@ -37,7 +37,7 @@ const ROUTES = [
   { id:'impact', test:/impact|blast radius|if i change|if we change|regression|ripple|downstream/i,
     reply:'I can trace the blast radius of a change.',
     chip:'Open Impact Analysis ▸', href:'qa-impact.html',
-    param:(ids) => { const c = ids.find(i => kindOf(i) === 'code'); return c ? `?seed=${encodeURIComponent(c)}` : ''; } },
+    param:(ids) => { const c = ids.find(i => isCodeKind(kindOf(i))); return c ? `?seed=${encodeURIComponent(c)}` : ''; } },
   { id:'coverage', test:/coverage|covered|uncovered|untested|no test|gap|risk rank/i,
     reply:'Here’s the coverage baseline for Meridian.',
     chip:'Open Coverage ▸', href:'qa-coverage.html',

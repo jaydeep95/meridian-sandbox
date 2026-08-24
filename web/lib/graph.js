@@ -16,6 +16,8 @@ import {
 } from './fabric.js';
 import { create3D } from './graph3d.js';
 import { showDetail, closeDetail, initDetail } from './detail.js';
+import { analyseGaps, primaryGap, gapTone } from './gaps.js';
+import { showGapPanel, initGapPanel } from './gap_panel.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -26,6 +28,7 @@ export const state = {
   selected:null,
   showKind:{ story:true, ac:true, test:true, playwright:true, code:true, defect:true, api:true, wf:true },
   showEdge:{ structural:true, derived:true, stale:true },
+  gaps:null,      // last analyseGaps() result — the panel and the badges read this
 };
 
 let svg, canvasEl, areaEl, three = null, onStatus = () => {}, onBanner = () => {};
@@ -39,6 +42,7 @@ export function initGraph(opts){
   onBanner = opts.onBanner || onBanner;
 
   initDetail({ onGoto:focusNode, curEdges:() => state.cur.edges });
+  initGapPanel({ onGoto:focusNode });
 
   svg.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.1 : 0.9); }, { passive:false });
   svg.addEventListener('pointerdown', e => { panning = true; panMoved = false; psx = e.clientX - pan.x; psy = e.clientY - pan.y; });
@@ -98,6 +102,7 @@ function drawEdge(vp, A, B, rel, cls, x1o, x2o){
 }
 function drawNode(vp, n, w, h){
   const g = E('g', { class:'nbox' }), isRoot = n.id === state.cur.root;
+  g.appendChild(E('title', null, `${n.id}${titleOf(n.id) ? `\n${titleOf(n.id)}` : ''}`));
   g.appendChild(E('rect', { x:n.x - w / 2, y:n.y - h / 2, width:w, height:h, rx:8,
     fill:KHEX[n.kind] || '#8A94A6', stroke:isRoot ? '#152321' : 'none', 'stroke-width':isRoot ? 2.5 : 0 }));
   g.appendChild(E('text', { class:'nlabel', x:n.x, y:n.y - (n.sub ? 2 : -4), 'text-anchor':'middle' }, n.label || n.id));
@@ -108,32 +113,114 @@ function drawNode(vp, n, w, h){
 }
 const nodeSub = n => (n.meta?.title ? String(n.meta.title).slice(0, 20) : KLABEL[n.kind] || n.kind);
 
+/**
+ * What to print inside a node box.
+ *
+ * SVG text is not clipped by its box, so a raw code id
+ * (`code:meridian/src/api/facilityRoutes.ts#createFacility`) renders straight
+ * across its neighbouring columns and makes the lanes unreadable. Code nodes
+ * are shown by their symbol, selectors by their data-t value, and anything
+ * still too wide is cut — the full id stays in the hover title and in the
+ * inspector, so nothing is lost.
+ */
+const LABEL_MAX = 15;
+function nodeLabel(n){
+  const id = String(n.id);
+  let t = id;
+  if (id.startsWith('code:')) t = n.meta?.meta?.symbol || id.split('#').pop() || id;
+  else if (id.startsWith('selector:')) t = id.slice('selector:'.length);
+  return t.length > LABEL_MAX ? t.slice(0, LABEL_MAX - 1) + '…' : t;
+}
+
+/**
+ * A placeholder standing in the layer a path never reached.
+ *
+ * Drawn as an outline in the lane's own colour rather than a filled box, so it
+ * reads as "expected here, not found" instead of as another artifact. This is
+ * how the absence of a node is shown WITHIN the path — the column itself is
+ * never removed.
+ */
+function drawGhost(vp, n, w, h){
+  const g = E('g', { class:'nbox ghost' }), col = KHEX[n.kind] || '#8A94A6';
+  g.appendChild(E('rect', { x:n.x - w / 2, y:n.y - h / 2, width:w, height:h, rx:8,
+    fill:'none', stroke:col, 'stroke-width':1.4, 'stroke-dasharray':'4,3', opacity:.85 }));
+  g.appendChild(E('text', { class:'glabel', x:n.x, y:n.y - 2, 'text-anchor':'middle', fill:col }, n.label));
+  g.appendChild(E('text', { class:'gsub', x:n.x, y:n.y + 11, 'text-anchor':'middle', fill:col }, n.sub));
+  g.addEventListener('click', ev => { ev.stopPropagation(); openGap(n.sourceId); });
+  g._node = n; vp.appendChild(g); n._g = g;
+  return g;
+}
+
 /* ---------------------------------------------------------------- view: traceability */
+
+/* Past this many placeholders the map is reporting noise rather than a finding,
+   so the rest are left to the badges on the real nodes. */
+const GHOST_CAP = 80;
+
+/**
+ * Placeholders to draw, one per finding that asserts something is genuinely
+ * absent. Skipped when the target layer is filtered off (there is nowhere to
+ * put it) or when the source node is not on the canvas.
+ */
+function ghostsFor(res, nodes, lanes){
+  const onCanvas = new Map(nodes.map(n => [n.id, n]));
+  const out = [];
+  for (const gh of res.ghosts){
+    if (out.length >= GHOST_CAP) break;
+    if (!lanes.includes(gh.kind)) continue;
+    const src = onCanvas.get(gh.sourceId);
+    if (!src) continue;
+    out.push({ ...gh, depth:(src.depth ?? 0) + 1, label:gh.label, sub:`for ${gh.sourceId}` });
+  }
+  return out;
+}
+
 function renderTrace(){
   clearSvg(); showCanvas(false);
   const vp = E('g', { id:'viewport' }); svg.appendChild(vp);
   const nodes = visibleNodes(), edges = visibleEdges();
-  const lanes = LANE_ORDER.filter(k => state.showKind[k] !== false && nodes.some(n => n.kind === k));
+
+  /* THE SEVEN LAYERS ARE FIXED. A column leaves the canvas only when the user
+     switches its node type off in the sidebar — never because it happens to
+     hold nothing. An empty layer on a path is the finding; collapsing it would
+     hide exactly what the map exists to show. */
+  const lanes = LANE_ORDER.filter(k => state.showKind[k] !== false);
   if (!lanes.length){ setViewBox(1000, 400); status(0, 0); return; }
+
+  // every node judged on its own evidence — never rolled up to its column
+  state.gaps = analyseGaps({ nodes });
+  const ghosts = ghostsFor(state.gaps, nodes, lanes);
 
   const L0 = 140, LW = 210, laneX = {};
   lanes.forEach((k, i) => laneX[k] = L0 + i * LW);
   const topPad = 54, rowH = 64;
-  const H = Math.max(560, 120 + Math.max(...lanes.map(k => nodes.filter(n => n.kind === k).length)) * rowH);
+
+  const byLane = {};
+  lanes.forEach(k => byLane[k] = []);
+  nodes.forEach(n => byLane[n.kind]?.push(n));
+  ghosts.forEach(g => byLane[g.kind]?.push(g));
+
+  const tallest = Math.max(1, ...lanes.map(k => byLane[k].length));
+  const H = Math.max(560, 120 + tallest * rowH);
   const W = Math.max(1000, L0 + lanes.length * LW + 60);
 
   lanes.forEach((k, i) => {
     vp.appendChild(E('rect', { class:i % 2 ? 'lanebg-b' : 'lanebg-a',
       x:laneX[k] - 95, y:topPad - 14, width:LW - 10, height:H - topPad, rx:8 }));
-    vp.appendChild(E('text', { class:'lane', x:laneX[k], y:topPad - 24, 'text-anchor':'middle' }, KLABEL[k] || k));
+    vp.appendChild(E('text', { class:'lane', x:laneX[k], y:topPad - 24, 'text-anchor':'middle' },
+      KLABEL[k] || k));
+    // the column stays and says so itself
+    if (!byLane[k].length)
+      vp.appendChild(E('text', { class:'lane-empty', x:laneX[k], y:topPad + 44, 'text-anchor':'middle' },
+        'no linked artifacts'));
   });
 
-  const byLane = {};
-  lanes.forEach(k => byLane[k] = []);
-  nodes.forEach(n => byLane[n.kind]?.push(n));
   lanes.forEach(k => {
-    byLane[k].sort((a, b) => a.depth - b.depth || a.id.localeCompare(b.id));
-    byLane[k].forEach((n, i) => { n.x = laneX[k]; n.y = topPad + 40 + i * rowH; n.label = n.id; n.sub = nodeSub(n); });
+    byLane[k].sort((a, b) => a.depth - b.depth || String(a.id).localeCompare(String(b.id)));
+    byLane[k].forEach((n, i) => {
+      n.x = laneX[k]; n.y = topPad + 40 + i * rowH;
+      if (!n.ghost){ n.label = nodeLabel(n); n.sub = nodeSub(n); }
+    });
   });
 
   const pos = {}; nodes.forEach(n => pos[n.id] = n);
@@ -142,27 +229,60 @@ function renderTrace(){
     const ai = lanes.indexOf(A.kind), bi = lanes.indexOf(B.kind);
     drawEdge(vp, ai <= bi ? A : B, ai <= bi ? B : A, e.rel, e.cls);
   }
-  nodes.forEach(n => drawNode(vp, n, n.id === state.cur.root ? 128 : 112, n.id === state.cur.root ? 46 : 40));
-  markGaps(vp, nodes, edges);
+  // the broken relationship, drawn to where it should have gone
+  for (const gh of ghosts){
+    const A = pos[gh.sourceId]; if (!A) continue;
+    const ai = lanes.indexOf(A.kind), bi = lanes.indexOf(gh.kind);
+    drawEdge(vp, ai <= bi ? A : gh, ai <= bi ? gh : A, 'expected', 'stale');
+  }
+
+  nodes.forEach(n => drawNode(vp, n, n.id === state.cur.root ? 128 : 112,
+                                     n.id === state.cur.root ? 46 : 40));
+  ghosts.forEach(gh => drawGhost(vp, gh, 112, 40));
+  markGaps(vp, nodes, ghosts);
 
   setViewBox(W, H); pan = { x:0, y:0, s:1 }; applyPan();
   status(nodes.length, edges.length);
 }
 
-function markGaps(vp, nodes, edges){
-  const out = {};
-  for (const e of edges) (out[e.s] = out[e.s] || []).push(e);
-  for (const n of nodes){
-    let gap = false;
-    if (n.kind === 'ac'    && !(out[n.id] || []).some(e => kindOf(e.t) === 'test')) gap = true;
-    if (n.kind === 'test'  && !(out[n.id] || []).some(e => kindOf(e.t) === 'playwright')) gap = true;
-    if (n.kind === 'story' && !(out[n.id] || []).some(e => kindOf(e.t) === 'ac')) gap = true;
-    if (!gap) continue;
+/**
+ * One badge per affected NODE — never one per column.
+ *
+ * A node carrying several findings still gets a single badge (the
+ * highest-ranked one owns it); the panel lists them all. Nodes on healthy paths
+ * are left completely alone, including nodes in the same column as a flagged one.
+ */
+function markGaps(vp, nodes, ghosts){
+  const res = state.gaps;
+  if (!res) return;
+
+  const badge = (n, gap, id) => {
     const cx = n.x + (n.id === state.cur.root ? 70 : 62);
-    vp.appendChild(E('circle', { cx, cy:n.y, r:9, fill:'#FBEAEA', stroke:'#C0392B', 'stroke-width':1.5 }));
-    vp.appendChild(E('text', { x:cx, y:n.y + 3.5, 'text-anchor':'middle', 'font-size':11,
-      fill:'#C0392B', 'font-weight':700 }, '!'));
+    const all = res.byNode.get(id) || [gap];
+    const g = E('g', { class:`gapbadge ${gapTone(gap)}` });
+    g.appendChild(E('circle', { cx, cy:n.y, r:8.5 }));
+    g.appendChild(E('text', { x:cx, y:n.y + 3.6, 'text-anchor':'middle' }, '!'));
+    g.appendChild(E('title', null,
+      `${gap.gapType.label} · ${gap.confidence} confidence\n${gap.summary}`
+      + (all.length > 1 ? `\n+${all.length - 1} more finding(s) — click to open` : '\nClick to open')));
+    g.addEventListener('click', ev => { ev.stopPropagation(); openGap(id); });
+    vp.appendChild(g);
+  };
+
+  for (const n of nodes){
+    const g = primaryGap(res, n.id);
+    if (g) badge(n, g, n.id);
   }
+  // the same finding, shown again in the column where the path stopped
+  for (const gh of ghosts) badge(gh, gh.gap, gh.sourceId);
+}
+
+/** Open the contextual gap panel for a node, in place of the node inspector. */
+export function openGap(id){
+  if (!state.gaps?.byNode.has(id)) return;
+  state.selected = id;
+  applyHighlightSVG(relatedSets(id).all, id);
+  showGapPanel(id, state.gaps.byNode.get(id));
 }
 
 /* ---------------------------------------------------------------- view: E2E groups */
@@ -213,7 +333,7 @@ function renderWorkflowA(){
   lanes.forEach((k, i) => vp.insertBefore(E('rect', { class:i % 2 ? 'lanebg-b' : 'lanebg-a',
     x:laneX[k] - 98, y:topPad - 14, width:LW - 8, height:H - topPad, rx:8 }), vp.firstChild));
   lanes.forEach(k => rows[k].forEach((n, i) => {
-    n.x = laneX[k]; n.y = topPad + 40 + i * rowH; n.label = n.id; n.sub = nodeSub(n);
+    n.x = laneX[k]; n.y = topPad + 40 + i * rowH; n.label = nodeLabel(n); n.sub = nodeSub(n);
   }));
 
   const pos = {}; Object.values(placed).forEach(n => pos[n.id] = n);
@@ -253,7 +373,11 @@ export function render(){
     applyHighlightSVG(relatedSets(state.selected).all, state.selected);
   }
 }
-function status(n, e, extra){ onStatus({ scope:state.cur.root || '—', nodes:n, edges:e, extra }); }
+function status(n, e, extra){
+  const g = state.gaps?.list.length;
+  onStatus({ scope:state.cur.root || '—', nodes:n, edges:e,
+             extra: extra ?? (g ? `${g} gap${g === 1 ? '' : 's'} on ${state.gaps.byNode.size} node(s) — click any ! to see why` : undefined) });
+}
 
 /* ---------------------------------------------------------------- selection */
 export function selectNode(id){
@@ -270,14 +394,17 @@ export function clearSelection(){
   three?.clearHighlight();
   svg.querySelectorAll('.nbox').forEach(g => g.classList.remove('dim', 'hit'));
   svg.querySelectorAll('.eline').forEach(l => l.classList.remove('dim'));
+  svg.querySelectorAll('.gapbadge').forEach(b => b.classList.remove('dim'));
   closeDetail();
   status(visibleNodes().length, visibleEdges().length);
 }
 function applyHighlightSVG(set, focusId){
   svg.querySelectorAll('.nbox').forEach(g => {
-    const id = g._node?.id; if (!id) return;
+    const n = g._node; if (!n?.id) return;
+    // a placeholder belongs to the path of the node that expected it
+    const id = n.ghost ? n.sourceId : n.id;
     g.classList.toggle('dim', !set.has(id));
-    g.classList.toggle('hit', id === focusId);
+    g.classList.toggle('hit', !n.ghost && id === focusId);
   });
   svg.querySelectorAll('.eline').forEach(l => {
     const e = l._e;

@@ -8,7 +8,8 @@
    ========================================================================== */
 
 import {
-  KHEX, FULL, RAW, esc, kindOf, titleOf, recordOf, dispKind, dispType, edgeColor, relatedSets,
+  KHEX, FULL, RAW, esc, kindOf, isCodeKind, titleOf, recordOf, dispKind, dispType, edgeColor,
+  relatedSets,
 } from './fabric.js';
 import * as service from './service.js';
 
@@ -114,7 +115,7 @@ export function showDetail(id, rel){
       + 'No source record for this id (surface literal or unindexed).</div>';
   }
 
-  if (kind === 'code'){
+  if (isCodeKind(kind)){
     h += '<div class="ml">Source</div><div id="src-box">'
       + '<button class="hl" id="src-btn">⟨⟩ Fetch real source</button>'
       + '<div style="color:#93A19E;font-size:11px;margin-top:4px">via reasoning service /node</div></div>';
