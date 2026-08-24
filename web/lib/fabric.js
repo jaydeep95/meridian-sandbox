@@ -165,8 +165,19 @@ export function ingestNodes(arr){
   }
 }
 export function ingestWorkflows(data){
-  if (Array.isArray(data)) data.forEach(w => { const id = pick(w, ['id','name']); if (id) RAW.workflows[id] = { def:w }; });
-  else for (const k in data) RAW.workflows[k] = { def: data[k] };
+  const add = (id, def) => {
+    RAW.workflows[id] = { def };
+    // Index it like any other artifact. Without this the inspector had no
+    // record to show and reported the workflow as an unindexed literal, even
+    // though workflows.json describes it in full.
+    RAW.meta[id] = Object.assign(RAW.meta[id] || {}, {
+      title: pick(def, ['title','name','description']) || id,
+      type: 'workflow',
+      meta: def,
+    });
+  };
+  if (Array.isArray(data)) data.forEach(w => { const id = pick(w, ['id','name']); if (id) add(id, w); });
+  else for (const k in data) add(k, data[k]);
 }
 export function looksLikeEdges(j){
   const a = Array.isArray(j) ? j : (j.edges || j.relationships || j.data);
@@ -211,6 +222,44 @@ export const processList = () => {
   const f = Object.keys(RAW.workflows || {});
   return f.length ? f : Object.keys(RAW.wfGroups || {});
 };
+/**
+ * Everything an end-to-end workflow reaches, grouped by traceability layer.
+ *
+ * workflows.json names only the PBIs and the steps. The rest -- criteria,
+ * tests, automation, surfaces, defects -- is walked from the graph, so the
+ * scope of a workflow is derived the same way every other view derives its
+ * numbers rather than being a second list that can drift from the first.
+ */
+export function workflowScope(wf){
+  const def = (RAW.workflows[wf] || {}).def || {};
+  const by = {}; LANE_ORDER.forEach(k => by[k] = []);
+  const push = id => { const k = kindOf(id); if (by[k]) by[k].push(id); };
+
+  by.story = pbisForProcess(wf).slice();
+  for (const p of by.story){
+    for (const e of neighbours(p, 'has_ac', 'out')) by.ac.push(e.to);
+    for (const e of neighbours(p, 'verified_by', 'out')) by.test.push(e.to);
+  }
+  for (const a of [...by.ac])
+    for (const e of neighbours(a, 'verified_by', 'out')) by.test.push(e.to);
+  by.test = [...new Set(by.test)];
+  for (const t of by.test)
+    for (const e of neighbours(t, 'automated_by', 'out')) by.playwright.push(e.to);
+  for (const w of [...new Set(by.playwright)])
+    for (const e of neighbours(w, 'covers_surface', 'out')) push(e.to);
+  // defects reach a workflow through either the story or the test it broke
+  for (const id of [...by.story, ...by.test])
+    for (const e of neighbours(id, 'raised_against')){
+      const other = e.from === id ? e.to : e.from;
+      if (kindOf(other) === 'defect') by.defect.push(other);
+    }
+
+  for (const k in by) by[k] = [...new Set(by[k])].sort();
+  const counts = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.length]));
+  return { id:wf, def, steps: def.steps || [], by, counts,
+           modules: def.modules || [], apis: def.apis || [], routes: def.routes || [] };
+}
+
 export function pbisForProcess(wf){
   const def = (RAW.workflows[wf] || {}).def || {};
   const listed = def.pbis || def.stories || def.members;

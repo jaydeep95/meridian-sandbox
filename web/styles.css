@@ -298,6 +298,25 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
 .hrow .htitle{color:var(--text-500);overflow:hidden;text-overflow:ellipsis}
 .hcap{font-size:11px;color:var(--text-400);padding:4px}
 
+/* ---- workflow (E2E) panel -------------------------------------------- */
+.wf-span{font-size:11.5px;color:var(--teal-900);background:var(--teal-50);
+  border-radius:var(--radius-s);padding:7px 9px;margin:8px 0 2px;line-height:1.45}
+.mono-sm{font-family:var(--mono);font-size:11px;color:var(--text-600);word-break:break-all}
+.wf-step{border-left:2px solid var(--border-strong);padding:6px 0 6px 9px;margin:6px 0}
+.wf-step-head{display:flex;align-items:center;gap:7px}
+.wf-step-n{flex:0 0 auto;width:17px;height:17px;border-radius:50%;background:var(--teal-700);
+  color:#fff;font-family:var(--mono);font-size:9.5px;font-weight:700;
+  display:inline-flex;align-items:center;justify-content:center}
+.wf-step-name{font-size:12px;color:var(--text-900);line-height:1.35}
+.wf-step-ids{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 0 24px}
+.wf-chip{font-family:var(--mono);font-size:9.5px;font-weight:600;padding:2px 7px;
+  border-radius:999px;cursor:pointer;color:#fff;border:1px solid transparent}
+.wf-chip:hover{filter:brightness(1.15)}
+.wf-chip.story{background:var(--purple)}
+.wf-chip.test{background:var(--orange)}
+.wf-chip.pw{background:var(--amber)}
+.wf-step-note{font-size:11px;color:var(--red);margin:5px 0 0 24px}
+
 /* ============================ QA console pages ============================ */
 .qa-page{flex:1;overflow-y:auto;padding:22px 28px 60px}
 .qa-topline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;

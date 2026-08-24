@@ -8,8 +8,8 @@
    ========================================================================== */
 
 import {
-  KHEX, FULL, RAW, esc, kindOf, isCodeKind, titleOf, recordOf, dispKind, dispType, edgeColor,
-  relatedSets,
+  KHEX, FULL, RAW, LANE_ORDER, KLABEL, esc, kindOf, isCodeKind, titleOf, recordOf, dispKind,
+  dispType, edgeColor, relatedSets, workflowScope,
 } from './fabric.js';
 import * as service from './service.js';
 
@@ -68,6 +68,74 @@ function renderValue(v){
 const fieldRows = (rec, skip) => !rec ? '' : Object.keys(rec).filter(k => !skip.includes(k))
   .map(k => `<div class="mrow"><b>${esc(k)}:</b> ${renderValue(rec[k])}</div>`).join('');
 
+/**
+ * The workflow panel: what this end-to-end journey covers, and where.
+ *
+ * A workflow is the only node whose value is entirely in what it spans, so it
+ * leads with the per-layer scope and the ordered steps rather than with the
+ * hierarchy walk the other kinds use.
+ */
+function workflowHtml(id){
+  const scope = workflowScope(id);
+  const def = scope.def;
+  let h = '';
+
+  // showDetail has already printed meta.title; only add a description when
+  // workflows.json actually carries one distinct from it
+  const desc = def.description || def.summary || '';
+  if (desc && desc !== def.title) h += `<div class="mrow"><b>description:</b> ${esc(desc)}</div>`;
+  if (scope.modules.length)
+    h += `<div class="mrow"><b>modules:</b> ${scope.modules.map(m => `<span class="flag">${esc(m)}</span>`).join(' ')}</div>`;
+
+  // one line the presenter can read out: what this journey spans
+  const spans = LANE_ORDER.filter(k => scope.counts[k])
+    .map(k => `${scope.counts[k]} ${KLABEL[k]}`).join(' · ');
+  if (spans) h += `<div class="wf-span">${esc(spans)}</div>`;
+
+  for (const k of LANE_ORDER){
+    const ids = scope.by[k];
+    if (!ids.length) continue;
+    h += `<div class="ml">${esc(KLABEL[k])} (${ids.length})</div><div class="htree">`;
+    for (const nid of ids.slice(0, 60)){
+      h += `<div class="hrow" data-goto="${esc(nid)}" title="${esc(titleOf(nid))}">`
+        + `<span class="dot" style="background:${KHEX[kindOf(nid)] || '#8A94A6'}"></span>`
+        + `<span class="hid">${esc(nid)}</span>`
+        + `<span class="htitle">${esc(titleOf(nid))}</span></div>`;
+    }
+    h += '</div>';
+    if (ids.length > 60) h += `<div class="hcap">…+${ids.length - 60} more</div>`;
+  }
+
+  if (scope.steps.length){
+    h += `<div class="ml">Journey steps (${scope.steps.length})</div>`;
+    scope.steps.forEach((st, i) => {
+      h += `<div class="wf-step">`
+        + `<div class="wf-step-head"><span class="wf-step-n">${i + 1}</span>`
+        + `<span class="wf-step-name">${esc(st.name || '')}</span>`
+        + (st.module ? `<span class="flag">${esc(st.module)}</span>` : '') + '</div>';
+      const chip = (nid, cls) => `<span class="wf-chip ${cls}" data-goto="${esc(nid)}">${esc(nid)}</span>`;
+      const parts = [];
+      if (st.pbi) parts.push(chip(st.pbi, 'story'));
+      for (const t of (st.test_cases || [])) parts.push(chip(t, 'test'));
+      for (const a of (st.automation || [])) parts.push(chip(a, 'pw'));
+      if (parts.length) h += `<div class="wf-step-ids">${parts.join('')}</div>`;
+      if (!(st.automation || []).length)
+        h += '<div class="wf-step-note">No automation recorded for this step.</div>';
+      h += '</div>';
+    });
+  }
+
+  if (scope.apis.length){
+    h += `<div class="ml">APIs on this journey (${scope.apis.length})</div>`;
+    h += scope.apis.map(a => `<div class="mrow mono-sm">${esc(a)}</div>`).join('');
+  }
+  if (scope.routes.length){
+    h += `<div class="ml">Screens on this journey (${scope.routes.length})</div>`;
+    h += scope.routes.map(a => `<div class="mrow mono-sm">${esc(a)}</div>`).join('');
+  }
+  return h;
+}
+
 export function showDetail(id, rel){
   rel = rel || relatedSets(id);
   const panel = document.getElementById('detail');
@@ -83,6 +151,18 @@ export function showDetail(id, rel){
   if (meta.title) h += `<div class="mrow"><b>title:</b> ${esc(meta.title)}</div>`;
   const tt = rec && (rec.test_type || rec.type);
   if (tt) h += `<div class="mrow"><b>type:</b> ${esc(dispType(tt))}</div>`;
+
+  // a workflow is defined by its span, not by a hierarchy walk
+  if (kind === 'wf'){
+    body.innerHTML = h + workflowHtml(id);
+    body.scrollTop = 0;
+    panel.classList.add('open');
+    document.getElementById('detail-x').onclick = closeDetail;
+    body.querySelectorAll('[data-goto]').forEach(r => r.onclick = ev => {
+      ev.stopPropagation(); cfg.onGoto?.(r.dataset.goto);
+    });
+    return;
+  }
 
   const down = hierTree(id, 'down', 6, 80), up = hierTree(id, 'up', 6, 80);
   h += `<div class="ml">Downstream hierarchy (${rel.down.size})</div>` + hierHtml(down, rel.down.size);
