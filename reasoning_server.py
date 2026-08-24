@@ -43,6 +43,7 @@ from urllib.request import Request, urlopen
 
 import automation
 import changes as change_log
+import ado_changes
 import coverage_fix
 import impact_analysis
 import coverage_model
@@ -3023,14 +3024,28 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/impact/changes":
             # Read from git at request time, so there is no ingested state to
             # resync: applying or reverting a change is visible on reload.
-            self._json({"changes": change_log.recent(self.engine.data)})
+            #
+            # Two sources, because code is not the only thing that changes. Git
+            # is scoped to Meridian by default: a commit outside src/ has no
+            # code node to seed from, so listing QCF's own development commits
+            # would put rows in front of the user that do nothing when clicked.
+            query = parse_qs(parsed.query)
+            scope = query.get("scope", ["meridian"])[0]
+            self._json({
+                "changes": change_log.recent(self.engine.data, scope=scope),
+                "ado": ado_changes.recent(),
+                "ado_traversal": ado_changes.PLANNED_TRAVERSAL,
+                "scope": scope,
+            })
             return
 
         if path.startswith("/impact/diff/"):
             # Before/after for one change, fetched only when a change is
             # selected. Inlining it in /impact/changes would mean a `git show`
             # per commit on every listing.
-            self._json(change_log.diff(unquote(path[len("/impact/diff/"):])))
+            change_id = unquote(path[len("/impact/diff/"):])
+            self._json(ado_changes.diff(change_id) if change_id.startswith("ado-")
+                       else change_log.diff(change_id))
             return
 
         if path == "/reports":

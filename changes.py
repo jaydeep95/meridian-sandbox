@@ -20,7 +20,14 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MAX_CHANGES = 25
+MAX_CHANGES = 40
+
+# THE SYSTEM UNDER TEST, not the tool looking at it. Everything under src/ is
+# the Meridian application; everything else in this repository -- web/, the
+# Python services, docs, scripts -- is QCF itself. A commit that changes only
+# QCF has no code node to seed from and cannot be analysed, so listing it puts
+# rows in front of a QA Lead that do nothing when clicked.
+MERIDIAN_ROOT = "src/"
 MAX_DIFF_FILES = 6      # a commit touching more than this is summarised, not shown
 MAX_HUNK_LINES = 60     # per file, so one reformatting commit cannot flood the panel
 
@@ -135,6 +142,7 @@ def _working_change(by_path: dict[str, str]) -> dict | None:
 
     return {
         "id": WORKING,
+        "source": "git",
         "developer": (_git("config", "user.name").strip() or "you"),
         "when": "",
         "summary": f"Uncommitted working-tree changes ({len(files)} file"
@@ -147,8 +155,17 @@ def _working_change(by_path: dict[str, str]) -> dict | None:
     }
 
 
-def recent(data=None, limit: int = MAX_CHANGES) -> list[dict]:
-    """Recent commits, joined to the code nodes their files correspond to."""
+def _touches_meridian(files: list[str]) -> bool:
+    return any(f.startswith(MERIDIAN_ROOT) for f in files)
+
+
+def recent(data=None, limit: int = MAX_CHANGES, scope: str = "meridian") -> list[dict]:
+    """Recent commits, joined to the code nodes their files correspond to.
+
+    `scope` is "meridian" (default) or "all". The default is not a filter for
+    tidiness: a commit outside src/ has no seeds, so analysing it can only
+    report that there was nothing to traverse from.
+    """
     # THE SEPARATOR LEADS EACH RECORD, it does not trail it. With --name-only
     # git prints the formatted header and THEN the file list, so a trailing
     # separator lands before the files and attaches them to the next commit --
@@ -184,8 +201,12 @@ def recent(data=None, limit: int = MAX_CHANGES) -> list[dict]:
             node = by_path.get(path)
             (seeds.append(node) if node else unknown.append(path))
 
+        if scope == "meridian" and not _touches_meridian(files):
+            continue
+
         changes.append({
             "id": sha,
+            "source": "git",
             "uncommitted": False,
             "developer": author,
             "when": when,
@@ -203,11 +224,15 @@ def recent(data=None, limit: int = MAX_CHANGES) -> list[dict]:
     # Uncommitted work leads the list: it is the most recent thing that happened,
     # and during a walkthrough it is usually the edit just made on screen.
     working = _working_change(by_path)
+    if working and scope == "meridian" and not _touches_meridian(working["files"]):
+        working = None
     return ([working] + changes) if working else changes
 
 
 def find(change_id: str, data=None) -> dict | None:
-    for change in recent(data):
+    # scope="all": a change can be selected before the list is filtered, and a
+    # lookup that could not find its own id would be worse than a wide search
+    for change in recent(data, scope="all"):
         if change["id"].startswith(change_id) or change_id.startswith(change["id"]):
             return change
     return None

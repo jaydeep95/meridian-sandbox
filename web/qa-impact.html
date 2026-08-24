@@ -20,7 +20,17 @@
       </div>
     </div>
 
-    <!-- 1. change selection -->
+    <!-- 1. change selection: two sources, because code is not the only thing
+         that changes -->
+    <div class="source-tabs" id="source-tabs">
+      <button class="source-tab active" data-src="git">
+        Code changes <span class="src-count" id="cnt-git">—</span>
+      </button>
+      <button class="source-tab" data-src="ado">
+        ADO work items <span class="src-count" id="cnt-ado">—</span>
+        <span class="src-flag">preview</span>
+      </button>
+    </div>
     <div class="change-card" id="change-card"></div>
     <div class="dropdown-panel" id="change-list" style="position:relative;top:auto;margin:-10px 0 16px"></div>
 
@@ -72,6 +82,15 @@ function paint(){
   // the diff is a second request, so the card paints immediately and the
   // before/after fills in behind it
   impact.mountDiff($('change-diff'), current.id);
+
+  if (current.source === 'ado'){
+    // no seeds means no traversal; say so where the button would be rather
+    // than leaving a control that cannot do anything
+    const btn = $('analyze-btn');
+    if (btn) btn.remove();
+    $('change-card').insertAdjacentHTML('beforeend',
+      impact.adoNotWired(current, SOURCES.adoTraversal));
+  }
   picker.onclick = e => { e.stopPropagation(); $('change-list').classList.toggle('open'); };
   pickerList();
   $('impact-results').style.display = 'none';
@@ -95,17 +114,41 @@ async function run(change){
   };
 }
 
+let SOURCES = { git:[], ado:[], adoTraversal:[] };
+let SOURCE = 'git';
+
+function setSource(next){
+  SOURCE = next;
+  document.querySelectorAll('.source-tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.src === next));
+  CHANGES = SOURCES[next] || [];
+  if (!CHANGES.length){
+    $('change-card').innerHTML = '<div class="empty-state">No changes from this source.</div>';
+    return;
+  }
+  current = CHANGES.find(c => c.seeds?.length) || CHANGES[0];
+  paint();
+}
+
 (async function boot(){
   try {
-    CHANGES = await impact.loadChanges();
+    SOURCES = await impact.loadChanges();
+    CHANGES = SOURCES.git;
   } catch (err){
     $('change-card').innerHTML = `<div class="empty-state" style="color:var(--red)">
       Could not reach the reasoning service — ${esc(err.message)}<br>
       Start it with <b>python reasoning_server.py --default-mode direct</b></div>`;
     return;
   }
+  $('cnt-git').textContent = SOURCES.git.length;
+  $('cnt-ado').textContent = SOURCES.ado.length;
+  document.querySelectorAll('.source-tab').forEach(t =>
+    t.onclick = () => setSource(t.dataset.src));
+
   if (!CHANGES.length){
-    $('change-card').innerHTML = `<div class="empty-state">No commits found to analyse.</div>`;
+    $('change-card').innerHTML = `<div class="empty-state">No Meridian commits found to analyse.
+      Only changes under <b>src/</b> can be traversed — see
+      docs/CHANGING-CODE-FOR-IMPACT-ANALYSIS.md</div>`;
     return;
   }
   // Default to the most recent commit that actually touches the graph, so the

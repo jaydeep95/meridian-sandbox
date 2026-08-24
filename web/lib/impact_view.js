@@ -39,12 +39,47 @@ const el = (tag, attrs) => {
 };
 
 /* ------------------------------------------------------- 1. change selection */
+/**
+ * Both change sources.
+ *
+ * `changes` are Meridian commits — scoped to src/, because a commit that only
+ * touches QCF itself has no code node to seed from and cannot be analysed.
+ * `ado` are requirement changes read from the estate's history log.
+ */
 export async function loadChanges(){
   return track('/impact/changes', async () => {
     const r = await fetch(`${SVC}/impact/changes`);
     if (!r.ok) throw new Error(`change list failed: ${r.status}`);
-    return (await r.json()).changes || [];
-  }, { title:'Reading recent changes', stages:['Reading git history', 'Matching files to code nodes'] });
+    const j = await r.json();
+    return { git: j.changes || [], ado: j.ado || [], adoTraversal: j.ado_traversal || [] };
+  }, { title:'Reading recent changes',
+       stages:['Reading git history', 'Matching files to code nodes', 'Reading work-item history'] });
+}
+
+/**
+ * What a requirement change would reach, stated rather than drawn.
+ *
+ * The impact traversal seeds from CODE nodes — engine._impact rejects anything
+ * else — so a requirement seed has no path through it yet. Rendering a map here
+ * would mean showing something the system did not compute, which on a screen
+ * whose whole claim is "every relationship is evidence" would be the worst
+ * possible place to fake one.
+ */
+export function adoNotWired(change, traversal){
+  return `<div class="ado-pending">
+    <div class="ado-pending-head">
+      <span class="ado-badge">ADO</span>
+      <b>Blast radius not computed for requirement changes yet</b>
+    </div>
+    <p>This change is real — read from the estate's work-item history, with the
+       before and after above. What is <i>not</i> wired is the traversal: impact
+       analysis currently seeds from code nodes, and a requirement is not one.</p>
+    <p>A requirement traversal would walk:</p>
+    <ol class="ado-walk">${traversal.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    <p class="ado-foot">Same map, same tiers, same evidence rules as a code
+       change — only the seed differs. Until it is built this panel says so
+       rather than rendering a radius nothing measured.</p>
+  </div>`;
 }
 
 /** Before/after for one change, fetched only when that change is selected. */
@@ -130,7 +165,8 @@ export function renderChangeCard(host, change, onAnalyse){
     <div class="change-summary">${esc(change.summary)}</div>
     <div class="ml" style="margin-top:12px">Change — before and after</div>
     <div class="diff-block" id="change-diff"></div>
-    ${change.seeds?.length ? '' : `<div class="ac-evidence-note warn" style="margin-top:10px">
+    ${change.seeds?.length || change.source === 'ado' ? '' :
+      `<div class="ac-evidence-note warn" style="margin-top:10px">
       <span class="dot"></span><span>None of this commit's files correspond to a node in
       the graph, so there is nothing to traverse from.</span></div>`}`;
   host.querySelector('#analyze-btn').onclick = () => onAnalyse(change);
