@@ -30,9 +30,7 @@ export default function DrawdownDialog({
   const requested = Number(amount) || 0;
   // Limit check is inclusive of the requested amount (PBI-014 business rule).
   const projected = effectiveLimit > 0 ? (currentExposure + requested) / effectiveLimit : 0;
-  // Utilisation landing at exactly 100% is now permitted; only a drawdown that
-  // takes the facility ABOVE its effective limit is blocked.
-  const wouldBreach = projected > 1;
+  const wouldBreach = projected >= 1;
 
   async function confirm() {
     setBusy(true);

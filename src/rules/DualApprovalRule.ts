@@ -9,7 +9,7 @@ import type { Facility } from '../entities/Facility';
 import { convertCurrency } from '../util/money';
 
 /** Facilities at or above this committed amount need two distinct approvers. */
-export const DUAL_APPROVAL_THRESHOLD = 2_500_000;
+export const DUAL_APPROVAL_THRESHOLD = 5_000_000;
 
 export function requiresDualApproval(facility: Facility, threshold = DUAL_APPROVAL_THRESHOLD): boolean {
   const committed = convertCurrency(facility.committed_amount, facility.currency) ?? facility.committed_amount;
