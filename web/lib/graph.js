@@ -135,12 +135,23 @@ function applyZoom(){
 function zoomAt(f, ax, ay){
   const z0 = zoomLevel, z1 = clampZoom(z0 * f);
   if (z1 === z0) return;
-  const rect = areaEl.getBoundingClientRect();
-  const vx = ax - rect.left, vy = ay - rect.top;         // point, viewport-relative
-  const k = z1 / z0;
+
+  /* Anchor against the SVG'S OWN BOX, not the container's scroll origin.
+     A drawing smaller than the viewport is centred by `margin:auto`, so its
+     top-left is NOT the scroll origin -- and it re-centres as it grows, right
+     up until it overflows. Deriving the correction from scrollLeft/Top alone
+     ignored that offset, which is why a short graph slid vertically on zoom
+     even though the horizontal anchor held. Measuring the box after the resize
+     handles centring, clamping and overflow without special-casing any of them. */
+  const box = svg.getBoundingClientRect();
+  const ux = (ax - box.left) / z0;          // the point, in unscaled content units
+  const uy = (ay - box.top) / z0;
+
   zoomLevel = z1; applyZoom();
-  areaEl.scrollLeft = (areaEl.scrollLeft + vx) * k - vx;
-  areaEl.scrollTop  = (areaEl.scrollTop  + vy) * k - vy;
+
+  const after = svg.getBoundingClientRect();
+  areaEl.scrollLeft += (after.left + ux * z1) - ax;
+  areaEl.scrollTop  += (after.top  + uy * z1) - ay;
 }
 const zoomCentre = f => zoomAt(f, ...viewportCentre());
 function viewportCentre(){
