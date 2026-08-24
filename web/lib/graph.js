@@ -32,8 +32,26 @@ export const state = {
 };
 
 let svg, canvasEl, areaEl, three = null, onStatus = () => {}, onBanner = () => {};
-let pan = { x:0, y:0, s:1 }, panning = false, panMoved = false, psx = 0, psy = 0;
 let viewBox = { w:1200, h:800 };
+
+/* ZOOM IS THE ELEMENT'S SIZE, PAN IS THE CONTAINER'S SCROLL.
+   The old model kept the svg stretched over the viewport and moved a
+   `translate(x,y) scale(s)` transform on an inner group. SVG scales about the
+   group's origin, so every zoom step pushed the drawing down and to the right
+   -- the drift this replaces -- and because the element never grew past the
+   viewport the container had nothing to scroll.
+
+   Sizing the svg to viewBox x zoom instead makes the browser the source of
+   truth for both: it draws real scrollbars, and anchoring a zoom is one scroll
+   adjustment rather than a transform the renderers also have to agree about. */
+let zoomLevel = 1, panning = false, panMoved = false;
+let dragFrom = { x:0, y:0, sl:0, st:0 };
+
+const ZOOM_MIN = 0.15, ZOOM_MAX = 6;
+/* Fit-to-window leaves the columns too small to follow an edge across seven of
+   them, so the landing zoom is three steps in from fit and the scrollbars carry
+   the rest. The fit button still means "show me all of it". */
+const ZOOM_STEP = 1.2, DEFAULT_ZOOM_STEPS = 3;
 
 /* ---------------------------------------------------------------- setup */
 export function initGraph(opts){
@@ -44,12 +62,24 @@ export function initGraph(opts){
   initDetail({ onGoto:focusNode, curEdges:() => state.cur.edges });
   initGapPanel({ onGoto:focusNode });
 
-  svg.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.1 : 0.9); }, { passive:false });
-  svg.addEventListener('pointerdown', e => { panning = true; panMoved = false; psx = e.clientX - pan.x; psy = e.clientY - pan.y; });
+  // wheel and drag bind to the scroll container, not the svg, so they still
+  // work over the margin around a drawing smaller than the viewport
+  areaEl.addEventListener('wheel', e => {
+    if (state.view === 'three') return;
+    e.preventDefault();
+    zoomAt(e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP, e.clientX, e.clientY);
+  }, { passive:false });
+  areaEl.addEventListener('pointerdown', e => {
+    if (state.view === 'three') return;
+    panning = true; panMoved = false;
+    dragFrom = { x:e.clientX, y:e.clientY, sl:areaEl.scrollLeft, st:areaEl.scrollTop };
+  });
   addEventListener('pointerup', () => { panning = false; });
   addEventListener('pointermove', e => {
     if (!panning) return;
-    panMoved = true; pan.x = e.clientX - psx; pan.y = e.clientY - psy; applyPan();
+    if (Math.abs(e.clientX - dragFrom.x) + Math.abs(e.clientY - dragFrom.y) > 3) panMoved = true;
+    areaEl.scrollLeft = dragFrom.sl - (e.clientX - dragFrom.x);
+    areaEl.scrollTop  = dragFrom.st - (e.clientY - dragFrom.y);
   });
   svg.addEventListener('click', () => { if (!panMoved) clearSelection(); });
   addEventListener('resize', () => three?.resize());
@@ -78,13 +108,53 @@ const E = (t, a, txt) => {
   return el;
 };
 const clearSvg = () => { while (svg.firstChild) svg.removeChild(svg.firstChild); };
-function applyPan(){
-  svg.querySelector('#viewport')?.setAttribute('transform', `translate(${pan.x},${pan.y}) scale(${pan.s})`);
+const clampZoom = z => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+
+/** The zoom at which the whole drawing fits the viewport. */
+function fitZoom(){
+  const w = areaEl?.clientWidth || 1, h = areaEl?.clientHeight || 1;
+  return clampZoom(Math.min(w / viewBox.w, h / viewBox.h));
+}
+function applyZoom(){
+  svg.style.width  = `${Math.round(viewBox.w * zoomLevel)}px`;
+  svg.style.height = `${Math.round(viewBox.h * zoomLevel)}px`;
+}
+
+/**
+ * Zoom about a fixed point, given in client coordinates.
+ *
+ * Whatever sits under (ax, ay) stays under it. Passing the viewport centre is
+ * what makes the toolbar buttons zoom into the middle instead of drifting.
+ */
+function zoomAt(f, ax, ay){
+  const z0 = zoomLevel, z1 = clampZoom(z0 * f);
+  if (z1 === z0) return;
+  const rect = areaEl.getBoundingClientRect();
+  const vx = ax - rect.left, vy = ay - rect.top;         // point, viewport-relative
+  const k = z1 / z0;
+  zoomLevel = z1; applyZoom();
+  areaEl.scrollLeft = (areaEl.scrollLeft + vx) * k - vx;
+  areaEl.scrollTop  = (areaEl.scrollTop  + vy) * k - vy;
+}
+const zoomCentre = f => zoomAt(f, ...viewportCentre());
+function viewportCentre(){
+  const r = areaEl.getBoundingClientRect();
+  return [r.left + r.width / 2, r.top + r.height / 2];
+}
+
+/** Size the drawing, then land three steps in from fit at the top-left. */
+function resetView(){
+  zoomLevel = clampZoom(fitZoom() * Math.pow(ZOOM_STEP, DEFAULT_ZOOM_STEPS));
+  applyZoom();
+  areaEl.scrollLeft = 0; areaEl.scrollTop = 0;
 }
 function setViewBox(w, h){ viewBox = { w, h }; svg.setAttribute('viewBox', `0 0 ${w} ${h}`); }
 function showCanvas(on){
   canvasEl.style.display = on ? 'block' : 'none';
   svg.style.display = on ? 'none' : 'block';
+  // the 3D canvas fills the viewport and drives its own camera; scrollbars
+  // over the top of it would be meaningless
+  areaEl.style.overflow = on ? 'hidden' : 'auto';
   three?.setActive(on);
 }
 
@@ -193,7 +263,7 @@ function renderTrace(){
 
   const L0 = 140, LW = 210, laneX = {};
   lanes.forEach((k, i) => laneX[k] = L0 + i * LW);
-  const topPad = 54, rowH = 64;
+  const topPad = 64, rowH = 64;
 
   const byLane = {};
   lanes.forEach(k => byLane[k] = []);
@@ -207,7 +277,7 @@ function renderTrace(){
   lanes.forEach((k, i) => {
     vp.appendChild(E('rect', { class:i % 2 ? 'lanebg-b' : 'lanebg-a',
       x:laneX[k] - 95, y:topPad - 14, width:LW - 10, height:H - topPad, rx:8 }));
-    vp.appendChild(E('text', { class:'lane', x:laneX[k], y:topPad - 24, 'text-anchor':'middle' },
+    vp.appendChild(E('text', { class:'lane', x:laneX[k], y:topPad - 28, 'text-anchor':'middle' },
       KLABEL[k] || k));
     // the column stays and says so itself
     if (!byLane[k].length)
@@ -241,7 +311,7 @@ function renderTrace(){
   ghosts.forEach(gh => drawGhost(vp, gh, 112, 40));
   markGaps(vp, nodes, ghosts);
 
-  setViewBox(W, H); pan = { x:0, y:0, s:1 }; applyPan();
+  setViewBox(W, H); resetView();
   status(nodes.length, edges.length);
 }
 
@@ -307,9 +377,9 @@ function renderWorkflowA(){
   const lanes = ['wf','story','ac','test','playwright'];
   const L0 = 140, LW = 215, laneX = {};
   lanes.forEach((k, i) => laneX[k] = L0 + i * LW);
-  const topPad = 54, rowH = 60, placed = {}, rows = {};
+  const topPad = 64, rowH = 60, placed = {}, rows = {};
   lanes.forEach(k => rows[k] = []);
-  lanes.forEach(k => vp.appendChild(E('text', { class:'lane', x:laneX[k], y:topPad - 20, 'text-anchor':'middle' },
+  lanes.forEach(k => vp.appendChild(E('text', { class:'lane', x:laneX[k], y:topPad - 28, 'text-anchor':'middle' },
     k === 'wf' ? E2E_LABEL : (KLABEL[k] || k))));
 
   const nEdges = [];
@@ -348,7 +418,7 @@ function renderWorkflowA(){
   Object.values(placed).forEach(n => drawNode(vp, n, n.kind === 'wf' ? 120 : 108, 40));
 
   setViewBox(L0 + lanes.length * LW + 60, H);
-  pan = { x:0, y:0, s:1 }; applyPan();
+  resetView();
   status(Object.keys(placed).length, seen.size, `grouping (${WF_SOURCE})`);
 }
 
@@ -417,10 +487,9 @@ function centerOn(id){
   if (state.view === 'three'){ three?.focus(id); return; }
   const g = [...svg.querySelectorAll('.nbox')].find(x => x._node?.id === id);
   if (!g?._node) return;
-  pan.s = Math.max(pan.s, 1.1);
-  pan.x = viewBox.w / 2 - g._node.x * pan.s;
-  pan.y = viewBox.h / 2 - g._node.y * pan.s;
-  applyPan();
+  // scroll the node to the middle of the viewport; the browser clamps at the edges
+  areaEl.scrollLeft = g._node.x * zoomLevel - areaEl.clientWidth / 2;
+  areaEl.scrollTop  = g._node.y * zoomLevel - areaEl.clientHeight / 2;
 }
 
 /** Make `id` real on the canvas, then select and centre it. */
@@ -472,11 +541,12 @@ export function showOverview(pbiIds, cap = 600){
 export function setView(v){ state.view = v; render(); }
 export function fit(){
   if (state.view === 'three'){ three?.fit(); return; }
-  pan = { x:0, y:0, s:1 }; applyPan();
+  zoomLevel = fitZoom(); applyZoom();
+  areaEl.scrollLeft = 0; areaEl.scrollTop = 0;
 }
 export function zoom(f){
   if (state.view === 'three'){ three?.zoom(f); return; }
-  pan.s = Math.max(.15, Math.min(6, pan.s * f)); applyPan();
+  zoomCentre(f);
 }
 export const resize = () => three?.resize();
 export const svgMarkup = () => new XMLSerializer().serializeToString(svg);
