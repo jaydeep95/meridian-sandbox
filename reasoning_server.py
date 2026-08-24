@@ -2451,8 +2451,13 @@ class ReasoningEngine:
     # outranks a merely-deep dependency however important the latter looks.
     TIER_ORDER = ("mandatory", "historical", "risk", "dependency", "smoke", "optional")
 
-    def _impact_depths(self, seed: str, max_depth: int) -> dict[str, int]:
+    def _impact_depths(self, seed: str | list[str], max_depth: int) -> dict[str, int]:
         """Reverse BFS over code_edges, recording the DEPTH each node sits at.
+
+        Takes one seed or several. A commit that changes three files has three
+        starting points, and the blast radius is the union of what they reach --
+        walking only the first would report the radius of whichever path
+        happened to sort first, which is not a property of the change at all.
 
         The previous implementation took the transitive closure and then treated
         every story in an affected module as impacted, which returned 57 stories
@@ -2460,8 +2465,9 @@ class ReasoningEngine:
         recommendation. Depth is what makes section 6 expressible at all: depth 1
         is a direct dependent, depth 3+ needs evidence to justify keeping.
         """
-        depths = {seed: 0}
-        frontier = [seed]
+        seeds = [seed] if isinstance(seed, str) else list(seed)
+        depths = {s: 0 for s in seeds}
+        frontier = list(seeds)
         for depth in range(1, max_depth + 1):
             nxt = []
             for node in frontier:
@@ -2502,10 +2508,14 @@ class ReasoningEngine:
         if not code_ids:
             return self._unknown(question, ids)
 
+        # `seed` stays the first id purely for labelling -- the prose says
+        # "changing X reaches N" and needs one name -- but the TRAVERSAL starts
+        # from all of them, so a multi-file change is measured as one change
+        # rather than as its alphabetically-first file.
         seed = code_ids[0]
         record = self.data.records.get(seed, {})
         max_depth = 5
-        depths = self._impact_depths(seed, max_depth)
+        depths = self._impact_depths(code_ids, max_depth)
         modules = sorted({self.data.records[c]["module"] for c in depths
                           if c in self.data.records} - {"shared"})
 
@@ -2653,7 +2663,8 @@ class ReasoningEngine:
             + f"{len(excluded)} reached artifacts and {len(module_stories)} further "
               f"stories in the affected modules are excluded, each with a reason."
         )
-        answer.facts = {"seed": seed, "modules": modules, "max_depth": max_depth,
+        answer.facts = {"seed": seed, "seeds": code_ids, "modules": modules,
+                        "max_depth": max_depth,
                         "code_nodes_reached": len(depths) - 1,
                         "depth_floor": floor,
                         # No cap: truncating here while `tiers` reported the full

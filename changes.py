@@ -170,8 +170,15 @@ def recent(data=None, limit: int = MAX_CHANGES, scope: str = "meridian") -> list
     # git prints the formatted header and THEN the file list, so a trailing
     # separator lands before the files and attaches them to the next commit --
     # which read six commits as one, with no files on any of them.
+    # AND THE BODY IS TERMINATED BY A SEPARATOR, not by a newline. %b is
+    # multi-line, so splitting the block on its first newline put every line of
+    # the message after the first into the file list -- a three-file commit with
+    # a fifteen-line message reported eighteen changed files, and every one of
+    # those lines was then checked against the code graph as a path. Ending the
+    # format with a trailing FIELD makes the files simply whatever follows the
+    # last separator, and a body of any shape passes through untouched.
     raw = _git("log", f"-{limit}",
-               f"--pretty=format:{RECORD}%h{FIELD}%an{FIELD}%aI{FIELD}%s{FIELD}%b",
+               f"--pretty=format:{RECORD}%h{FIELD}%an{FIELD}%aI{FIELD}%s{FIELD}%b{FIELD}",
                "--name-only")
     if not raw:
         return []
@@ -188,12 +195,12 @@ def recent(data=None, limit: int = MAX_CHANGES, scope: str = "meridian") -> list
         block = block.strip("\n")
         if not block.strip():
             continue
-        head, _, files_blob = block.partition("\n")
-        parts = head.split(FIELD)
+        parts = block.split(FIELD)
         if len(parts) < 4:
             continue
         sha, author, when, subject = parts[0], parts[1], parts[2], parts[3]
         body = parts[4] if len(parts) > 4 else ""
+        files_blob = parts[5] if len(parts) > 5 else ""
 
         files = [f.strip().replace("\\", "/") for f in files_blob.splitlines() if f.strip()]
         seeds, unknown = [], []

@@ -184,6 +184,24 @@ export async function analyse(change, panes){
     return null;
   }
   ANALYSIS = a;
+  // What the map is showing, versus what the traversal actually found. The
+  // capped number is the one people quote, so the difference is stated rather
+  // than left to be inferred from a map that stops at 40 boxes.
+  const t = a.totals;
+  if (t){
+    panes.map.insertAdjacentHTML('beforebegin', '');
+    const line = document.createElement('div');
+    line.className = 'impact-totals';
+    line.innerHTML =
+      `<b>${t.changed_files}</b> changed file${t.changed_files === 1 ? '' : 's'}`
+      + ` · <b>${t.recommended}</b> artifact${t.recommended === 1 ? '' : 's'} impacted`
+      + (t.capped ? ` · showing the top <b>${t.shown}</b> on the map` : '')
+      + (t.excluded ? ` · <b>${t.excluded}</b> reachable but not recommended` : '');
+    panes.map.parentNode.insertBefore(line, panes.map);
+    panes.map.parentNode.querySelectorAll('.impact-totals').forEach((el, i, all) => {
+      if (i < all.length - 1) el.remove();      // one line, not one per run
+    });
+  }
   drawMap(panes.map, a, panes.detail);
   drawAssessment(panes.assessment, a);
   return a;

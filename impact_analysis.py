@@ -52,24 +52,36 @@ def analyse(engine, change: dict) -> dict:
                          "graph, so there is nothing to traverse from",
                 "change": change, "nodes": [], "edges": []}
 
-    answer = engine._impact(f"impact of {seeds[0]}", [seeds[0]])
+    # EVERY changed file, not just the first. seeds is sorted, so passing
+    # seeds[0] made the reported radius depend on filename order: the exposure
+    # change walked entities/Facility.ts instead of shared/ExposureCalcService.ts
+    # and came back with roughly half the reach it actually has.
+    answer = engine._impact(f"impact of {', '.join(seeds)}", seeds)
     facts = answer.facts or {}
     if not facts.get("recommended") and not facts.get("excluded"):
         return {"error": "the traversal reached nothing from this change",
                 "change": change, "nodes": [], "edges": []}
 
     seed = facts["seed"]
+    # EVERY changed file is drawn as changed. One dark box for a three-file
+    # commit read as "one thing changed", which is the opposite of what the map
+    # is for -- and hid that the traversal now starts from all of them.
+    changed = facts.get("seeds") or [seed]
     nodes = [{
-        "id": seed, "kind": "code", "tier": "changed",
-        "label": engine.data.records.get(seed, {}).get("symbol", seed),
-        "sub": engine.data.records.get(seed, {}).get("path", ""),
+        "id": sid, "kind": "code", "tier": "changed",
+        "label": engine.data.records.get(sid, {}).get("symbol", sid),
+        "sub": engine.data.records.get(sid, {}).get("path", ""),
         "type": "Change",
-        "evidence": f"The change itself — {change['id']} by {change['developer']}.",
+        "evidence": (f"Changed by {change['id']} ({change['developer']})"
+                     + (f" — 1 of {len(changed)} files in this change."
+                        if len(changed) > 1 else ".")),
         "confidence": 1.0,
-    }]
+    } for sid in changed]
 
-    seen = {seed}
+    seen = set(changed)
     for row in facts.get("recommended", [])[:MAX_NODES]:
+        if row["id"] in seen:
+            continue
         tier = TIER_FROM_ENGINE.get(row["tier"], "medium")
         nodes.append(_node(engine, row["id"], tier, row["reason"], node_kind))
         seen.add(row["id"])
@@ -91,12 +103,24 @@ def analyse(engine, change: dict) -> dict:
                            "shown for contrast", node_kind))
         seen.add(story)
 
+    recommended = facts.get("recommended", [])
     return {
         "change": change,
         "seed": seed,
+        "seeds": changed,
         "nodes": nodes,
         "edges": _edges(engine, seed, seen),
         "assessment": _assessment(engine, facts, change),
+        # The map is capped at MAX_NODES or it stops being readable, but the
+        # capped number is the one people quote. Report both, so "40 impacted"
+        # is never mistaken for the whole radius.
+        "totals": {
+            "changed_files": len(changed),
+            "recommended": len(recommended),
+            "shown": min(len(recommended), MAX_NODES),
+            "capped": len(recommended) > MAX_NODES,
+            "excluded": len(facts.get("excluded", [])),
+        },
         "facts": {k: facts[k] for k in
                   ("modules", "code_nodes_reached", "excluded_total",
                    "prior_defects_on_component") if k in facts},
