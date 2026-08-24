@@ -29,7 +29,7 @@ export function queryScoped(user: User, team?: string): ExposureRow[] {
      JOIN borrowers b ON b.id = f.borrower_id
      WHERE b.team IN (${placeholders})
        AND ($team IS NULL OR b.team = $team)
-       AND f.state IN ('Approved', 'Active', 'Suspended', 'Matured')
+       AND f.state IN ('Approved', 'Active', 'Matured')
      ORDER BY b.team, f.id`,
     params,
   );
@@ -58,7 +58,7 @@ export function queryAsOf(user: User, asOf: string): ExposureRow[] {
      FROM facilities f
      JOIN borrowers b ON b.id = f.borrower_id
      WHERE b.team IN (${placeholders})
-       AND f.state IN ('Approved', 'Active', 'Suspended', 'Matured')
+       AND f.state IN ('Approved', 'Active', 'Matured')
      ORDER BY b.team, f.id`,
     params,
   );

@@ -9,8 +9,15 @@ import { all } from '../db/index';
 import type { Facility } from '../entities/Facility';
 import { convertCurrency } from '../util/money';
 
-/** Only Active and Suspended facilities contribute to exposure (M2-09). */
-const EXPOSURE_STATES = ['Active', 'Suspended'];
+/**
+ * Only Active facilities contribute to exposure (M2-09, revised R1.3).
+ *
+ * Suspended was removed: a suspended facility cannot be drawn, so counting its
+ * committed amount against the group limit reserved headroom the borrower had
+ * no way to use. Facility.state and the portfolio queries carry the same rule
+ * and were updated with it.
+ */
+const EXPOSURE_STATES = ['Active'];
 
 export interface GroupExposure {
   group_id: string;

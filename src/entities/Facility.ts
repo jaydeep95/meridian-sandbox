@@ -1,4 +1,4 @@
-/** A credit facility (M2). Only Active and Suspended contribute to group exposure. */
+/** A credit facility (M2). Only Active contributes to group exposure (R1.3). */
 export interface Facility {
   id: string;
   borrower_id: string;
