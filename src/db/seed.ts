@@ -117,6 +117,14 @@ export function seed(): void {
                                temp_excess_amount, temp_excess_expiry)
      VALUES ('G-200', 5000000, NULL, 'u.pm', 'u.riskofficer', 0, NULL)`,
   );
+  // Straddles the R1.3 dual-approval threshold: 3.2M needed one approver under
+  // the old 5M rule and needs two under the new 2.5M one. Without a facility in
+  // that band nothing in the seeded estate exercises the change.
+  run(
+    `INSERT INTO group_limits (group_id, approved_amount, proposed_amount, proposed_by, approved_by,
+                               temp_excess_amount, temp_excess_expiry)
+     VALUES ('G-300', 3200000, NULL, 'u.pm', 'u.riskofficer', 0, NULL)`,
+  );
 
   for (const [id, type] of [
     ['DOC-1', 'KYC Identification'],

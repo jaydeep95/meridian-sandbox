@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { get, post, ApiError } from '../../web/api';
 import { useAuth } from '../../web/auth';
 import RejectReasonDialog from '../../components/workflow/RejectReasonDialog';
+import { DUAL_APPROVAL_THRESHOLD } from '../../rules/DualApprovalRule';
 
 interface QueueItem {
   id: string;
@@ -64,7 +65,12 @@ export default function ApprovalQueuePage() {
     <>
       <header>
         <h2>Approval queue</h2>
-        <p className="sub">M4 Workflow &amp; Approvals &mdash; dual approval above the threshold</p>
+        <p className="sub">
+          M4 Workflow &amp; Approvals &mdash; dual approval at or above{' '}
+          <span data-t="dual-approval-threshold">
+            {DUAL_APPROVAL_THRESHOLD.toLocaleString()}
+          </span>
+        </p>
       </header>
 
       {error && <div className="alert err">{error}</div>}

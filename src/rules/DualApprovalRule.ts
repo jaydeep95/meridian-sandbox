@@ -8,8 +8,14 @@
 import type { Facility } from '../entities/Facility';
 import { convertCurrency } from '../util/money';
 
-/** Facilities at or above this committed amount need two distinct approvers. */
-export const DUAL_APPROVAL_THRESHOLD = 5_000_000;
+/**
+ * Facilities at or above this committed amount need two distinct approvers.
+ *
+ * Lowered from 5M to 2.5M in R1.3. Everything between the two figures now needs
+ * a second approver where one was previously enough, so the approval queue and
+ * its ageing SLA both see more traffic.
+ */
+export const DUAL_APPROVAL_THRESHOLD = 2_500_000;
 
 export function requiresDualApproval(facility: Facility, threshold = DUAL_APPROVAL_THRESHOLD): boolean {
   const committed = convertCurrency(facility.committed_amount, facility.currency) ?? facility.committed_amount;
