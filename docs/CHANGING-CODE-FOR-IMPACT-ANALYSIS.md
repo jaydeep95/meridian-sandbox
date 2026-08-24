@@ -70,14 +70,14 @@ and saying so beats drawing an impact map built from nothing.
 
 ### Choosing a file worth changing
 
-Blast radius is the point of the demo, so pick a file that actually has one.
+Blast radius is the point of the exercise, so pick a file that actually has one.
 
 | File | Reach | Defect history |
 |---|---|---|
 | `src/shared/ExposureCalcService.ts` | 33 code nodes across M2, M4, M5, M6 | 5 defects (DEF-001, -007, -010, -018, -021) |
 | `src/shared/AuditService.ts` | 57 code nodes | none |
 
-`ExposureCalcService` is the better demo despite the smaller reach: the QA
+`ExposureCalcService` is the better target despite the smaller reach: the QA
 assessment's historical indicator has real rows to point at. `AuditService`
 reaches further but has no defect history, so that section comes back empty.
 
@@ -113,13 +113,13 @@ the two are told apart at a glance rather than both reading as
 
 ## 3. The scripted change
 
-`scripts/demo/apply-change.ps1` and `revert-change.ps1` (with `.sh` equivalents)
+`scripts/change/apply-change.ps1` and `revert-change.ps1` (with `.sh` equivalents)
 do option 2 for you against `ExposureCalcService.ts`. Use them when you want the
 same change every time without editing anything by hand.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\demo\apply-change.ps1
-powershell -ExecutionPolicy Bypass -File scripts\demo\revert-change.ps1
+powershell -ExecutionPolicy Bypass -File scripts\change\apply-change.ps1
+powershell -ExecutionPolicy Bypass -File scripts\change\revert-change.ps1
 ```
 
 They refuse to run twice in the same direction and say so, rather than producing

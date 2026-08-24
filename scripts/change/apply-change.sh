@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # =============================================================================
-# DEMO CHANGE — one line, wide blast radius.
+# SAMPLE CHANGE — one line, wide blast radius.
 #
 # The template shipped with the brief left TARGET_FILE/OLD/NEW as placeholders
 # and asked for a real location chosen against its checklist. This is that
@@ -20,7 +20,7 @@ set -euo pipefail
 #   trivial diff               one array literal.
 #
 # AuditService has wider reach (57) and was rejected: zero defects, so the
-# historical-defect half of the demo would have had nothing to show.
+# historical-defect half of the assessment would have had nothing to show.
 #
 # WHAT THE CHANGE MEANS. EXPOSURE_STATES decides which facility states count
 # toward a borrower's group exposure. Dropping 'Suspended' means a suspended
@@ -33,13 +33,13 @@ set -euo pipefail
 TARGET_FILE="src/shared/ExposureCalcService.ts"
 OLD_CONDITION="const EXPOSURE_STATES = \['Active', 'Suspended'\];"
 NEW_CONDITION="const EXPOSURE_STATES = \['Active'\];"
-COMMIT_MESSAGE="demo: exclude Suspended facilities from group exposure (PBI-017)"
+COMMIT_MESSAGE="exclude Suspended facilities from group exposure (PBI-017)"
 
 cd "$(dirname "$0")/../.."
 
 if ! grep -q "const EXPOSURE_STATES = \['Active', 'Suspended'\];" "$TARGET_FILE"; then
   echo "ERROR: $TARGET_FILE does not contain the expected line." >&2
-  echo "       It may already be applied — run scripts/demo/revert-change.sh first." >&2
+  echo "       It may already be applied — run scripts/change/revert-change.sh first." >&2
   exit 1
 fi
 
@@ -50,6 +50,6 @@ git add "$TARGET_FILE"
 git commit -q -m "$COMMIT_MESSAGE"
 
 SHA=$(git rev-parse --short HEAD)
-echo "Demo change committed as ${SHA}."
+echo "Change committed as ${SHA}."
 echo "Select it in Impact Analysis — it appears in the change list automatically,"
 echo "which reads git log rather than a static fixture."

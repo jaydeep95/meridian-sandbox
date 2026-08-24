@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Applies the demo code change and commits it, so Impact Analysis has a real
+  Applies the sample code change and commits it, so Impact Analysis has a real
   commit to analyse.
 
 .DESCRIPTION
@@ -33,7 +33,7 @@ Set-Location $repo
 $target  = 'src\shared\ExposureCalcService.ts'
 $before  = "const EXPOSURE_STATES = ['Active', 'Suspended'];"
 $after   = "const EXPOSURE_STATES = ['Active'];"
-$message = 'demo: exclude Suspended facilities from group exposure (PBI-017)'
+$message = 'exclude Suspended facilities from group exposure (PBI-017)'
 
 $path = Join-Path $repo $target
 if (-not (Test-Path $path)) {
@@ -43,8 +43,8 @@ if (-not (Test-Path $path)) {
 $text = [System.IO.File]::ReadAllText($path)
 
 if ($text.Contains($after) -and -not $text.Contains($before)) {
-    Write-Host 'The demo change is already applied.' -ForegroundColor Yellow
-    Write-Host 'Run scripts\demo\revert-change.ps1 first if you want to re-apply it.'
+    Write-Host 'The change is already applied.' -ForegroundColor Yellow
+    Write-Host 'Run scripts\change\revert-change.ps1 first if you want to re-apply it.'
     exit 0
 }
 if (-not $text.Contains($before)) {
@@ -62,6 +62,6 @@ if ($LASTEXITCODE -ne 0) { Write-Error 'git commit failed' }
 
 $sha = (git rev-parse --short HEAD).Trim()
 Write-Host ''
-Write-Host "Demo change committed as $sha" -ForegroundColor Green
+Write-Host "Change committed as $sha" -ForegroundColor Green
 Write-Host 'Open Impact Analysis and click Analyze Impact -- the commit is already'
 Write-Host 'selected, because the change list reads git log rather than a fixture.'

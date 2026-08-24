@@ -1,23 +1,23 @@
 <#
 .SYNOPSIS
-  Undoes the demo change with a new commit, restoring the pre-demo state.
+  Undoes the change with a new commit, restoring the previous state.
 
 .DESCRIPTION
   Native PowerShell: no bash, no sed.
 
   IT FINDS THE COMMIT, IT DOES NOT ASSUME IT IS HEAD. A revert that only works
-  while the demo commit is still the branch tip refuses the moment any other
-  work lands on top -- which is the normal case, since a demo is usually
+  while that commit is still the branch tip refuses the moment any other
+  work lands on top -- which is the normal case, since the change is usually
   followed by more commits before anyone resets.
 
   IT DECIDES FROM THE FILE, NOT FROM COMMIT SUBJECTS. An earlier version
   searched the log for a matching "Revert ..." subject and broke on the second
-  run: every demo commit carries the same subject, so one revert looked like it
+  run: every such commit carries the same subject, so one revert looked like it
   had undone them all and the script refused while the change was still applied.
   What the file currently contains is unambiguous; subjects are not.
 
   A revert commit is used rather than a reset, so this stays safe if you have
-  committed anything else during the demo.
+  committed anything else since.
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -33,13 +33,13 @@ if (-not (Test-Path $path)) { Write-Error "Target file not found: $target" }
 
 $text = [System.IO.File]::ReadAllText($path)
 if (-not $text.Contains($applied)) {
-    Write-Host 'The demo change is not applied -- nothing to revert.' -ForegroundColor Yellow
+    Write-Host 'The change is not applied -- nothing to revert.' -ForegroundColor Yellow
     exit 0
 }
 
-$sha = (git log -1 --format=%H --grep='^demo: exclude Suspended facilities')
+$sha = (git log -1 --format=%H --grep='^exclude Suspended facilities')
 if ([string]::IsNullOrWhiteSpace($sha)) {
-    Write-Host 'The change is applied but no demo commit was found to revert.' -ForegroundColor Red
+    Write-Host 'The change is applied but no matching commit was found to revert.' -ForegroundColor Red
     Write-Host "Undo it by hand:  git checkout -- $target"
     exit 1
 }

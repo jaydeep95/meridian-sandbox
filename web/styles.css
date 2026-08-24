@@ -504,7 +504,7 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
 
 /* Chat controls: stop a request the browser is waiting on, and put one of your
    own questions back in the box. Both are small affordances that matter most
-   under demo pressure, when retyping is slow and a 60s wait feels like a hang. */
+   under time pressure, when retyping is slow and a 60s wait feels like a hang. */
 .stopbtn, .editbtn {
   font: inherit; font-size: 11px; line-height: 1;
   padding: 2px 7px; margin-left: 8px;

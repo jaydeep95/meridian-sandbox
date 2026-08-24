@@ -101,7 +101,7 @@ export function mountChat(options = {}){
   };
 
   // MODE TOGGLE. Clicking the tag swaps how the next question is answered, and
-  // the choice persists -- a demo that silently reverted between questions would
+  // the choice persists -- a session that silently reverted between questions would
   // be worse than having no toggle at all. Direct mode is offered only when the
   // service reports a reachable Claude client, because it cannot work without one.
   const modeTag = document.getElementById('chat-mode');
