@@ -21,9 +21,21 @@ export default function CovenantTestPage() {
   });
   const [defineError, setDefineError] = useState<string | null>(null);
 
+  // PBI-057-AC1 precondition: covenants may only be defined on a facility in a
+  // definable state. The server enforces it; the screen now states it, so a
+  // refusal is explicable before you trigger it rather than only after.
+  const [facilityState, setFacilityState] = useState<string | null>(null);
+  const [definable, setDefinable] = useState(true);
+
   const load = useCallback(() => {
-    get<{ covenants: CovenantRow[] }>(`/api/facilities/${id}/covenants`)
-      .then((r) => setCovenants(r.covenants))
+    get<{ covenants: CovenantRow[]; facility_state: string | null; definable: boolean }>(
+      `/api/facilities/${id}/covenants`,
+    )
+      .then((r) => {
+        setCovenants(r.covenants);
+        setFacilityState(r.facility_state);
+        setDefinable(r.definable);
+      })
       .catch((caught) => setError(caught instanceof ApiError ? caught.message : String(caught)));
   }, [id]);
 
@@ -85,7 +97,17 @@ export default function CovenantTestPage() {
   return (
     <>
       <header>
-        <h2>Covenant tests &mdash; {id}</h2>
+        <h2>
+          Covenant tests &mdash; {id}{' '}
+          {facilityState && (
+            <span
+              data-t="facility-state"
+              className={`badge ${definable ? 'ok' : 'err'}`}
+            >
+              {facilityState}
+            </span>
+          )}
+        </h2>
         <p className="sub">
           M5 Covenants &amp; Monitoring &mdash; a severe breach suspends drawdown (WF-COVENANT-BREACH)
         </p>
@@ -108,6 +130,13 @@ export default function CovenantTestPage() {
 
         <fieldset className="panel" data-t="covenant-definition-form">
           <legend>Define a covenant</legend>
+          {/* The server is still the authority -- this only says in advance what
+              it will say on submit, rather than duplicating the rule. */}
+          {!definable && facilityState && (
+            <div className="alert err" data-t="covenant-define-blocked">
+              A covenant cannot be defined on a facility in state {facilityState}.
+            </div>
+          )}
           {defineError && <div className="alert err" data-t="covenant-error">{defineError}</div>}
           <div className="row">
             <div>

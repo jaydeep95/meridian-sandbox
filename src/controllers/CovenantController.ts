@@ -1,6 +1,7 @@
 /** M5 controller: covenant list, test entry and breach waiver. */
 import type { Request, Response } from 'express';
 import * as CovenantRepository from '../repositories/CovenantRepository';
+import * as FacilityRepository from '../repositories/FacilityRepository';
 import * as CovenantService from '../services/CovenantService';
 import * as MonitoringService from '../services/MonitoringService';
 import * as PermissionService from '../services/PermissionService';
@@ -19,7 +20,16 @@ export function list(req: Request, res: Response): void {
       latest_outcome: latest ? latest.outcome : null,
     };
   });
-  res.json({ count: covenants.length, covenants });
+  // The facility's own state rides along with its covenants. The screen governs
+  // whether a covenant can be defined at all on that state, so it has to know it,
+  // and it is already fetching this endpoint.
+  const facility = FacilityRepository.findById(param(req, 'id'));
+  res.json({
+    count: covenants.length,
+    covenants,
+    facility_state: facility ? facility.state : null,
+    definable: facility ? CovenantService.DEFINABLE_STATES.includes(facility.state) : false,
+  });
 }
 
 /**

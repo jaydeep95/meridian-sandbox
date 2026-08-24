@@ -8,14 +8,36 @@ import { router as workflowRoutes } from './api/workflowRoutes';
 import { router as covenantRoutes } from './api/covenantRoutes';
 import { router as reportRoutes } from './api/reportRoutes';
 import { router as adminRoutes } from './api/adminRoutes';
+import { seed } from './db/seed';
 
 export function createApp() {
   const app = express();
   app.use(express.json());
 
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'meridian', phase: 2 });
+    res.json({ status: 'ok', service: 'meridian', phase: 2,
+               test_reset: process.env.MERIDIAN_TEST_RESET === '1' });
   });
+
+  /*
+   * POST /api/test/reset -- restore the seeded baseline.
+   *
+   * OFF UNLESS ASKED FOR. This drops every row in the database, so it is
+   * registered only when MERIDIAN_TEST_RESET=1. A reset route that exists
+   * unconditionally is a data-loss endpoint one misrouted request away from
+   * firing, and no amount of "it's only a sandbox" makes that acceptable to
+   * leave mounted by default.
+   *
+   * It exists because specs mutate a persistent sqlite file: without it the
+   * estate drifts run over run and any spec asserting a count is true once.
+   * The server holds the only handle, so it has to do the reseeding itself.
+   */
+  if (process.env.MERIDIAN_TEST_RESET === '1') {
+    app.post('/api/test/reset', (_req, res) => {
+      seed();
+      res.json({ status: 'reseeded' });
+    });
+  }
 
   app.use(adminRoutes);
   app.use(customerRoutes);

@@ -13,7 +13,7 @@ export class ValidationError extends Error {
 }
 
 /** States in which a facility may carry a new covenant (PBI-057 precondition). */
-const DEFINABLE_STATES = ['Approved', 'Active'];
+export const DEFINABLE_STATES = ['Approved', 'Active'];
 
 export function defineCovenant(actor: User, covenant: Covenant): Covenant {
   // PBI-057-AC2: a covenant requires type, threshold, operator AND frequency.

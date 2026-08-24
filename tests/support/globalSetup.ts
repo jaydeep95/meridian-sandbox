@@ -25,6 +25,20 @@ export default async function globalSetup(): Promise<void> {
   const ctx = await request.newContext({ baseURL: API });
 
   try {
+    // 0. Back to the seeded baseline. Specs write to a persistent database, so
+    //    without this the estate drifts every run -- counts grow, and a facility
+    //    seeded covenant-free does not stay that way. A spec that then fails is
+    //    reporting the previous run, not the application.
+    const reset = await ctx.post('/api/test/reset', { failOnStatusCode: false });
+    if (reset.ok()) {
+      console.log('[globalSetup] database reseeded');
+    } else {
+      console.warn(
+        `[globalSetup] no database reset (${reset.status()}). Results will drift `
+        + 'across runs. Start the API with MERIDIAN_TEST_RESET=1 to enable it.',
+      );
+    }
+
     // 1. Submit APP-1 so the approval queue has a pending item with an SLA clock.
     const rm = await token(ctx, 'u.rm');
     const submitted = await ctx.post('/api/applications/APP-1/submit', {
