@@ -424,11 +424,18 @@ function renderWorkflowA(){
 
 /* ---------------------------------------------------------------- 3D */
 function render3D(){
-  showCanvas(true);
+  // ensure3D FIRST. showCanvas calls `three?.setActive(on)`, so on the very
+  // first switch into 3D it fell through the optional chain, the controller was
+  // then created with active:false, and its render loop returned immediately --
+  // a blank canvas until you switched away and back.
   const ctl = ensure3D();
-  const nodes = visibleNodes().map(n => ({ id:n.id, kind:n.kind, title:n.meta?.title }));
+  showCanvas(true);
+  const nodes = visibleNodes().map(n =>
+    ({ id:n.id, kind:n.kind, title:n.meta?.title, label:nodeLabel(n) }));
   const info = ctl.build(nodes, visibleEdges(), { rootId:state.cur.root });
-  const note = info.nodes > info.labelled ? `3D · labels on top ${info.labelled} of ${info.nodes}` : '3D';
+  const note = info.tier === 'all'
+    ? `3D · all ${info.labelled} nodes labelled`
+    : `3D · ${info.labelled} PBI labels of ${info.nodes} nodes — click a node to name its neighbours`;
   status(info.nodes, info.edges, note);
   if (state.selected) ctl.highlight(relatedSets(state.selected).all, state.selected);
   else ctl.clearHighlight();

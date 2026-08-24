@@ -23,7 +23,21 @@
 
 import { KC, KHEX, EC } from './fabric.js';
 
-const LABEL_LIMIT = 160;   // above this only the best-connected nodes get labels
+/* LABELS ARE THE 3D VIEW'S SCARCEST RESOURCE.
+   Every node carrying a label at once produced a solid mat of overlapping text
+   with the graph somewhere underneath it -- the more nodes, the less readable,
+   which is backwards. So labelling is tiered:
+
+     holistic  -- PBIs and the root only. A 601-node estate reads as its ~90
+                  stories, which is the level you can actually navigate at.
+     focused   -- click a node and its connected neighbourhood is labelled
+                  instead, capped, with everything else going quiet.
+
+   Sprites are built lazily and cached, so the focused tier costs one canvas
+   texture per newly-revealed node rather than 601 up front. */
+const FOCUS_LABEL_CAP = 45;   // labels shown around a selection
+const ROOT_LABEL_CAP  = 120;  // PBI labels in the holistic view
+const SMALL_GRAPH     = 40;   // at or below this, everything is labelled
 
 export function create3D(canvasEl, areaEl){
   const ctl = {
@@ -97,6 +111,59 @@ export function create3D(canvasEl, areaEl){
     ctl.camera.lookAt(target);
     ctl.renderer.render(ctl.scene, ctl.camera);
   })();
+
+  /**
+   * Build a node's label sprite once, on demand.
+   *
+   * Short text only: `n.label` arrives pre-shortened by the 2D renderer's own
+   * rule, so a code node reads `listFacilities` rather than the full
+   * `code:meridian/src/api/facilityRoutes.ts#listFacilities`, which used to
+   * stretch clear across the graph.
+   */
+  function ensureSprite(id){
+    const hit = ctl.byId[id];
+    if (!hit || hit.sprite) return hit?.sprite || null;
+    const n = hit.node;
+    const text = String(n.label || n.id).slice(0, 22);
+
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 40;
+    const cx = cv.getContext('2d');
+    cx.font = 'bold 22px monospace';
+    cx.textAlign = 'center';
+    // a light halo keeps the text legible where it crosses a sphere
+    cx.lineWidth = 5; cx.strokeStyle = 'rgba(255,255,255,.92)';
+    cx.strokeText(text, 128, 28);
+    cx.fillStyle = hit.isRoot ? KHEX.story : '#152321';
+    cx.fillText(text, 128, 28);
+
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map:new THREE.CanvasTexture(cv), transparent:true, depthTest:false, opacity:.95 }));
+    sp.position.copy(n.p); sp.position.y += hit.size + 2.4;
+    // roughly a third of the old footprint: the text was competing with the
+    // graph for space rather than annotating it
+    sp.scale.set(15, 2.35, 1);
+    sp.userData = { id };
+    ctl.scene.add(sp); ctl.sprites.push(sp);
+    hit.sprite = sp;
+    return sp;
+  }
+
+  /**
+   * Holistic tier: stories and the root, nothing else.
+   *
+   * Below SMALL_GRAPH there is nothing to thin out -- a drilled-down single PBI
+   * fits on screen with every node named, and hiding those labels would be
+   * withholding information the view has room for.
+   */
+  function baseLabelSet(nodes, rootId){
+    if (nodes.length <= SMALL_GRAPH) return new Set(nodes.map(n => n.id));
+    const set = new Set(nodes.filter(n => n.kind === 'story')
+      .slice(0, ROOT_LABEL_CAP).map(n => n.id));
+    if (rootId) set.add(rootId);
+    // an estate with no stories at all would otherwise show no labels whatsoever
+    if (!set.size) for (const n of nodes.slice(0, 24)) set.add(n.id);
+    return set;
+  }
 
   /* ---------------------------------------------------------- build */
   ctl.build = (nodesIn, edges, { rootId } = {}) => {
@@ -195,20 +262,15 @@ export function create3D(canvasEl, areaEl){
 
     // camera fit
     let mR = 0; for (const n of nodes) mR = Math.max(mR, n.p.length());
-    ctl.fitDist = Math.max(90, mR * 2.35);
+    // 2.35 left the graph a small ball in a large empty frame; 1.75 overshot
+    // and pushed the outer nodes past the edge. 2.1 fills without clipping.
+    ctl.fitDist = Math.max(70, mR * 2.1);
     if (!ctl.userZoom) ctl.dist = ctl.fitDist;
     want.set(0, 0, 0);
 
-    // labels: all of them, or the best-connected ones
-    const deg = {};
-    for (const e of edges){ deg[e.s] = (deg[e.s] || 0) + 1; deg[e.t] = (deg[e.t] || 0) + 1; }
-    let labelSet;
-    if (N <= LABEL_LIMIT) labelSet = new Set(nodes.map(n => n.id));
-    else {
-      labelSet = new Set([...nodes].sort((a, b) => (deg[b.id] || 0) - (deg[a.id] || 0))
-        .slice(0, LABEL_LIMIT).map(n => n.id));
-      if (rootId) labelSet.add(rootId);
-    }
+    const labelSet = baseLabelSet(nodes, rootId);
+    ctl.baseLabels = labelSet;
+    ctl.labelTier = N <= SMALL_GRAPH ? 'all' : 'stories';
 
     for (const n of nodes){
       const isRoot = n.id === rootId, sz = sizeOf(n);
@@ -222,24 +284,10 @@ export function create3D(canvasEl, areaEl){
       mesh.position.copy(n.p);
       mesh.userData = n;
       ctl.scene.add(mesh); ctl.meshes.push(mesh);
-      ctl.byId[n.id] = { node:n, mesh, sprite:null };
-
-      if (!labelSet.has(n.id)) continue;
-      const cv = document.createElement('canvas'); cv.width = 380; cv.height = 48;
-      const cx = cv.getContext('2d');
-      cx.font = 'bold 24px monospace';
-      cx.fillStyle = isRoot ? KHEX.story : '#152321';
-      cx.textAlign = 'center';
-      const t = n.title ? `${n.id}  ${String(n.title).slice(0, 18)}` : n.id;
-      cx.fillText(t.slice(0, 30), 190, 32);
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-        map:new THREE.CanvasTexture(cv), transparent:true, depthTest:false, opacity:.95 }));
-      sp.position.copy(n.p); sp.position.y += sz + 3.4;
-      sp.scale.set(26, 4.6, 1);
-      sp.userData = { id:n.id };
-      ctl.scene.add(sp); ctl.sprites.push(sp);
-      ctl.byId[n.id].sprite = sp;
+      ctl.byId[n.id] = { node:n, mesh, sprite:null, size:sz, isRoot };
     }
+
+    for (const id of labelSet) ensureSprite(id);
 
     for (const e of edges){
       const a = nm[e.s], b = nm[e.t]; if (!a || !b) continue;
@@ -257,7 +305,7 @@ export function create3D(canvasEl, areaEl){
       ctl.scene.add(line); ctl.lines.push(line);
     }
 
-    return { nodes:N, edges:edges.length, labelled:labelSet.size };
+    return { nodes:N, edges:edges.length, labelled:labelSet.size, tier:ctl.labelTier };
   };
 
   /* ---------------------------------------------------------- highlight */
@@ -270,7 +318,14 @@ export function create3D(canvasEl, areaEl){
         m.userData.id === focusId ? 0.75 : (on && m.userData.id === ctl.rootId ? 0.4 : 0);
       if (m.userData.id === focusId) m.material.emissive.setHex(0x6D5BD0);
     }
-    for (const s of ctl.sprites) s.visible = set.has(s.userData.id);
+    /* FOCUSED TIER. The neighbourhood gets named -- that is the whole point of
+       clicking a node -- so sprites are built now for whatever the holistic
+       tier did not already have. Capped, and the focus node is always in. */
+    const near = [...set].slice(0, FOCUS_LABEL_CAP);
+    if (focusId && !near.includes(focusId)) near[0] = focusId;
+    const show = new Set(near);
+    for (const id of show) ensureSprite(id);
+    for (const s of ctl.sprites) s.visible = show.has(s.userData.id);
     for (const l of ctl.lines) l.visible = set.has(l.userData.s) && set.has(l.userData.t);
   };
   ctl.clearHighlight = () => {
@@ -278,7 +333,9 @@ export function create3D(canvasEl, areaEl){
       m.material.opacity = 1; m.material.depthWrite = true;
       m.material.emissiveIntensity = m.userData.id === ctl.rootId ? 0.4 : 0;
     }
-    for (const s of ctl.sprites) s.visible = true;
+    // back to the holistic tier: stories only, not every sprite ever built
+    const base = ctl.baseLabels || new Set();
+    for (const s of ctl.sprites) s.visible = base.has(s.userData.id);
     for (const l of ctl.lines) l.visible = true;
   };
   ctl.focus = id => {
