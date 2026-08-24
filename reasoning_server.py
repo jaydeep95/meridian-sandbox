@@ -3021,10 +3021,16 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/impact/changes":
-            # Read from git at request time. A demo where the revert script
-            # runs and the change list still shows the old commit undercuts
-            # everything after it, so there is no ingested state to resync.
+            # Read from git at request time, so there is no ingested state to
+            # resync: applying or reverting a change is visible on reload.
             self._json({"changes": change_log.recent(self.engine.data)})
+            return
+
+        if path.startswith("/impact/diff/"):
+            # Before/after for one change, fetched only when a change is
+            # selected. Inlining it in /impact/changes would mean a `git show`
+            # per commit on every listing.
+            self._json(change_log.diff(unquote(path[len("/impact/diff/"):])))
             return
 
         if path == "/reports":
@@ -3041,6 +3047,7 @@ class Handler(BaseHTTPRequestHandler):
                                     "POST /coverage/evidence", "POST /coverage/design",
                                     "POST /automation/generate", "POST /automation/run",
                                     "/reports", "/reports/{id}", "/impact/changes",
+                                    "/impact/diff/{id}",
                                     "POST /impact/analyze", "POST /impact/plan"]}, 404)
 
     def do_POST(self) -> None:  # noqa: N802

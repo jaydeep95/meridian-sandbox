@@ -69,6 +69,9 @@ function pickerList(){
 
 function paint(){
   const picker = impact.renderChangeCard($('change-card'), current, run);
+  // the diff is a second request, so the card paints immediately and the
+  // before/after fills in behind it
+  impact.mountDiff($('change-diff'), current.id);
   picker.onclick = e => { e.stopPropagation(); $('change-list').classList.toggle('open'); };
   pickerList();
   $('impact-results').style.display = 'none';

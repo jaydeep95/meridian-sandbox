@@ -47,12 +47,69 @@ export async function loadChanges(){
   }, { title:'Reading recent changes', stages:['Reading git history', 'Matching files to code nodes'] });
 }
 
+/** Before/after for one change, fetched only when that change is selected. */
+export async function loadDiff(changeId){
+  const r = await fetch(`${SVC}/impact/diff/${encodeURIComponent(changeId)}`);
+  if (!r.ok) throw new Error(`diff failed: ${r.status}`);
+  return r.json();
+}
+
+/**
+ * The change itself, before and after.
+ *
+ * Without this the card showed only a filename, so "exclude Suspended
+ * facilities" and its revert were the same row of text -- the one thing the
+ * whole analysis turns on was the one thing you could not see.
+ */
+function diffHtml(d){
+  if (d.empty)
+    return `<div class="diff-empty">No line changes to show for this change
+      (a merge commit, or a tree with nothing modified).</div>`;
+
+  let h = '';
+  for (const f of d.files){
+    h += `<div class="diff-file"><div class="diff-path">${esc(f.path)}</div>`;
+    for (const hunk of f.hunks){
+      if (!hunk.before.length && !hunk.after.length) continue;
+      h += `<div class="diff-hunk">`
+        + `<div class="diff-loc">@@ ${esc(hunk.header)} @@</div>`
+        + '<div class="diff-cols">'
+        + '<div class="diff-col before"><div class="diff-lab">Before</div>'
+        + (hunk.before.length
+            ? hunk.before.map(l => `<div class="diff-line del">${esc(l) || '&nbsp;'}</div>`).join('')
+            : '<div class="diff-line none">nothing removed — this is new code</div>')
+        + '</div>'
+        + '<div class="diff-col after"><div class="diff-lab">After</div>'
+        + (hunk.after.length
+            ? hunk.after.map(l => `<div class="diff-line add">${esc(l) || '&nbsp;'}</div>`).join('')
+            : '<div class="diff-line none">nothing added — this code was removed</div>')
+        + '</div></div></div>';
+    }
+    if (f.truncated) h += '<div class="diff-more">…file truncated, showing the first lines only</div>';
+    h += '</div>';
+  }
+  if (d.more_files) h += `<div class="diff-more">…+${d.more_files} more file(s) not shown</div>`;
+  return h;
+}
+
+/** Fetch and mount the before/after block for a change. */
+export async function mountDiff(host, changeId){
+  if (!host) return;
+  host.innerHTML = '<div class="diff-empty">Reading the change…</div>';
+  try {
+    host.innerHTML = diffHtml(await loadDiff(changeId));
+  } catch (err){
+    host.innerHTML = `<div class="diff-empty" style="color:var(--red)">${esc(err.message)}</div>`;
+  }
+}
+
 export function renderChangeCard(host, change, onAnalyse){
   const when = (change.when || '').replace('T', ' ').slice(0, 16);
   host.innerHTML = `
     <div class="change-card-top">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <span class="change-id">${esc(change.id)}</span>
+        <span class="change-id${change.uncommitted ? ' uncommitted' : ''}">${
+          change.uncommitted ? 'UNCOMMITTED' : esc(change.id)}</span>
         <button class="switcher" id="change-pick">
           <span>${esc(change.summary.slice(0, 54))}</span><span class="chev">▾</span>
         </button>
@@ -66,10 +123,13 @@ export function renderChangeCard(host, change, onAnalyse){
         <div class="val mono" style="font-size:11.5px">${
           change.files?.length ? change.files.slice(0, 3).map(esc).join(', ') : '—'}${
           change.files?.length > 3 ? ` +${change.files.length - 3}` : ''}</div></div>
-      <div class="change-field"><label>Date / time</label><div class="val">${esc(when)}</div></div>
+      <div class="change-field"><label>Date / time</label><div class="val">${
+        change.uncommitted ? 'not committed' : esc(when)}</div></div>
       <div class="change-field"><label>Developer</label><div class="val">${esc(change.developer)}</div></div>
     </div>
     <div class="change-summary">${esc(change.summary)}</div>
+    <div class="ml" style="margin-top:12px">Change — before and after</div>
+    <div class="diff-block" id="change-diff"></div>
     ${change.seeds?.length ? '' : `<div class="ac-evidence-note warn" style="margin-top:10px">
       <span class="dot"></span><span>None of this commit's files correspond to a node in
       the graph, so there is nothing to traverse from.</span></div>`}`;

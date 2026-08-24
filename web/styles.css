@@ -806,3 +806,29 @@ details.accordion[open] summary .care{transform:rotate(90deg)}
 .activity-card.failed .activity-spin{animation:none;border-color:var(--red-bg);background:var(--red)}
 .activity-card.failed .activity-stage{color:var(--red);font-weight:600}
 .activity-card.failed .activity-dot.on{background:var(--red)}
+
+/* ============================ change before/after ============================
+   Two columns, not a unified patch: the question the panel answers is "what did
+   this change do", and an apply and its revert have to be told apart at a
+   glance. */
+.diff-block{margin-top:6px}
+.diff-file{border:1px solid var(--border);border-radius:var(--radius-s);overflow:hidden;margin:8px 0}
+.diff-path{font-family:var(--mono);font-size:11px;color:var(--text-700);background:var(--bg);
+  padding:6px 10px;border-bottom:1px solid var(--border);word-break:break-all}
+.diff-hunk{border-top:1px solid var(--border)}
+.diff-hunk:first-of-type{border-top:none}
+.diff-loc{font-family:var(--mono);font-size:10px;color:var(--text-400);padding:5px 10px 0}
+.diff-cols{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);
+  margin:6px 0 0}
+.diff-col{background:var(--surface);padding:7px 10px 9px;min-width:0}
+.diff-lab{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--text-400);margin-bottom:5px}
+.diff-line{font-family:var(--mono);font-size:11.5px;line-height:1.55;white-space:pre-wrap;
+  word-break:break-word;padding:1px 5px;border-radius:3px}
+.diff-line.del{background:var(--red-bg);color:#7A1E15}
+.diff-line.add{background:#E6F4EE;color:#0A4F3C}
+.diff-line.none{color:var(--text-400);font-style:italic;font-family:var(--font,inherit);font-size:11px}
+.diff-empty{font-size:12px;color:var(--text-500);padding:8px 2px}
+.diff-more{font-size:11px;color:var(--text-400);padding:6px 10px}
+.change-id.uncommitted{background:var(--amber-bg);color:#7A5A12;border-color:#E8D6A8}
+@media (max-width:820px){ .diff-cols{grid-template-columns:1fr} }

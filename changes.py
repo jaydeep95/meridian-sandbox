@@ -21,6 +21,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 MAX_CHANGES = 25
+MAX_DIFF_FILES = 6      # a commit touching more than this is summarised, not shown
+MAX_HUNK_LINES = 60     # per file, so one reformatting commit cannot flood the panel
+
+# The id used for edits that are in the working tree but not committed. Real
+# commits are 7-char hex, so this can never collide with one.
+WORKING = "working"
 FIELD = "\x1f"          # unit separator: safe inside commit subjects
 RECORD = "\x1e"
 
@@ -36,6 +42,109 @@ def _git(*args: str) -> str:
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return out.stdout if out.returncode == 0 else ""
+
+
+def _parse_patch(raw: str) -> list[dict]:
+    """A unified diff, split into per-file before/after line lists.
+
+    Kept structural rather than pre-rendered: the panel decides how to show a
+    change, and a caller that wants only the changed lines can take `before`
+    and `after` without re-parsing text.
+    """
+    files: list[dict] = []
+    cur: dict | None = None
+    hunk: dict | None = None
+
+    for line in raw.splitlines():
+        if line.startswith("diff --git "):
+            cur = {"path": line.split(" b/")[-1].strip(), "hunks": [], "truncated": False}
+            files.append(cur)
+            hunk = None
+            continue
+        if cur is None:
+            continue
+        if line.startswith("@@"):
+            # "@@ -10,7 +10,7 @@ trailing context" -- keep the whole marker
+            hunk = {"header": line.split("@@")[1].strip(), "before": [], "after": [], "context": []}
+            cur["hunks"].append(hunk)
+            continue
+        if hunk is None or line.startswith(("--- ", "+++ ", "index ", "new file", "deleted file",
+                                            "similarity ", "rename ", "old mode", "new mode",
+                                            "Binary files")):
+            continue
+        used = sum(len(h["before"]) + len(h["after"]) for h in cur["hunks"])
+        if used >= MAX_HUNK_LINES:
+            cur["truncated"] = True
+            continue
+        if line.startswith("-"):
+            hunk["before"].append(line[1:])
+        elif line.startswith("+"):
+            hunk["after"].append(line[1:])
+        elif line.startswith(" "):
+            hunk["context"].append(line[1:])
+
+    # a file whose hunks are all context carries no change worth showing
+    return [f for f in files if any(h["before"] or h["after"] for h in f["hunks"])]
+
+
+def diff(change_id: str) -> dict:
+    """Before/after for one change. `WORKING` means the uncommitted tree."""
+    if change_id == WORKING:
+        raw = _git("diff", "--unified=3", "--no-color", "--", ".")
+        label = "Uncommitted working-tree changes"
+    else:
+        raw = _git("show", "--format=", "--unified=3", "--no-color", change_id)
+        label = ""
+    files = _parse_patch(raw)
+    return {
+        "id": change_id,
+        "label": label,
+        "files": files[:MAX_DIFF_FILES],
+        "more_files": max(0, len(files) - MAX_DIFF_FILES),
+        # Reported rather than faked. An empty diff is a real state -- a merge
+        # commit, or a working tree with nothing modified -- and saying so beats
+        # showing an empty panel that looks broken.
+        "empty": not files,
+    }
+
+
+def _working_change(by_path: dict[str, str]) -> dict | None:
+    """Uncommitted edits, as a change you can analyse before committing.
+
+    A demo where you have to commit before the map will look at your edit puts a
+    git step in the middle of the story. Reading the working tree removes it:
+    edit the file, reload, analyse.
+    """
+    status = _git("status", "--porcelain", "--", ".")
+    files = []
+    for line in status.splitlines():
+        if len(line) < 4 or line[:2] == "??":
+            continue
+        path = line[3:].strip().replace("\\", "/")
+        # a rename prints "old -> new"; the new path is the one that exists
+        if " -> " in path:
+            path = path.split(" -> ")[-1]
+        files.append(path)
+    if not files:
+        return None
+
+    seeds, unknown = [], []
+    for path in files:
+        node = by_path.get(path)
+        (seeds.append(node) if node else unknown.append(path))
+
+    return {
+        "id": WORKING,
+        "developer": (_git("config", "user.name").strip() or "you"),
+        "when": "",
+        "summary": f"Uncommitted working-tree changes ({len(files)} file"
+                   f"{'' if len(files) == 1 else 's'})",
+        "files": files,
+        "seeds": sorted(set(seeds)),
+        "unmapped_files": unknown,
+        "linked": sorted(set(ARTIFACT.findall(" ".join(files)))),
+        "uncommitted": True,
+    }
 
 
 def recent(data=None, limit: int = MAX_CHANGES) -> list[dict]:
@@ -77,6 +186,7 @@ def recent(data=None, limit: int = MAX_CHANGES) -> list[dict]:
 
         changes.append({
             "id": sha,
+            "uncommitted": False,
             "developer": author,
             "when": when,
             "summary": subject,
@@ -89,7 +199,11 @@ def recent(data=None, limit: int = MAX_CHANGES) -> list[dict]:
             "unmapped_files": unknown,
             "linked": sorted(set(ARTIFACT.findall(subject + " " + body))),
         })
-    return changes
+
+    # Uncommitted work leads the list: it is the most recent thing that happened,
+    # and during a walkthrough it is usually the edit just made on screen.
+    working = _working_change(by_path)
+    return ([working] + changes) if working else changes
 
 
 def find(change_id: str, data=None) -> dict | None:
