@@ -48,6 +48,10 @@ let zoomLevel = 1, panning = false, panMoved = false;
 let dragFrom = { x:0, y:0, sl:0, st:0 };
 
 const ZOOM_MIN = 0.15, ZOOM_MAX = 6;
+/* The landing zoom is clamped to a readable band. Below the floor the node
+   labels stop resolving; above the ceiling a 112px node box grows past 150px
+   and only two columns fit on screen, which defeats the point of a map. */
+const LAND_MIN = 0.55, LAND_MAX = 1.35;
 /* Fit-to-window leaves the columns too small to follow an edge across seven of
    them, so the landing zoom is three steps in from fit and the scrollbars carry
    the rest. The fit button still means "show me all of it". */
@@ -142,9 +146,19 @@ function viewportCentre(){
   return [r.left + r.width / 2, r.top + r.height / 2];
 }
 
-/** Size the drawing, then land three steps in from fit at the top-left. */
+/**
+ * Size the drawing, then land three steps in, at the top-left.
+ *
+ * The landing zoom is based on the WIDTH fit, not the whole-drawing fit. These
+ * are column layouts: you read them left to right and scroll down. Fitting both
+ * axes meant a tall graph -- an E2E journey with forty rows -- opened at a zoom
+ * driven entirely by its height, with the columns too small to read. Width is
+ * the axis that has to fit; the rows are what the scrollbar is for.
+ */
 function resetView(){
-  zoomLevel = clampZoom(fitZoom() * Math.pow(ZOOM_STEP, DEFAULT_ZOOM_STEPS));
+  const widthFit = (areaEl?.clientWidth || 1) / viewBox.w;
+  const wanted = widthFit * Math.pow(ZOOM_STEP, DEFAULT_ZOOM_STEPS);
+  zoomLevel = Math.max(LAND_MIN, Math.min(LAND_MAX, wanted));
   applyZoom();
   areaEl.scrollLeft = 0; areaEl.scrollTop = 0;
 }
