@@ -49,13 +49,15 @@ let dragFrom = { x:0, y:0, sl:0, st:0 };
 
 const ZOOM_MIN = 0.15, ZOOM_MAX = 6;
 /* The landing zoom is clamped to a readable band. Below the floor the node
-   labels stop resolving; above the ceiling a 112px node box grows past 150px
-   and only two columns fit on screen, which defeats the point of a map. */
-const LAND_MIN = 0.55, LAND_MAX = 1.35;
+   labels stop resolving; above the ceiling the drawing runs off the right edge
+   and the first thing you do on every load is zoom back out. The ceiling sits
+   just above 1.0 so a full-width layout lands whole, with the scrollbars there
+   for the rows rather than for the columns. */
+const LAND_MIN = 0.5, LAND_MAX = 1.15;
 /* Fit-to-window leaves the columns too small to follow an edge across seven of
    them, so the landing zoom is three steps in from fit and the scrollbars carry
    the rest. The fit button still means "show me all of it". */
-const ZOOM_STEP = 1.2, DEFAULT_ZOOM_STEPS = 3;
+const ZOOM_STEP = 1.2, DEFAULT_ZOOM_STEPS = 0;
 
 /* ---------------------------------------------------------------- setup */
 export function initGraph(opts){
@@ -156,7 +158,8 @@ function viewportCentre(){
  * the axis that has to fit; the rows are what the scrollbar is for.
  */
 function resetView(){
-  const widthFit = (areaEl?.clientWidth || 1) / viewBox.w;
+  // land at width-fit exactly: every column on screen, scrollbars for the rows
+  const widthFit = ((areaEl?.clientWidth || 1) - 8) / viewBox.w;
   const wanted = widthFit * Math.pow(ZOOM_STEP, DEFAULT_ZOOM_STEPS);
   zoomLevel = Math.max(LAND_MIN, Math.min(LAND_MAX, wanted));
   applyZoom();
