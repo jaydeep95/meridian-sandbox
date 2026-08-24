@@ -6,6 +6,7 @@ export interface CovenantRow {
   operator: 'min' | 'max';
   threshold: number;
   frequency: string;
+  version: number;
   latest_result: number | null;
   latest_outcome: 'Pass' | 'Fail' | null;
 }
@@ -27,6 +28,7 @@ export default function CovenantGrid({ covenants, values, onChange }: Props) {
         <tr>
           <th>Covenant</th>
           <th>Threshold</th>
+          <th>Version</th>
           <th>Frequency</th>
           <th>Latest result</th>
           <th>Status</th>
@@ -54,6 +56,10 @@ export default function CovenantGrid({ covenants, values, onChange }: Props) {
               <td data-t="covenant-threshold">
                 {covenant.operator === 'min' ? '>=' : '<='} {covenant.threshold}
               </td>
+              {/* A covenant is versioned by effective date and amending one is
+                  audited against the previous threshold (PBI-057-AC4). Which
+                  version a row is showing is part of reading it correctly. */}
+              <td data-t="covenant-version">{covenant.version}</td>
               <td>{covenant.frequency}</td>
               <td>{covenant.latest_result ?? <span className="muted">not tested</span>}</td>
               <td data-t="covenant-status-cell">
